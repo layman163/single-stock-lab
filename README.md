@@ -28,6 +28,20 @@ python -m stocklab demo
 
 需要在其他目录使用时，可在虚拟环境执行 `python -m pip install .`。安装后也可用 `stocklab demo`。直接从源码运行无需安装。
 
+## 使用开源指标和交易日历
+
+在虚拟环境中安装一次，之后回测可以离线运行。
+
+```sh
+python -m pip install ".[research]"
+python -m stocklab demo --exchange NYSE --indicators talib --rules ma200 rsi macd band
+```
+
+- [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/usage.html) 根据交易所日历检查缺失或多出的交易日。`data validate`、`run` 和 `demo` 支持 `--exchange NYSE` 或 `--exchange NASDAQ`。已有自己的日历时可继续用 `--calendar`，两种方式任选一种。
+- [TA-Lib](https://ta-lib.org/functions/) 为 7 条规则提供日线指标。`--indicators talib` 只切换指标计算，仓位、费用、交收和成交继续用同一套规则。默认 `builtin` 保持原有离线用法。MACD 的初始化可能导致前期交易不同，详见[计算约定](docs/method.md#指标实现)。
+
+批量实验可取消[示例配置](examples/research.toml)中 `exchange`、`indicators` 两行的注释。推荐先复制到 `private/research.toml` 再改动。运行清单会记录选项和依赖版本，换库或升级后使用新目录。启用这些组件不需要账户、密钥或行情订阅，行情仍由示例生成或从本地 CSV 读取。
+
 ## 批量研究
 
 直接运行[示例配置](examples/research.toml)，一次得到 36 行结果。3 个合成标的各自测试 3 条规则、2 个区间和 2 种交易假设。

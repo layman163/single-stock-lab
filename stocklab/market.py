@@ -4,10 +4,12 @@ import csv
 import math
 import re
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
 FIELDS = "Symbol Date Open High Low Close Volume Split Dividend PayDate".split()
+EXCHANGES = ("NYSE", "NASDAQ")
 
 
 class Bar(NamedTuple):
@@ -43,8 +45,23 @@ def read_calendar(path: Path) -> frozenset[str]:
     return frozenset(dates)
 
 
+@lru_cache(maxsize=32)
+def exchange_days(exchange, start, end):
+    """Get inclusive session labels without converting UTC labels to local time."""
+    if exchange not in EXCHANGES:
+        raise ValueError("exchange must be NYSE or NASDAQ")
+    try:
+        import pandas_market_calendars as mcal
+    except ImportError as exc:
+        raise RuntimeError(
+            'exchange calendars require python -m pip install ".[research]"'
+        ) from exc
+    days = mcal.get_calendar(exchange).valid_days(start_date=start, end_date=end)
+    return frozenset(days.strftime("%Y-%m-%d"))
+
+
 def read_market(
-    path: Path, anchor: float | None = None, *, calendar=None
+    path: Path, anchor: float | None = None, *, calendar=None, exchange=None
 ) -> tuple[str, tuple[Bar, ...]]:
     """Take the preceding close as the optional December month-end anchor."""
     if anchor is not None and (not math.isfinite(anchor) or anchor <= 0):
@@ -95,6 +112,10 @@ def read_market(
             prior = close
         except (ValueError, OverflowError) as exc:
             raise ValueError(f"CSV row {line}: {exc}") from exc
+    if exchange is not None:
+        if calendar is not None:
+            raise ValueError("choose either calendar or exchange")
+        calendar = exchange_days(exchange, bars[0].day, bars[-1].day)
     if calendar is not None:
         expected = {d for d in calendar if bars[0].day <= d <= bars[-1].day}
         actual = {b.day for b in bars}

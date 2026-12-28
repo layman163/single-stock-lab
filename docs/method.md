@@ -16,6 +16,29 @@
 
 价格指标使用含息序列 `tr`。从 100 起步，每期乘以 `Split × (Close + Dividend) ÷ 前收盘价`。可选 `--anchor` 是文件首月之前的月末收盘价，用于建立第一个月的回报基点。没有该价格时第一天设为 100，12 个月动量需要额外一个可见月末。
 
+## 指标实现
+
+可选组件通过 `python -m pip install ".[research]"` 一起安装。程序只在明确指定时使用它们。未安装所选组件时，运行会停止并提示安装方法。
+
+| 选项 | 使用的实现 | 适用范围 |
+|---|---|---|
+| `exchange = "NYSE"` 或 `"NASDAQ"` | [pandas_market_calendars](https://pypi.org/project/pandas-market-calendars/)（MIT） | 日线交易日校验，含标的和提供的基准 |
+| `indicators = "talib"` | [TA-Lib](https://ta-lib.org/)（BSD）和 [Python 接口](https://github.com/TA-Lib/ta-lib-python) | `cross`、`ma200`、`macd`、`channel`、`rsi`、`band`、`pullback` |
+
+[日历库](https://github.com/rsheftel/pandas_market_calendars/blob/master/pandas_market_calendars/calendars/nyse.py)将 NASDAQ 映射到 NYSE 日历。校验范围是各 CSV 的首日至末日，提前收盘仍视为一个交易日。日历不提供价格，也无法区分个股停牌和漏行。需要使用自定交易日时，改用 `calendar` 指定有 `Date` 列的文件。
+
+两种指标实现都使用含息序列 `tr`。TA-Lib 提供 SMA、MACD、RSI、BBANDS、MAX 和 MIN。通道只看前一日及之前的价格。RSI 在初始价格完全不变时按 50 处理。MACD 最早于第 35 个观测日发出信号，内置算法从首个价格递推，TA-Lib 使用库的默认初始化。预热期和临界值附近的浮点差异可能改变信号，研究时应固定同一种实现，并在起始日期之前提供历史行情。
+
+```python
+from pathlib import Path
+from stocklab.market import read_market
+from stocklab.research import Study
+
+symbol, bars = read_market(Path("data/example/DEMO.csv"), exchange="NYSE")
+study = Study(symbol, bars, indicators="talib")
+books = study.compare(["ma200", "macd"], start="2021-12-31")
+```
+
 ## 规则
 
 所有规则单独投入现金。交易意图在当日收盘形成，最早下个交易日开盘成交。日均线和月均线都包含信号日。月度规则仅在已确认的月末检查。

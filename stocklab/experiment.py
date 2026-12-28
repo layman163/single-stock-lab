@@ -11,10 +11,23 @@ import tomllib
 from . import __version__
 from .artifacts import digest, load_factory, save, write_rows
 from .demo import generate
+from .indicators import library_versions
 from .market import read_calendar, read_market
 from .research import SCENARIOS, Study, select_rules, summarize
 
-KEYS = {"demo", "prices", "calendar", "benchmark", "rules", "scenarios", "periods", "capital", "fx"}
+KEYS = {
+    "demo",
+    "prices",
+    "calendar",
+    "exchange",
+    "indicators",
+    "benchmark",
+    "rules",
+    "scenarios",
+    "periods",
+    "capital",
+    "fx",
+}
 
 
 def encode(data):
@@ -39,6 +52,12 @@ def prepare(config, folder, custom):
     if unknown := cfg.keys() - KEYS:
         raise ValueError("unknown settings: " + ", ".join(sorted(unknown)))
     demo = cfg.get("demo", False)
+    exchange = cfg.get("exchange")
+    indicators = cfg.get("indicators", "builtin")
+    if exchange is not None and not isinstance(exchange, str):
+        raise ValueError("exchange must be a name")
+    if exchange is not None and "calendar" in cfg:
+        raise ValueError("choose either calendar or exchange")
     capital, fx = cfg.get("capital", 10_000), cfg.get("fx", 1.0)
     if type(capital) is not int or type(fx) not in (float, int):
         raise ValueError("capital must be an integer and fx a number")
@@ -49,7 +68,8 @@ def prepare(config, folder, custom):
             raise ValueError("choose demo or local inputs")
         generate(folder, extra=True)
         prices = sorted(folder.glob("DEMO*.csv"))
-        benchmark = calendar = folder / "INDEX.csv"
+        benchmark = folder / "INDEX.csv"
+        calendar = None if exchange else benchmark
     else:
         prices = [config.parent / s for s in strings(cfg.get("prices"), "prices")]
         for key in ("calendar", "benchmark"):
@@ -70,14 +90,16 @@ def prepare(config, folder, custom):
     files = {"benchmark": benchmark, "calendar": calendar, "custom": custom}
     hashes = {k: digest(p) for k, p in files.items() if p}
     sessions = read_calendar(calendar) if calendar else None
-    ref, index = read_market(benchmark) if benchmark else (None, ())
+    ref, index = read_market(benchmark, exchange=exchange) if benchmark else (None, ())
     studies = {}
     for path in prices:
         signature = digest(path)
-        symbol, bars = read_market(path, calendar=sessions)
+        symbol, bars = read_market(path, calendar=sessions, exchange=exchange)
         if symbol in studies or symbol == ref:
             raise ValueError(f"duplicate symbol or benchmark: {symbol}")
-        studies[symbol] = Study(symbol, bars, index, initial_base=capital, fx=fx)
+        studies[symbol] = Study(
+            symbol, bars, index, initial_base=capital, fx=fx, indicators=indicators
+        )
         hashes["prices/" + symbol] = signature
 
     periods = cfg.get("periods")
@@ -114,13 +136,17 @@ def prepare(config, folder, custom):
                 "research.py",
                 "ledger.py",
                 "rules.py",
+                "indicators.py",
                 "artifacts.py",
             )
         },
         demo=demo,
         symbols=list(studies),
         benchmark=ref,
-        calendar_checked=bool(calendar),
+        exchange=exchange,
+        indicators=indicators,
+        libraries=library_versions(exchange, indicators),
+        calendar_checked=bool(calendar or exchange),
         inputs_sha256=hashes,
         initial_base=capital,
         fx=fx,
@@ -152,8 +178,11 @@ def checkpoint(directory, group):
 
 def report(summary):
     kind = "synthetic" if summary["demo"] else "local CSV"
+    calendar = summary.get("exchange") or ("CSV" if summary["calendar_checked"] else "unchecked")
     lines = [
         f"# Single Stock Lab · {kind} · {summary['id'][:12]}",
+        "",
+        f"Indicators · {summary.get('indicators', 'builtin')} | Calendar · {calendar}",
         "",
         f"{summary['initial_base']:,} base units per rule. Excess is the return difference vs hold in percentage points.",
         "",

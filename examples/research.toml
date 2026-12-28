@@ -1,5 +1,8 @@
 # Three synthetic symbols. All paths for local data are relative to this file.
 demo = true
+# Optional after installing .[research]
+# exchange = "NYSE"
+# indicators = "talib"
 capital = 10000
 fx = 1.0
 rules = ["w75", "ma200"]  # hold is included automatically

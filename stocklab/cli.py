@@ -11,7 +11,8 @@ from . import __version__
 from .artifacts import digest, load_factory, save
 from .demo import generate
 from .experiment import report, run_experiment
-from .market import read_calendar, read_market, windows
+from .indicators import INDICATORS, library_versions
+from .market import EXCHANGES, read_calendar, read_market, windows
 from .research import SCENARIOS, Study, select_rules, summarize
 from .rules import RULES
 
@@ -26,11 +27,13 @@ def run(a, prices, benchmark):
     files = {"prices": prices, "benchmark": benchmark, "custom": a.custom, "calendar": a.calendar}
     hashes = {k: digest(v) for k, v in files.items() if v}
     calendar = read_calendar(a.calendar) if a.calendar else None
-    symbol, bars = read_market(prices, a.anchor, calendar=calendar)
-    ref, index = read_market(benchmark) if benchmark else (None, ())
+    symbol, bars = read_market(prices, a.anchor, calendar=calendar, exchange=a.exchange)
+    ref, index = read_market(benchmark, exchange=a.exchange) if benchmark else (None, ())
     if symbol == ref:
         raise ValueError("choose a distinct benchmark")
-    study = Study(symbol, bars, index, a.anchor is not None, a.capital, a.fx)
+    study = Study(
+        symbol, bars, index, a.anchor is not None, a.capital, a.fx, indicators=a.indicators
+    )
     start, end = a.start or bars[0].day, a.end or bars[-1].day
     rules = select_rules(a.rules, custom=bool(a.custom))
     if "market" in rules and not benchmark:
@@ -55,6 +58,10 @@ def run(a, prices, benchmark):
         version=__version__,
         demo=a.command == "demo",
         symbol=symbol,
+        exchange=a.exchange,
+        indicators=a.indicators,
+        libraries=library_versions(a.exchange, a.indicators),
+        calendar_checked=bool(a.calendar or a.exchange),
         benchmark=ref,
         start=start,
         end=end,
@@ -76,7 +83,9 @@ def run(a, prices, benchmark):
         print(json.dumps(meta, indent=2, allow_nan=False))
         return
     label = "synthetic" if meta["demo"] else "local CSV"
-    print(f"{symbol} ({label}) | {start} .. {end} | {a.capital:,} base units each | {a.scenario}")
+    print(
+        f"{symbol} ({label}) | {start} .. {end} | {a.capital:,} base units each | {a.scenario} | {a.indicators}"
+    )
     print(
         f"{'rule':<12}{'end (base)':>15}{'return':>12}{'CAGR':>11}{'max DD':>11}{'fills':>8}{'fees USD':>11}"
     )
@@ -120,6 +129,12 @@ def experiment_command(a):
             print(report(summary))
 
 
+def calendar_options(parser):
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--calendar", type=Path, help="reference sessions CSV with a Date column")
+    options.add_argument("--exchange", choices=EXCHANGES, help="offline exchange session check")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="stocklab", description="Offline single-stock comparisons"
@@ -137,7 +152,13 @@ def main(argv=None):
             )
         else:
             p.set_defaults(anchor=None, start="2021-12-31")
-        p.add_argument("--calendar", type=Path, help="reference sessions CSV with a Date column")
+        calendar_options(p)
+        p.add_argument(
+            "--indicators",
+            choices=INDICATORS,
+            default="builtin",
+            help="daily indicator implementation",
+        )
         p.add_argument("--start", help="first close YYYY-MM-DD")
         p.add_argument("--end", help="last close YYYY-MM-DD")
         p.add_argument(
@@ -168,7 +189,7 @@ def main(argv=None):
     data = sub.add_parser("data", help="inspect local prices").add_subparsers(required=True)
     check = data.add_parser("validate", help="check CSV and optional reference sessions")
     check.add_argument("prices", type=Path)
-    check.add_argument("--calendar", type=Path)
+    calendar_options(check)
     exp = sub.add_parser("experiment", help="batch research from TOML").add_subparsers(
         required=True, dest="action"
     )
@@ -189,7 +210,7 @@ def main(argv=None):
     try:
         if a.command == "data":
             sessions = read_calendar(a.calendar) if a.calendar else None
-            symbol, bars = read_market(a.prices, calendar=sessions)
+            symbol, bars = read_market(a.prices, calendar=sessions, exchange=a.exchange)
             print(
                 json.dumps(
                     dict(
@@ -197,7 +218,9 @@ def main(argv=None):
                         sessions=len(bars),
                         start=bars[0].day,
                         end=bars[-1].day,
-                        calendar_checked=bool(sessions),
+                        exchange=a.exchange,
+                        libraries=library_versions(a.exchange),
+                        calendar_checked=bool(sessions or a.exchange),
                         sha256=digest(a.prices),
                     ),
                     indent=2,

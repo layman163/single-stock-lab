@@ -1,9 +1,12 @@
 """Trading signals. No account is mutated by this module."""
 
 import math
+import statistics
 from collections.abc import Callable
 from fractions import Fraction
 from typing import Protocol
+
+from .indicators import INDICATORS, Builtin, TALib
 
 from .market import Bar
 
@@ -63,30 +66,12 @@ def precise(bars):
     return series
 
 
-def compare_mean(bars, prices, i, n):
-    total, score = math.fsum(prices[i - n + 1 : i + 1]), n * prices[i]
+def compare_mean(bars, prices, i, n, mean):
+    total, score = float(mean), prices[i]
     if math.isclose(total, score, rel_tol=1e-11):
         exact = precise(bars[i - n + 1 : i + 1])
         total, score = sum(exact), n * exact[-1]
     return (score > total) - (score < total)
-
-
-def rsi(prices, length, buy, sell):
-    up = down = 0.0
-    result = [0]
-    for i, (prev, current) in enumerate(zip(prices, prices[1:]), 1):
-        move = current - prev
-        if i <= length:
-            up += max(0.0, move) / length
-            down += max(0.0, -move) / length
-        else:
-            up = (up * (length - 1) + max(0.0, move)) / length
-            down = (down * (length - 1) + max(0.0, -move)) / length
-        strength = 100 * up / (up + down) if up + down else 50
-        result.append(
-            0 if i < length else (1 if strength <= buy else -1 if strength >= sell else 0)
-        )
-    return result
 
 
 def month_signals(bars, rule, anchored):
@@ -114,63 +99,59 @@ def month_signals(bars, rule, anchored):
             yield -1
         else:
             sample = returns[-63:]
-            mean = math.fsum(sample) / 63
-            ann = math.sqrt(math.fsum((x - mean) ** 2 for x in sample) / 62) * math.sqrt(252)
+            ann = statistics.stdev(sample) * math.sqrt(252)
             yield min(1.0, 0.2 / ann) if ann > 0 else 1.0
 
 
-def signals(bars, rule, anchored=False):
+def signals(bars, rule, anchored=False, *, indicators="builtin"):
+    if indicators not in INDICATORS:
+        raise ValueError("indicators must be builtin or talib")
     if rule == "hold":
         return [1] * len(bars)
     if rule in ("month", "stage", "mom", "vol", "trendvol", "w50", "w75", "w90"):
         return list(month_signals(bars, rule, anchored))
     prices = [b.tr for b in bars]
+    calc = TALib(prices) if indicators == "talib" else Builtin(prices)
     if rule == "rsi":
-        return rsi(prices, 14, 30, 50)
+        return [1 if x <= 30 else -1 if x >= 50 else 0 for x in calc.rsi(14)]
+    if rule == "cross":
+        fast, slow = calc.sma(20), calc.sma(60)
+        return [0 if i < 59 else 1 if a > b else -1 for i, (a, b) in enumerate(zip(fast, slow))]
+    if rule == "ma200":
+        return [
+            0 if i < 199 else 1 if prices[i] > avg else -1 for i, avg in enumerate(calc.sma(200))
+        ]
+    if rule == "macd":
+        return [0 if i < 34 else 1 if h > 0 else -1 for i, h in enumerate(calc.macd_histogram())]
+    if rule == "band":
+        mid, low = calc.bands()
+        return [-1 if x >= m else 1 if x <= lo else 0 for x, m, lo in zip(prices, mid, low)]
     if rule == "pullback":
-        dips = rsi(prices, 2, 10, 101)
-    if rule not in ("cross", "ma200", "macd", "pullback", "band", "channel"):
+        long, short, dips = calc.sma(200), calc.sma(5), calc.rsi(2)
+        result = [0] * len(prices)
+        for i in range(199, len(prices)):
+            if (
+                compare_mean(bars, prices, i, 200, long[i]) <= 0
+                or compare_mean(bars, prices, i, 5, short[i]) >= 0
+            ):
+                result[i] = -1
+            elif dips[i] <= 10:
+                result[i] = 1
+        return result
+    if rule != "channel":
         raise ValueError(f"unsupported signal {rule!r}")
-    fast = slow = prices[0]
-    average = 0.0
+    highs, lows = calc.channel()
     result = []
     for i, x in enumerate(prices):
-        v = 0
-        if rule == "cross" and i >= 59:
-            v = (
-                1
-                if math.fsum(prices[i - 19 : i + 1]) / 20 > math.fsum(prices[i - 59 : i + 1]) / 60
-                else -1
-            )
-        elif rule == "ma200" and i >= 199:
-            v = 1 if x * 200 > math.fsum(prices[i - 199 : i + 1]) else -1
-        elif rule == "macd":
-            fast += (x - fast) * 2 / 13
-            slow += (x - slow) * 2 / 27
-            diff = fast - slow
-            average += (diff - average) * 0.2
-            if i >= 34:
-                v = 1 if diff > average else -1
-        elif rule == "pullback" and i >= 199:
-            if compare_mean(bars, prices, i, 200) <= 0 or compare_mean(bars, prices, i, 5) >= 0:
-                v = -1
-            elif dips[i] == 1:
-                v = 1
-        elif rule == "channel":
-            top = max(prices[i - 55 : i]) if i >= 55 else math.inf
-            bottom = min(prices[i - 20 : i]) if i >= 20 else -math.inf
-            if math.isclose(x, top, rel_tol=1e-11) or math.isclose(x, bottom, rel_tol=1e-11):
-                z = precise(bars[max(0, i - 55) : i + 1])
-                x = z[-1]
-                if i >= 55:
-                    top = max(z[:-1])
-                if i >= 20:
-                    bottom = min(z[-21:-1])
-            v = 1 if x > top else -1 if x < bottom else 0
-        elif rule == "band" and i >= 19:
-            sample = prices[i - 19 : i + 1]
-            avg = math.fsum(sample) / 20
-            dev = math.sqrt(math.fsum((z - avg) ** 2 for z in sample) / 20)
-            v = -1 if x >= avg else 1 if x <= avg - 2 * dev else 0
-        result.append(v)
+        # A breakout compares today's close to the channel ending yesterday.
+        top = highs[i - 1] if i >= 55 else math.inf
+        bottom = lows[i - 1] if i >= 20 else -math.inf
+        if math.isclose(x, top, rel_tol=1e-11) or math.isclose(x, bottom, rel_tol=1e-11):
+            z = precise(bars[max(0, i - 55) : i + 1])
+            x = z[-1]
+            if i >= 55:
+                top = max(z[:-1])
+            if i >= 20:
+                bottom = min(z[-21:-1])
+        result.append(1 if x > top else -1 if x < bottom else 0)
     return result

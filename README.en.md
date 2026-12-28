@@ -18,6 +18,17 @@ python -m unittest discover -s tests -v
 
 The synthetic example includes a split and a cash dividend. Each rule starts with USD 10,000. Expect a final balance of USD 10,970.65 for `hold` and USD 8,781.85 for both `ma200` and `custom`. These are reproducibility checks only. Install with `python -m pip install .` for the `stocklab` command.
 
+## Optional open-source components
+
+```sh
+python -m pip install ".[research]"
+python -m stocklab demo --exchange NYSE --indicators talib --rules ma200 rsi macd band
+```
+
+[pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/usage.html) checks local sessions against its bundled calendar. It maps NASDAQ to NYSE. Choose either `--exchange` or a reference `--calendar`. [TA-Lib](https://ta-lib.org/functions/) supplies daily indicators for `cross`, `ma200`, `macd`, `channel`, `rsi`, `band` and `pullback`. Both modes use the same accounting. MACD initialization and floating-point thresholds can change early signals. Supply warm-up history and keep the indicator implementation fixed when comparing rules.
+
+For batch runs, set `exchange = "NYSE"` and `indicators = "talib"` in the TOML file. Both options are independent. Defaults stay unchanged after installation. The manifest records selected library versions and resume rejects changes.
+
 ## Batch experiments
 
 ```sh

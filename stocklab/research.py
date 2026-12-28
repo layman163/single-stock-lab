@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from .indicators import library_versions
 from .ledger import cents, combine, replay
 from .market import Bar
 from .rules import RULES, Factory, custom_signals, signals
@@ -55,8 +56,10 @@ class Study:
     anchored: bool = False
     initial_base: int = 10_000
     fx: float = 1.0
+    indicators: str = "builtin"
 
     def __post_init__(self):
+        library_versions(indicators=self.indicators)
         if self.initial_base <= 0 or not math.isfinite(self.fx) or self.fx <= 0:
             raise ValueError("initial capital and base currency units per USD must be positive")
         if self.capital < 2 or len(self.bars) < 2:
@@ -115,7 +118,7 @@ class Study:
                 return [states[b.day] for b in tape]
             if rule not in RULES:
                 raise ValueError(f"unknown rule {rule!r}")
-            return signals(history, rule, self.anchored)[offset:]
+            return signals(history, rule, self.anchored, indicators=self.indicators)[offset:]
 
         def one(rule, capital):
             states = ([0] * cfg.extra_delay + positions(rule))[: len(tape)]
