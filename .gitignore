@@ -35,6 +35,11 @@ cache/
 *.local
 *.ini
 *.cfg
+*.toml
+!pyproject.toml
+!examples/research.toml
+report.md
+complete.sha256
 .python-version
 .envrc
 venv/

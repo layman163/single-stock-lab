@@ -1,10 +1,11 @@
-# Single Stock Lab · 单股策略回测实验室
+# Single Stock Lab · 单股量化研究平台
 
 **拿同样一笔钱，在同一只股票上比较不同策略。** 研究者可以从逐笔成交追到每日余额，也可以只写一个 Python 信号类，把执行、费用和对照交给统一账本。
 
 [English](README.en.md) · [规则与数据格式](docs/method.md) · [LumiBot 复核](docs/lumibot.md) · [参与开发](CONTRIBUTING.md)
 
 - Python 3.11+，默认只用标准库，不接券商。支持命令行和 Python 调用。
+- 用一份 TOML 配置批量比较多只股票、策略、时间段和交易假设。各自独立计资，可断点续跑。
 - 18 条内置规则，支持自定义信号、月末滚动窗口和 6 种成交及资金假设。
 - 收盘决定方向，下一交易日开盘模拟成交。可选 LumiBot 逐日、逐笔复核。
 
@@ -27,7 +28,30 @@ python -m stocklab demo
 
 需要在其他目录使用时，可在虚拟环境执行 `python -m pip install .`。安装后也可用 `stocklab demo`。直接从源码运行无需安装。
 
-## 做一次能复查的实验
+## 批量研究
+
+直接运行[示例配置](examples/research.toml)，一次得到 36 行结果。3 个合成标的各自测试 3 条规则、2 个区间和 2 种交易假设。
+
+```sh
+python -m stocklab experiment run examples/research.toml --out runs/demo
+```
+
+先看 `runs/demo/report.md`，每条规则都有同标的、同区间、同交易假设的买入持有对照。`Excess` 表示两者累计收益率之差，单位为百分点。用 `results.csv` 或 `summary.json` 做进一步分析，按 `group` 在 `books/` 下查每天的账本和成交记录。
+
+```sh
+# 先检查配置和输入，再决定是否运行
+python -m stocklab experiment run examples/research.toml --dry-run
+# 恢复中断的实验，跳过校验通过的分组
+python -m stocklab experiment run examples/research.toml --out runs/demo --resume
+python -m stocklab experiment list
+python -m stocklab experiment compare runs/demo
+```
+
+`manifest.json` 记录生效参数、版本、引擎及输入文件的 SHA-256。改动行情、规则文件或参数后，另选一个新目录。行情原件需自行保留。批量加入自定义策略可在运行命令尾部加 `--custom examples/ma200.py`。只运行自己信任的 Python 文件。
+
+Python 调用 `from stocklab.experiment import run_experiment` 后，执行 `run_experiment("examples/research.toml", "runs/trial")` 可直接获得汇总字典。省略输出目录时仅预检。
+
+## 单标的实验与滚动窗口
 
 ```sh
 # 一次比较全部规则
@@ -88,7 +112,23 @@ DEMO,2024-06-03,100,103,99,102,150000,1,0,
 DEMO,2024-06-04,51,53,50,52,290000,2,0,
 ```
 
-多个标的请逐只调用，各自独立计资。`market` 需要另传日期对齐的 `--benchmark`。仓库不包含行情商数据、研究者的账户或历史实验目录。不要把含敏感数据的文件加入提交。
+可用独立的交易日历检查漏掉的交易日。下例借用合成指数的 `Date` 列。
+
+```sh
+python -m stocklab data validate data/example/DEMO.csv --calendar data/example/INDEX.csv
+```
+
+批量使用本地行情时，把下例保存为 `private/research.toml`，与行情放在同一目录。文件路径相对于配置文件，`periods` 的起止日期须为所有标的共有的交易日。省略 `periods` 时使用共同覆盖区间。`market` 规则需要另设 `benchmark`。
+
+```toml
+prices = ["AAA.csv", "BBB.csv"]
+calendar = "sessions.csv"
+rules = ["ma200", "w75"]
+scenarios = ["base", "cost"]
+periods = [["2022-12-30", "2024-12-31"]]
+```
+
+`python -m stocklab experiment run private/research.toml --out runs/local` 会为每只股票单独建账。行情、个人配置和实验目录应保留在本地。
 
 ## 如何读结果
 

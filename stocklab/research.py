@@ -29,6 +29,24 @@ SCENARIOS = {
 }
 
 
+def select_rules(rules=None, *, custom=False, include_hold=True):
+    if rules is None:
+        rules = ("hold", "w75") if custom else ("hold", "w75", "ma200", "vol")
+    names = tuple(rules)
+    if names == ("all",):
+        names = tuple(RULES)
+    if not names or len(set(names)) != len(names):
+        raise ValueError("select distinct rules")
+    for name in names:
+        if name not in RULES and not (custom and name == "custom"):
+            raise ValueError(f"unknown or unavailable rule {name!r}")
+    if custom and "custom" not in names:
+        names += ("custom",)
+    if include_hold and "hold" not in names:
+        names = ("hold", *names)
+    return names
+
+
 @dataclass(frozen=True)
 class Study:
     symbol: str
@@ -50,8 +68,9 @@ class Study:
 
     def compare(
         self,
-        rules=("hold", "w75", "ma200"),
+        rules=None,
         *,
+        include_hold=True,
         start=None,
         end=None,
         scenario="base",
@@ -59,8 +78,9 @@ class Study:
         verify=False,
     ):
         """Compute independent books. Start is an observation, not an execution."""
-        if not rules or len(set(rules)) != len(rules):
-            raise ValueError("select distinct rules")
+        rules = select_rules(rules, custom=strategy is not None, include_hold=include_hold)
+        if scenario not in SCENARIOS:
+            raise ValueError(f"unknown scenario {scenario!r}")
         cfg = SCENARIOS[scenario]
         dates = {b.day: i for i, b in enumerate(self.bars)}
         first = start or self.bars[0].day

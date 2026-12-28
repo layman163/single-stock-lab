@@ -1,60 +1,19 @@
 """Command line entry point. Only the explicit --custom flag executes user code."""
 
 import argparse
-import csv
-import hashlib
-import importlib.util
 import json
 from dataclasses import asdict
 from pathlib import Path
-import sys
 from subprocess import TimeoutExpired
 import tempfile
 
 from . import __version__
+from .artifacts import digest, load_factory, save
 from .demo import generate
-from .ledger import Fill, Mark
-from .market import read_market, windows
-from .research import SCENARIOS, Study, summarize
+from .experiment import report, run_experiment
+from .market import read_calendar, read_market, windows
+from .research import SCENARIOS, Study, select_rules, summarize
 from .rules import RULES
-
-
-def load_factory(path):
-    spec = importlib.util.spec_from_file_location("stocklab_user_signal", path)
-    if not spec or not spec.loader:
-        raise ValueError("--custom expects a trusted Python source file")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    factory = getattr(module, "Signal", None)
-    if not callable(factory):
-        raise ValueError("custom file needs a Signal class with on_close(bar)")
-    return factory
-
-
-def write_rows(path, header, rows):
-    with path.open("x", newline="", encoding="utf-8-sig") as f:
-        out = csv.writer(f)
-        out.writerow(header)
-        out.writerows(rows)
-
-
-def save(directory, meta, books, rolling, custom):
-    directory.mkdir(parents=True, exist_ok=False)
-    for filename, cls, attr in (("daily", Mark, "path"), ("fills", Fill, "fills")):
-        write_rows(
-            directory / (filename + ".csv"),
-            ["rule", *cls._fields],
-            ((k, *row) for k, b in books.items() for row in getattr(b, attr)),
-        )
-    if rolling:
-        write_rows(directory / "rolling.csv", list(rolling[0]), (r.values() for r in rolling))
-    if custom:
-        (directory / "signal.py.txt").write_bytes(custom.read_bytes())
-    # The summary is the completion marker. Never overwrite an existing run.
-    (directory / "summary.json").write_text(
-        json.dumps(meta, indent=2, allow_nan=False) + "\n", encoding="utf8"
-    )
 
 
 def percent(value):
@@ -64,24 +23,18 @@ def percent(value):
 def run(a, prices, benchmark):
     if a.out and a.out.exists():
         raise ValueError(f"refusing to overwrite {a.out}, choose a fresh directory")
-    files = {"prices": prices, "benchmark": benchmark, "custom": a.custom}
-    hashes = {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in files.items() if v}
-    symbol, bars = read_market(prices, a.anchor)
+    files = {"prices": prices, "benchmark": benchmark, "custom": a.custom, "calendar": a.calendar}
+    hashes = {k: digest(v) for k, v in files.items() if v}
+    calendar = read_calendar(a.calendar) if a.calendar else None
+    symbol, bars = read_market(prices, a.anchor, calendar=calendar)
     ref, index = read_market(benchmark) if benchmark else (None, ())
     if symbol == ref:
         raise ValueError("choose a distinct benchmark")
     study = Study(symbol, bars, index, a.anchor is not None, a.capital, a.fx)
     start, end = a.start or bars[0].day, a.end or bars[-1].day
-    if a.rules == ["all"]:
-        rules = list(RULES)
-    else:
-        rules = a.rules or (["hold", "w75"] if a.custom else ["hold", "w75", "ma200", "vol"])
-    if a.custom and "custom" not in rules:
-        rules = [*rules, "custom"]
+    rules = select_rules(a.rules, custom=bool(a.custom))
     if "market" in rules and not benchmark:
         raise ValueError("market requires --benchmark (also when using --rules all)")
-    if "hold" not in rules:
-        rules = ["hold", *rules]
     factory = load_factory(a.custom) if a.custom else None
 
     def calculate(begin, finish, verify=False):
@@ -142,6 +95,31 @@ def run(a, prices, benchmark):
         print("Saved:", a.out)
 
 
+def experiment_command(a):
+    if a.action == "run":
+        result = run_experiment(a.config, a.out, resume=a.resume, custom=a.custom)
+        if a.dry_run:
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"{result['comparisons']} comparisons | {a.out / 'report.md'}")
+    elif a.action == "list":
+        for path in sorted(a.root.glob("*/manifest.json")):
+            plan = json.loads(path.read_text(encoding="utf8"))
+            if (
+                not isinstance(plan, dict)
+                or not {"id", "comparisons", "engine_sha256"} <= plan.keys()
+            ):
+                continue
+            state = "complete" if (path.parent / "summary.json").is_file() else "partial"
+            print(f"{path.parent.name} | {plan['id'][:12]} | {state} | {plan['comparisons']}")
+    else:
+        for path in a.directories:
+            summary = json.loads((path / "summary.json").read_text(encoding="utf8"))
+            if not isinstance(summary, dict) or not isinstance(summary.get("results"), list):
+                raise ValueError("expected an experiment output directory")
+            print(report(summary))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="stocklab", description="Offline single-stock comparisons"
@@ -159,6 +137,7 @@ def main(argv=None):
             )
         else:
             p.set_defaults(anchor=None, start="2021-12-31")
+        p.add_argument("--calendar", type=Path, help="reference sessions CSV with a Date column")
         p.add_argument("--start", help="first close YYYY-MM-DD")
         p.add_argument("--end", help="last close YYYY-MM-DD")
         p.add_argument(
@@ -186,9 +165,47 @@ def main(argv=None):
     )
     export.add_argument("directory", type=Path)
     sub.add_parser("rules", help="list the built-in rule IDs")
+    data = sub.add_parser("data", help="inspect local prices").add_subparsers(required=True)
+    check = data.add_parser("validate", help="check CSV and optional reference sessions")
+    check.add_argument("prices", type=Path)
+    check.add_argument("--calendar", type=Path)
+    exp = sub.add_parser("experiment", help="batch research from TOML").add_subparsers(
+        required=True, dest="action"
+    )
+    batch = exp.add_parser("run", help="validate or run a plan")
+    batch.add_argument("config", type=Path)
+    mode = batch.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--out", type=Path, help="new output directory, or existing with --resume")
+    mode.add_argument("--dry-run", action="store_true", help="validate and print the plan")
+    batch.add_argument("--resume", action="store_true", help="reuse completed, matching groups")
+    batch.add_argument("--custom", type=Path, help="add a trusted Python signal")
+    exp.add_parser("list", help="list experiments").add_argument(
+        "root", nargs="?", type=Path, default=Path("runs")
+    )
+    exp.add_parser("compare", help="print saved comparisons").add_argument(
+        "directories", nargs="+", type=Path
+    )
     a = parser.parse_args(argv)
     try:
-        if a.command == "rules":
+        if a.command == "data":
+            sessions = read_calendar(a.calendar) if a.calendar else None
+            symbol, bars = read_market(a.prices, calendar=sessions)
+            print(
+                json.dumps(
+                    dict(
+                        symbol=symbol,
+                        sessions=len(bars),
+                        start=bars[0].day,
+                        end=bars[-1].day,
+                        calendar_checked=bool(sessions),
+                        sha256=digest(a.prices),
+                    ),
+                    indent=2,
+                )
+            )
+        elif a.command == "experiment":
+            experiment_command(a)
+        elif a.command == "rules":
             print(" ".join(RULES))
         elif a.command == "sample":
             generate(a.directory)

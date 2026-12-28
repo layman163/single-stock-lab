@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {
     "LICENSE",
     "pyproject.toml",
+    "examples/research.toml",
     ".gitignore",
     ".gitattributes",
     "README.md",

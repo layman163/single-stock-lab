@@ -1,0 +1,10 @@
+# Three synthetic symbols. All paths for local data are relative to this file.
+demo = true
+capital = 10000
+fx = 1.0
+rules = ["w75", "ma200"]  # hold is included automatically
+scenarios = ["base", "combined"]
+periods = [
+    ["2021-12-31", "2022-12-30"],
+    ["2022-12-30", "2024-12-31"],
+]

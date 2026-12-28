@@ -31,7 +31,21 @@ def iso(value: str) -> str:
     return value
 
 
-def read_market(path: Path, anchor: float | None = None) -> tuple[str, tuple[Bar, ...]]:
+def read_calendar(path: Path) -> frozenset[str]:
+    """Read an independent trading calendar or a reference CSV with a Date column."""
+    with Path(path).open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        if (reader.fieldnames or []).count("Date") != 1:
+            raise ValueError("calendar requires a Date column")
+        dates = [iso(row["Date"] or "") for row in reader]
+    if not dates or dates != sorted(set(dates)):
+        raise ValueError("calendar dates must be nonempty, unique and increasing")
+    return frozenset(dates)
+
+
+def read_market(
+    path: Path, anchor: float | None = None, *, calendar=None
+) -> tuple[str, tuple[Bar, ...]]:
     """Take the preceding close as the optional December month-end anchor."""
     if anchor is not None and (not math.isfinite(anchor) or anchor <= 0):
         raise ValueError("anchor must be a positive finite price")
@@ -81,6 +95,13 @@ def read_market(path: Path, anchor: float | None = None) -> tuple[str, tuple[Bar
             prior = close
         except (ValueError, OverflowError) as exc:
             raise ValueError(f"CSV row {line}: {exc}") from exc
+    if calendar is not None:
+        expected = {d for d in calendar if bars[0].day <= d <= bars[-1].day}
+        actual = {b.day for b in bars}
+        if missing := expected - actual:
+            raise ValueError(f"{symbol}: missing session {min(missing)} ({len(missing)} missing)")
+        if extra := actual - expected:
+            raise ValueError(f"{symbol}: session outside calendar {min(extra)}")
     return symbol, tuple(bars)
 
 

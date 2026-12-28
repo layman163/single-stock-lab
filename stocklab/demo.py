@@ -1,4 +1,4 @@
-"""Generate two deterministic, entirely fictional OHLC series for offline tests."""
+"""Generate deterministic, entirely fictional OHLC series for offline tests."""
 
 import csv
 from datetime import date, timedelta
@@ -18,9 +18,12 @@ CLOSED = set(
 )
 
 
-def generate(directory: Path):
+def generate(directory: Path, *, extra=False):
     directory.mkdir(parents=True, exist_ok=False)
-    for symbol, phase in (("DEMO", 0.0), ("INDEX", 1.8)):
+    series = [("DEMO", 0.0), ("INDEX", 1.8)]
+    if extra:
+        series.extend([("DEMO2", 2.5), ("DEMO3", 4.2)])
+    for symbol, phase in series:
         with (directory / f"{symbol}.csv").open("x", newline="", encoding="utf-8") as f:
             out = csv.writer(f)
             out.writerow(FIELDS)

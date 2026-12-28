@@ -18,10 +18,27 @@ python -m unittest discover -s tests -v
 
 The synthetic example includes a split and a cash dividend. Each rule starts with USD 10,000. Expect a final balance of USD 10,970.65 for `hold` and USD 8,781.85 for both `ma200` and `custom`. These are reproducibility checks only. Install with `python -m pip install .` for the `stocklab` command.
 
+## Batch experiments
+
+```sh
+python -m stocklab experiment run examples/research.toml --dry-run
+python -m stocklab experiment run examples/research.toml --out runs/batch
+python -m stocklab experiment run examples/research.toml --out runs/batch --resume
+python -m stocklab experiment list
+python -m stocklab experiment compare runs/batch
+```
+
+The [example](examples/research.toml) produces 36 independent results across three synthetic symbols, three rules including `hold`, two periods and two scenarios. See `report.md` for percentage-point differences from the matching stock's buy-and-hold return, `results.csv` and `summary.json` for metrics, and `books/` for daily ledgers and fills. Resume checks input and engine hashes and rebuilds incomplete groups. Keep your original CSVs.
+
+For local runs copy the example to `private/research.toml` and replace `demo = true` with `prices = ["AAA.csv", "BBB.csv"]`. Paths resolve relative to the TOML file. Optionally add `calendar = "sessions.csv"` for date checks or `benchmark = "INDEX.csv"` for `market`. Both period endpoints must occur in each price series. Only explicit `--custom` loads local signal code.
+
+From Python, import `run_experiment` from `stocklab.experiment` and call `run_experiment("examples/research.toml", "runs/trial")`. Omit the output directory to preview. `Study.compare` includes `hold` by default in v0.2. Pass `include_hold=False` with specific rules to opt out.
+
 ## Local CSVs and Python
 
 ```sh
 python -m stocklab sample data/example
+python -m stocklab data validate data/example/DEMO.csv --calendar data/example/INDEX.csv
 python -m stocklab run data/example/DEMO.csv --start 2021-12-31 --rules all --benchmark data/example/INDEX.csv --out runs/baseline
 ```
 
