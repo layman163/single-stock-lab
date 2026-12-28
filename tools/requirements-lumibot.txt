@@ -1,0 +1,17 @@
+# Optional dependencies for the isolated historical adapter. No broker or extension packages.
+appdirs>=1.4,<2
+APScheduler>=3.10,<4
+filelock>=3,<5
+jsonpickle>=3,<5
+numpy>=2,<3
+pandas>=2.3,<3
+pandas-market-calendars>=5,<6
+psutil>=6,<8
+python-dateutil>=2.9
+python-dotenv>=1,<2
+pytz
+requests>=2.32,<3
+tabulate>=0.9,<1
+termcolor>=2,<4
+tqdm>=4.66,<5
+tzdata

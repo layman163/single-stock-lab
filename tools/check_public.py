@@ -1,0 +1,83 @@
+"""Check the Git index without printing matched values. Review the diff too."""
+
+import re
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parents[1]
+ROOT_FILES = {
+    "LICENSE",
+    "pyproject.toml",
+    ".gitignore",
+    ".gitattributes",
+    "README.md",
+    "README.en.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "tools/requirements-lumibot.txt",
+}
+SOURCE_DIRS = {"stocklab", "examples", "tools", "tests"}
+PATTERNS = {
+    "absolute local path": r"(?i)(?:[a-z]:[\\/]+(?:users|documents and settings|program files|work|dev|projects)[\\/]|/(?:home|users|mnt|private/var|root)/[^/\s]+/)",
+    "credential block": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    "access token": r"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{28,})",
+    "inline credentials": r"https?://[^/\s:@]+:[^/\s@]+@",
+    "secret assignment": r"""(?im)^\s*(?:api[_-]?key|password|token|access_token|client_secret)\s*[:=]\s*["']?[^\s"']{8,}""",
+    "email": r"[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}",
+}
+
+
+def allowed(name):
+    p = PurePosixPath(name)
+    if name in ROOT_FILES:
+        return True
+    if any(x.startswith(".") for x in p.parts[1:]) or p.name.startswith(".env"):
+        return False
+    if p.parts[0] in SOURCE_DIRS:
+        return p.suffix == ".py" and not p.name.endswith((".local.py", ".private.py"))
+    if p.parts[0] == "docs":
+        return p.suffix == ".md"
+    return p.parts[0] == ".github" and p.suffix in (".md", ".yml", ".yaml")
+
+
+def findings(name, data):
+    if not allowed(name):
+        return ["unexpected file type or location"]
+    if len(data) > 250_000 or b"\x00" in data:
+        return ["binary or oversized file"]
+    try:
+        content = data.decode("utf-8")
+    except UnicodeError:
+        return ["non-UTF-8 file"]
+    return [label for label, pattern in PATTERNS.items() if re.search(pattern, content)]
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT)
+
+
+def main():
+    issues = 0
+    records = git("ls-files", "--stage", "-z").split(b"\0")
+    for record in filter(None, records):
+        meta, path = record.split(b"\t", 1)
+        mode, oid, stage = meta.split()
+        name = path.decode("utf8")
+        if mode not in (b"100644", b"100755") or stage != b"0":
+            problems = ["unmerged or non-regular entry"]
+        else:
+            problems = findings(name, git("cat-file", "blob", oid.decode("ascii")))
+        if problems:
+            issues += 1
+            print(
+                f"Check entry {issues}: {', '.join(problems)}. Inspect the staged diff locally.",
+                file=sys.stderr,
+            )
+    if not issues:
+        print(f"Checked {len(records)-1} staged files. Manual review is still required.")
+    return int(bool(issues))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
