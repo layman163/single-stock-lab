@@ -4,6 +4,12 @@
 
 Compare long-only strategies on one stock at a time. Every run starts each rule with the same cash balance. Decisions use the previous close, orders fill at the next open, and the ledger tracks settlement, splits and dividend receivables. No broker account, API key or price download is required.
 
+## Optional local dashboard
+
+Run `python -m pip install -e ".[web]"` in a dedicated Python 3.11+ environment, then `python -I tools/web/server.py`. Open [127.0.0.1:8765](http://127.0.0.1:8765/). On macOS, the two launchers in the checkout root set up the local environment for you.
+
+The Chinese-language dashboard adds online quotes, intraday comparisons, per-strategy settings, and local simulated trade alerts. It never places orders. The CLI remains usable offline. See the [local setup and data guide](docs/local-web.md) for provider coverage, credential storage, and monitoring limitations.
+
 ## Reproduce the example
 
 From the repository root with Python 3.11 or newer, run the following. The default engine has no third-party dependencies.

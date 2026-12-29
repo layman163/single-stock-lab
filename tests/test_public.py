@@ -27,5 +27,25 @@ class PublicationTests(unittest.TestCase):
             self.assertTrue(result)
             self.assertNotIn(value, str(result))
 
+    def test_web_assets_and_local_launchers_are_scanned(self):
+        for name in (
+            "tools/web/static/index.html",
+            "tools/web/static/watch.js",
+            "tools/prepare_local.zsh",
+            "启动网页版.command",
+            "启动单股回测.command",
+        ):
+            with self.subTest(name=name):
+                self.assertFalse(findings(name, b"sample"))
+                self.assertTrue(findings(name, b"client_secret=" + b"x" * 18))
+        for name in (
+            "tools/web/static/account.js",
+            "tools/web/static/quote.json",
+            "private/monitor/watch.sqlite3",
+            "tools/web/static/keys.txt",
+            "local.command",
+        ):
+            self.assertTrue(findings(name, b"sample"))
+
     def test_regular_source(self):
         self.assertEqual(findings("stocklab/market.py", b"def sample(): pass\n"), [])
