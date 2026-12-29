@@ -1,0 +1,453 @@
+"""Intraday adapter for Stock Lab's signals, whole-share cash ledger and reports.
+
+Technical windows count bars. Scheduled rules can use bar intervals or month ends.
+Cash settlement, interest and dividends retain their original session boundaries.
+"""
+
+from bisect import bisect_left, bisect_right
+from copy import copy
+from dataclasses import asdict
+from decimal import Decimal
+from pathlib import Path
+import csv
+import math
+
+from stocklab import __version__
+from stocklab.artifacts import digest, save
+from stocklab.ledger import Ledger, afford, combine, quote as cost
+from stocklab.market import Bar, read_market
+from stocklab.research import SCENARIOS, select_rules, summarize
+import strategy_params
+import technical
+import minute_store
+import bar_rules
+import period_benchmark
+
+PERIOD_NAMES = {
+    "ma200": "均线",
+    "cross": "双均线",
+    "macd": "MACD",
+    "channel": "通道突破",
+    "rsi": "RSI",
+    "band": "布林带",
+    "pullback": "趋势回调",
+}
+ZONES = {"USD": "America/New_York", "HKD": "Asia/Hong_Kong", "CNY": "Asia/Shanghai"}
+
+
+def make_bars(rows, daily, factors):
+    """Apply the stock's action to the first candle of its ex-date exactly once."""
+    lookup = {b.day: b for b in daily}
+    result = []
+    tr = 100.0
+    for i, (stamp, op, high, low, close, volume) in enumerate(rows):
+        d = stamp[:10]
+        source = lookup[d]
+        first = not i or rows[i - 1][0][:10] != d
+        final = i + 1 == len(rows) or rows[i + 1][0][:10] != d
+        split = source.split if first else 1
+        div = source.dividend if first else 0
+        factor = factors.get(d, Decimal(1))
+        o, h, lo, c = [float(round(v / factor, 8)) for v in (op, high, low, close)]
+        if i:
+            tr *= split * (c + div) / result[-1].close
+        if not math.isfinite(tr) or tr <= 0:
+            raise ValueError("分时行情含息价格无效。")
+        result.append(
+            Bar(
+                d,
+                o,
+                h,
+                lo,
+                c,
+                volume,
+                split,
+                div,
+                source.pay if div else "",
+                final and source.month_end,
+                tr,
+                source.lag,
+            )
+        )
+    return result
+
+
+def replay(bars, states, name, capital, cfg, *, steps=12, allocation=100, labels=None):
+    """One decision after each bar close; one execution at most on the next open."""
+    ledger = Ledger(capital, bars[0].day, name, cfg.fee_bp, cfg.cash_rate)
+    session = 0
+    for i in range(1, len(bars)):
+        b, prior = bars[i], bars[i - 1]
+        if b.day != prior.day:
+            session += 1
+            if cfg.dividend_cut and b.dividend:
+                b = b._replace(dividend=round(b.dividend * (100 - cfg.dividend_cut) / 100, 8))
+            ledger.advance(session, b)
+        signal_idx = i - 1 - cfg.extra_delay
+        state = states[signal_idx] if signal_idx >= 0 else 0
+        if state and (name == "stage" or (name == "hold" and allocation < 100)):
+            # Budget is in cents. A missed small installment is available next time.
+            qty = 0
+            if name == "stage" and ledger.steps < steps:
+                ledger.steps += 1
+                budget = capital * ledger.steps // steps + sum(f.net for f in ledger.fills)
+            elif name == "hold" and not ledger.shares:
+                budget = capital * allocation // 100
+            else:
+                budget = 0
+            if budget > 0:
+                prior_cap = (
+                    afford(min(budget, ledger.path[-1].cash), prior.close, cfg.fee_bp) * b.split
+                )
+                qty = min(prior_cap, afford(min(budget, ledger.cash), b.op, cfg.fee_bp))
+        else:
+            qty = ledger.size(state, prior, b)
+        if qty:
+            # Preserve the clock time of both cycle boundaries. Settlement
+            # and overnight accrual still use the unmodified session date.
+            fill_bar = b._replace(day=labels[i]) if labels is not None else b
+            ledger.trade(session, fill_bar, qty, b.op, cost(abs(qty), b.op, cfg.fee_bp)[1])
+            ledger.fills[-1] = ledger.fills[-1]._replace(signal=signal_idx, day=i)
+        ledger.mark(b)
+    ledger.verify()
+    return ledger
+
+
+def metrics(book, capital, labels):
+    # The Sharpe calculation needs daily samples. Drawdown and exposure use every close.
+    points = book.path
+    closes = [points[0]] + [
+        mark
+        for i, mark in enumerate(points[1:], 1)
+        if i + 1 == len(points) or points[i + 1].day != mark.day
+    ]
+    # summarize also reads Ledger.cycles, including both legs of core.
+    view = copy(book)
+    view.path = closes
+    result = summarize(view, capital)
+    peak, peak_at = points[0].equity, labels[0]
+    dd, start, end = 0.0, None, None
+    for mark, stamp in zip(points, labels, strict=True):
+        if mark.equity >= peak:
+            peak, peak_at = mark.equity, stamp
+        elif (drop := mark.equity / peak - 1) < dd:
+            dd, start, end = drop, peak_at, stamp
+    result.update(
+        dd=dd,
+        dd_start=start,
+        dd_end=end,
+        min_base=min(p.equity for p in points) / 100,
+        exposure=math.fsum(p.exposure / p.equity if p.equity else 0 for p in points) / len(points),
+    )
+    return result
+
+
+def _daily_context(path, first_day, end):
+    # An IPO session may have hundreds of candles but only one daily row.
+    _, daily = read_market(path, allow_single=first_day == end)
+    if daily[-1].day != end:
+        raise ValueError("日线与分时日期不同。")
+    return daily
+
+
+def compare(
+    bars,
+    offset,
+    daily,
+    reference,
+    names,
+    capital,
+    cfg,
+    labels,
+    cadence=None,
+    technical_start=0,
+    *,
+    params=None,
+    slots=1,
+    history_for=None,
+    daily_mode=False,
+):
+    """Run independent books. A core position always owns its own two legs."""
+    tape = bars[offset:]
+    books, results = {}, {}
+    if params is None:
+        # Compatibility with callers supplying one shared schedule.
+        params = strategy_params.resolve({}, names)
+    for name in names:
+        p = params[name]
+        rule = "month" if name == "core" else name
+        clock = (
+            cadence
+            if cadence and name in strategy_params.PERIODIC
+            else bar_rules.cadence(name, p, slots)
+        )
+        if name in strategy_params.PERIODIC and not clock:
+            ref = reference if name == "market" else daily
+            sig = bar_rules.calendar_signals(ref, name, p)
+            by_day = {r.day: state for r, state in zip(ref, sig, strict=True)}
+            states = [by_day[b.day] if daily_mode or b.month_end else 0 for b in tape]
+        else:
+            # An unrelated longer lookback must never change this rule's indicator seed.
+            history = history_for(name) if history_for else bars[technical_start:]
+            start = len(history) - len(tape)
+            if clock:
+                states = clock.signals(name, [b.tr for b in history], start, labels, reference)
+            else:
+                states = technical.signals(history, name, p)[start:]
+        if name == "core":
+            passive = capital * p["core_weight"]
+            book = combine(
+                replay(tape, [1] * len(tape), "hold", passive, cfg, labels=labels),
+                replay(tape, states, rule, capital * 100 - passive, cfg, labels=labels),
+            )
+        else:
+            book = replay(
+                tape,
+                states,
+                rule,
+                capital * 100,
+                cfg,
+                steps=p.get("steps", 12),
+                allocation=p.get("allocation", 100),
+                labels=labels,
+            )
+        results[name] = summarize(book, capital) if daily_mode else metrics(book, capital, labels)
+        book.fills = [f._replace(signal=labels[f.signal], day=labels[f.day]) for f in book.fills]
+        book.path = [m._replace(day=stamp) for m, stamp in zip(book.path, labels, strict=True)]
+        books[name] = book
+    return books, results
+
+
+def timing(params, default_interval):
+    clocks = {p.get("interval") for p in params.values() if "mode" in p}
+    if len(clocks) > 1:
+        return {"strategy_mode": "mixed", "rebalance_bars": None}
+    interval = next(iter(clocks), default_interval)
+    return {"strategy_mode": "bars" if interval else "calendar", "rebalance_bars": interval}
+
+
+def title(key, p, minute=True):
+    if key == "ma200":
+        return str(p["period"]) + (" 周期均线" if minute else " 日均线")
+    return PERIOD_NAMES[key]
+
+
+def run(body, q, sessions, folder, output):
+    timeframe = body["timeframe"]
+    minutes = minute_store.PERIODS[timeframe]
+    start, end = body["start"], body["end"]
+    capital = body.get("capital", 10000)
+    scenario = body.get("scenario", "base")
+    cfg = SCENARIOS[scenario]
+    names = select_rules(body.get("rules"))
+    daily_path = Path(folder) / "prices.csv"
+    bench_path = Path(folder) / "benchmark.csv"
+    daily = _daily_context(daily_path, sessions[0], end)
+    params = strategy_params.resolve(body, names)
+    timing_info = timing(params, bar_rules.plan(body))
+    per_day = bar_rules.bars_per_day(q["currency"], minutes)
+    clocks = {k: bar_rules.cadence(k, p, per_day) for k, p in params.items()}
+    benchmark_clock = clocks.get("market")
+    ref = ()
+    benchmark = None
+    if "market" in names and not benchmark_clock:
+        benchmark, ref = read_market(bench_path)
+    lo = bisect_left(sessions, start)
+    hi = bisect_right(sessions, end)
+    # Include previous sessions for indicator warm-up; the account starts in cash.
+    if (hi - lo) * per_day > 120000:
+        raise minute_store.PeriodError("该区间超过 12 万根 K 线，请缩短区间或选择更长的 K 线周期。")
+    earliest = bisect_left(sessions, daily[0].day)
+
+    def history_start(n):
+        return max(earliest, lo - math.ceil(max(n, 260) / per_day) - 2)
+
+    def required(name):
+        if clocks[name]:
+            return clocks[name].needed(name) + 1
+        if name in strategy_params.PERIODIC:
+            return 0
+        return max(technical.needed(name, params[name]), params[name].get("exit", 0) + 1)
+
+    starts = {name: history_start(required(name)) for name in names}
+    warm = min(starts.values())
+    wanted = sessions[warm:hi]
+    rows, provider, note, fetched, cached = minute_store.load(
+        q["symbol"], q["currency"], wanted, timeframe, q["provider"]
+    )
+    if not rows or rows[-1][0][:10] < start:
+        raise minute_store.PeriodError("所选日期没有可用的分时行情。")
+    factors = body.get("_factors", {})
+    bars = make_bars(rows, daily, factors)
+    timestamps = [r[0] for r in rows]
+    offset = bisect_left(timestamps, start)
+    # Rebuild only when another rule has requested more prehistory. Keep a
+    # single cached slice for the usual 260-bar warm-up to avoid rebuilding
+    # it for every indicator on large 1-minute runs.
+    normal_start = bisect_left(timestamps, sessions[history_start(260)])
+    normal_bars = None
+
+    def history_for(name):
+        nonlocal normal_bars
+        skip = bisect_left(timestamps, sessions[starts[name]])
+        if not skip:
+            return bars
+        if skip != normal_start:
+            return make_bars(rows[skip:], daily, factors)
+        if normal_bars is None:
+            normal_bars = make_bars(rows[skip:], daily, factors)
+        return normal_bars
+
+    tape = bars[offset:]
+    labels = timestamps[offset:]
+    if len(tape) < 2:
+        raise minute_store.PeriodError("至少需要两根已收盘的 K 线才能进行回测。")
+    actual_start, actual_end = tape[0].day, tape[-1].day
+    actual_sessions = list(dict.fromkeys(b.day for b in tape))
+    notes = q["notes"]
+    if q["currency"] == "USD":
+        notes[:] = [s for s in notes if not s.startswith("SIP 覆盖全美交易所")]
+    if actual_start != start:
+        notes.append(f"分时行情仅覆盖部分区间，实际从 {actual_start} 开始")
+    if note and note not in notes:
+        notes.append(note.rstrip("。"))
+    if benchmark_clock:
+        ref, benchmark, bench_source, bench_note = period_benchmark.load(
+            q["symbol"], q["currency"], timeframe, sessions[starts["market"] : hi]
+        )
+        q.update(benchmark_name=benchmark, benchmark_provider=bench_source)
+        if bench_note:
+            for detail in bench_note.split("。"):
+                if detail and detail not in notes:
+                    notes.append(detail)
+        reference_index = {t: i for i, (t, _) in enumerate(ref)}
+        checks = labels[: max(0, len(labels) - 1 - cfg.extra_delay) : benchmark_clock.interval]
+        if not any(t in reference_index for t in checks) and checks:
+            raise minute_store.PeriodError(
+                f"{benchmark} 的同期交易时段没有重合，请调整区间或取消基准趋势。"
+            )
+        missing = sum(t not in reference_index for t in checks)
+        if missing:
+            notes.append(f"基准缺少 {missing} 个调仓时点，已跳过相应信号")
+        if not any(reference_index.get(t, -1) >= benchmark_clock.needed("market") for t in checks):
+            notes.append("基准趋势没有足够的同周期历史计算均线")
+    waiting = []
+    for k, p in params.items():
+        if k in PERIOD_NAMES and len(bars) <= technical.needed(k, p) + cfg.extra_delay:
+            waiting.append(title(k, p))
+        elif clocks[k] and k in bar_rules.NAMES and k != "market":
+            if clocks[k].earliest_fill(k, offset, cfg.extra_delay) >= len(tape):
+                waiting.append(bar_rules.NAMES[k])
+        elif not clocks[k] and k in ("vol", "trendvol") and len(daily) <= p["vol_window"]:
+            notes.append(f"{bar_rules.NAMES[k]}需 {p['vol_window']} 个交易日收益，历史不足")
+    if waiting:
+        notes.append("、".join(waiting) + "在可成交时点没有足够的 K 线")
+    if minutes == 60:
+        notes.append("小时线从开盘起算，收盘前不足一小时的区间单独成线")
+    q.update(
+        daily_provider=q["provider"],
+        provider=provider,
+        cached=cached,
+        close=tape[-1].close,
+        fetched=fetched,
+        timezone=ZONES[q["currency"]],
+        timeframe=timeframe,
+    )
+    books, results = compare(
+        bars,
+        offset,
+        daily,
+        ref,
+        names,
+        capital,
+        cfg,
+        labels,
+        params=params,
+        slots=per_day,
+        history_for=history_for,
+    )
+    # Include exact OHLCV and action-adjusted input for audit and timestamp matching.
+    save(output, {}, books, [], None)
+    with (output / "bars.csv").open("x", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            [
+                "bar_start",
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume",
+                "split",
+                "dividend",
+                "pay_date",
+                "warmup",
+            ]
+        )
+        for i, (raw, b) in enumerate(zip(rows, bars, strict=True)):
+            writer.writerow(
+                [
+                    raw[0],
+                    b.op,
+                    b.high,
+                    b.low,
+                    b.close,
+                    b.volume,
+                    b.split,
+                    b.dividend,
+                    b.pay,
+                    int(i < offset),
+                ]
+            )
+    hashes = {"bars": digest(output / "bars.csv"), "prices": digest(daily_path)}
+    if ref and benchmark_clock:
+        bench_path = output / "benchmark.csv"
+        with bench_path.open("x", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["bar_start", "benchmark", "return_index"])
+            writer.writerows((stamp, benchmark, level) for stamp, level in ref)
+    if ref:
+        hashes["benchmark"] = digest(bench_path)
+    meta = dict(
+        version=__version__,
+        demo=False,
+        symbol=q["symbol"],
+        quote=q,
+        currency=q["currency"],
+        start=actual_start,
+        end=actual_end,
+        initial_base=capital,
+        initial_usd=capital,
+        fx=1,
+        benchmark=benchmark,
+        scenario=scenario,
+        strategy_params=params,
+        **timing_info,
+        cadence=dict(
+            full_session_bars=per_day,
+            annualization_bars=252 * per_day,
+            first_decision="first_in_range_close",
+        )
+        if any(clocks.values())
+        else None,
+        timeframe=timeframe,
+        minutes=minutes,
+        timezone=ZONES[q["currency"]],
+        session_count=len(actual_sessions),
+        bar_count=len(labels),
+        warmup_bars=offset,
+        technical_warmup_bars=offset - normal_start,
+        warmup_by_rule={
+            k: offset - bisect_left(timestamps, sessions[v])
+            for k, v in starts.items()
+            if params[k].get("mode") != "calendar"
+        },
+        first_bar=labels[0],
+        last_bar=labels[-1],
+        indicators="builtin",
+        inputs_sha256=hashes,
+        execution="Timestamp = bar open. Decide at bar close, execute at next bar open plus extra_delay bars.",
+        assumptions=asdict(cfg),
+        results=results,
+    )
+    return meta

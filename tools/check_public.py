@@ -18,6 +18,16 @@ ROOT_FILES = {
     "CONTRIBUTING.md",
     "SECURITY.md",
     "tools/requirements-lumibot.txt",
+    "启动网页版.command",
+    "启动单股回测.command",
+    "tools/prepare_local.zsh",
+    "tools/web/static/index.html",
+    "tools/web/static/style.css",
+    "tools/web/static/app.js",
+    "tools/web/static/chart.js",
+    "tools/web/static/parameters.js",
+    "tools/web/static/watch.css",
+    "tools/web/static/watch.js",
 }
 SOURCE_DIRS = {"stocklab", "examples", "tools", "tests"}
 PATTERNS = {

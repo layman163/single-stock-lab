@@ -1,0 +1,476 @@
+"""Loopback-only adapter for the installed Single Stock Lab CLI."""
+
+import argparse
+import csv
+import io
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import zipfile
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import BoundedSemaphore
+
+from stocklab import __version__
+from stocklab.demo import generate
+from stocklab.market import FIELDS, iso, read_market
+from stocklab.research import SCENARIOS, select_rules
+from stocklab.rules import RULES
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import marketdata
+import alpaca_local
+import keystore
+import intraday
+import minute_store
+import strategy_params
+import monitor_service
+import technical
+
+HERE = Path(__file__).resolve().parent
+PROJECT = HERE.parents[1]
+STATIC = HERE / "static"
+RUNS = PROJECT / "runs" / "web"
+ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/index.html": ("index.html", "text/html"),
+    "/watch.js": ("watch.js", "application/javascript"),
+    "/watch.css": ("watch.css", "text/css"),
+    "/app.js": ("app.js", "application/javascript"),
+    "/parameters.js": ("parameters.js", "application/javascript"),
+    "/chart.js": ("chart.js", "application/javascript"),
+    "/style.css": ("style.css", "text/css"),
+}
+REPORTS = {"daily.csv": "text/csv", "fills.csv": "text/csv", "summary.json": "application/json"}
+RUN_ID = r"[0-9]{8}-[0-9]{6}-[0-9a-f]{24}"
+MAX_BODY = 16 * 1024 * 1024
+MAX_FILE = 5 * 1024 * 1024
+SLOTS = BoundedSemaphore(2)
+
+
+class Invalid(ValueError):
+    """A user-facing validation message."""
+
+
+def write_csv(path, content, label="行情"):
+    if not isinstance(content, str) or not content.strip():
+        raise Invalid(f"请提供 UTF-8 编码的{label} CSV 文件。")
+    data = content.encode("utf-8")
+    if len(data) > MAX_FILE:
+        raise Invalid(f"{label}文件不能超过 5 MiB。")
+    if len(data.splitlines()) > 30_001:
+        raise Invalid(f"{label}文件最多可包含 30,000 行日线数据。")
+    path.write_bytes(data)
+
+
+def explain(message):
+    """Translate known engine errors without echoing any submitted file content."""
+    prefix = ""
+    if match := re.match(r"CSV row ([0-9]+): (.*)", message):
+        prefix = f"CSV 第 {match[1]} 行，"
+        message = match[2]
+    if message.startswith("CSV header must be"):
+        return "CSV 表头或列顺序有误，请按以下顺序填写 " + ",".join(FIELDS)
+    reasons = {
+        "at least two sessions are required": "请提供至少两个交易日的行情。",
+        "invalid symbol": "证券代码须以大写英文字母开头，最长 15 位，可含数字、点和短横线。",
+        "missing field, extra field or mixed symbols": "列数有误或包含不同的股票代码。",
+        "dates must be unique and increasing": "日期须按升序排列且不能重复。",
+        "inconsistent OHLC": "开盘价与收盘价必须位于最低价和最高价之间，所有价格须大于零。",
+        "non-finite price or dividend": "价格和股息必须是有效数字。",
+        "invalid volume, split or dividend": "成交量和股息不能为负，拆股比例须为正整数。",
+        "a dividend needs a valid payment date on or after the ex-date": "有股息时请填写不早于除息日的支付日，无股息时请留空。",
+        "invalid total-return level": "含息价格异常，请核对拆股比例、股息和收盘价。",
+        "choose a distinct benchmark": "请使用与回测股票不同的基准代码。",
+        "benchmark missing a session": "基准行情缺少交易日，请核对两份 CSV 的日期范围。",
+        "start and end must be two increasing session dates from the CSV": "起止日都须是行情中的交易日，且开始日须早于结束日。",
+    }
+    return prefix + reasons.get(message, "请检查 CSV 表头、数值和日期格式（YYYY-MM-DD）。")
+
+
+def validate(body):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "data" / "DEMO.csv"
+        if "prices" not in body:
+            raise Invalid("请提供行情文件。")
+        if body["prices"] is None:
+            generate(path.parent)
+        else:
+            path.parent.mkdir()
+            write_csv(path, body["prices"])
+        try:
+            symbol, bars = read_market(path)
+        except (ValueError, csv.Error, ArithmeticError) as exc:
+            raise Invalid(explain(str(exc))) from exc
+    dates = [bar.day for bar in bars]
+    return dict(symbol=symbol, start=dates[0], end=dates[-1], sessions=len(dates), dates=dates)
+
+
+def settings(body):
+    capital = body.get("capital", 10_000)
+    if type(capital) is not int or not 1 <= capital <= 1_000_000_000:
+        raise Invalid("初始本金须为 1 到 1,000,000,000 之间的整数。")
+    scenario = body.get("scenario", "base")
+    if not isinstance(scenario, str) or scenario not in SCENARIOS:
+        raise Invalid("请选择有效的交易情景。")
+    rules = body.get("rules", ["hold", "w75", "ma200", "vol"])
+    if rules == ["all"]:
+        rules = list(RULES)
+    if (
+        not isinstance(rules, list)
+        or not 1 <= len(rules) <= len(RULES)
+        or any(not isinstance(key, str) or key not in RULES for key in rules)
+        or len(set(rules)) != len(rules)
+    ):
+        raise Invalid("请至少选择一条内置策略，且不能重复。")
+
+    try:
+        params = strategy_params.resolve(body, select_rules(rules))
+    except minute_store.PeriodError as exc:
+        raise Invalid(str(exc)) from None
+    return dict(capital=capital, scenario=scenario, strategy_params=params)
+
+
+def write_inputs(body, folder, config):
+    prices, benchmark = body.get("prices"), body.get("benchmark")
+    config["demo"] = prices is None
+    if prices is None:
+        if benchmark is not None:
+            raise Invalid("自定义基准须与自定义行情同时使用。")
+    else:
+        write_csv(folder / "prices.csv", prices)
+        if benchmark is not None:
+            write_csv(folder / "benchmark.csv", benchmark, "基准")
+        elif marketdata.daily_benchmark(body):
+            raise Invalid("基准趋势策略需要单独的基准 CSV，请添加基准或取消该策略。")
+    for name in ("start", "end"):
+        value = body.get(name)
+        if value is not None and value != "":
+            try:
+                config[name] = iso(value)
+            except (ValueError, TypeError):
+                raise Invalid("日期格式应为 YYYY-MM-DD。") from None
+
+
+def read_result(folder, run_id):
+    meta = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    curves = {rule: [] for rule in meta["results"]}
+    dates, fills = [], []
+    with (folder / "daily.csv").open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.DictReader(stream):
+            curve = curves[row["rule"]]
+            if len(curve) == len(dates):
+                dates.append(row["day"])
+            curve.append(int(row["equity"]) / 100)
+    with (folder / "fills.csv").open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.DictReader(stream):
+            fills.append(
+                dict(
+                    rule=row["rule"],
+                    day=row["day"],
+                    signal=row["signal"],
+                    units=int(row["units"]),
+                    price=float(row["price"]),
+                    fee=int(row["fee"]) / 100,
+                    net=int(row["net"]) / 100,
+                    leg=row["leg"],
+                )
+            )
+    fills.sort(key=lambda row: row["day"])
+    return dict(meta=meta, dates=dates, curves=curves, id=run_id, fills=fills)
+
+
+def run(body):
+    # Validate before fetching quotes. Publish a complete report atomically.
+    quote = None
+    timeframe = body.get("timeframe", "1Day")
+    if not isinstance(timeframe, str) or timeframe not in minute_store.LABELS:
+        raise Invalid("K 线周期无效，请重新选择。")
+    minute_mode = timeframe != "1Day"
+    config = settings(body)
+    body = dict(body, strategy_params=config["strategy_params"])
+    if minute_mode and "ticker" not in body:
+        raise Invalid("示例和 CSV 为日线，请切换到股票代码使用盘中周期。")
+    if "ticker" in body:
+        if body.get("prices") is not None or body.get("benchmark") is not None:
+            raise Invalid("不能同时提交股票代码与 CSV。")
+        try:
+            body, quote, sessions = marketdata.load(body)
+        except marketdata.QuoteError as exc:
+            raise Invalid(str(exc)) from exc
+    RUNS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    run_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(12)
+    with tempfile.TemporaryDirectory() as inputs, tempfile.TemporaryDirectory(dir=RUNS) as staging:
+        output = Path(staging) / "result"
+        write_inputs(body, Path(inputs), config)
+        if minute_mode:
+            try:
+                raw_meta = intraday.run(body, quote, sessions, Path(inputs), output)
+            except minute_store.PeriodError as exc:
+                raise Invalid(str(exc)) from None
+            except (ValueError, ArithmeticError, RuntimeError) as exc:
+                raise Invalid("分钟行情或交易记录未通过回测校验，请核对数据和区间。") from exc
+            (output / "summary.json").write_text(
+                json.dumps(raw_meta, allow_nan=False), encoding="utf8"
+            )
+        else:
+            proc = subprocess.run(
+                [sys.executable, "-I", str(HERE / "daily_runner.py"), inputs, str(output)],
+                input=json.dumps(config, allow_nan=False),
+                env={k: v for k, v in os.environ.items() if k not in alpaca_local.ENV_KEYS},
+                cwd=PROJECT,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=30,
+            )
+            if proc.returncode:
+                detail = proc.stderr.partition("stocklab: error: ")[2].strip()
+                raise Invalid(explain(detail))
+        result = read_result(output, run_id)
+        result["meta"].update(timeframe=timeframe, bar_count=len(result["dates"]))
+        result["meta"].setdefault("session_count", len(result["dates"]))
+        if quote is not None:
+            # With FX fixed at 1 the engine is a cents ledger. Exports must
+            # identify the trading currency, including non-US monetary fields.
+            meta = result["meta"]
+            meta.update(quote=quote, currency=quote["currency"])
+            # Signals are formed at close and can trade no earlier than the next
+            # session. Count pre-start sessions too, as in Study.compare().
+            available = sessions.index(meta["end"]) + 1
+            if not minute_mode:
+                waiting = []
+                for key, p in meta["strategy_params"].items():
+                    if meta["results"][key]["orders"]:
+                        continue
+                    if key in intraday.PERIOD_NAMES and available <= technical.needed(key, p):
+                        waiting.append(intraday.title(key, p, False))
+                    if key in ("vol", "trendvol") and available <= p["vol_window"] + 1:
+                        waiting.append("目标波动率" if key == "vol" else "趋势控波")
+                if waiting:
+                    quote["notes"].append("、".join(waiting) + "因历史数据不足未成交")
+            if meta["currency"] != "USD":
+                for obj in [meta, *meta["results"].values()]:
+                    for key in list(obj):
+                        if key.endswith("_usd"):
+                            obj[key[:-3] + meta["currency"].lower()] = obj.pop(key)
+            result["sessions"] = sessions
+        (output / "summary.json").write_text(
+            json.dumps(result["meta"], ensure_ascii=False, indent=2, allow_nan=False),
+            encoding="utf-8",
+        )
+        output.rename(RUNS / run_id)
+        return result
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "StockLab"
+    sys_version = ""
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(20)
+
+    def log_message(self, fmt, *args):
+        # Browser requests include private run IDs. Keep them out of logs.
+        pass
+
+    def send_bytes(self, data, content_type, status=200, name=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "connect-src 'self'; form-action 'none'; img-src 'self' data: blob:; "
+            "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        )
+        if name:
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def respond(self, obj, status=200):
+        data = json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        self.send_bytes(data.encode("utf-8"), "application/json; charset=utf-8", status)
+
+    def local(self):
+        port = self.server.server_port
+        hosts = [f"127.0.0.1:{port}", f"localhost:{port}"]
+        host = self.headers.get("Host")
+        origin = self.headers.get_all("Origin", [])
+        # Links in a chat or a bookmark may open the public landing page directly.
+        # Browser API requests and result downloads must stay local.
+        if len(self.headers.get_all("Host", [])) != 1 or host not in hosts:
+            return False
+        if self.command in ("GET", "HEAD") and self.path.partition("?")[0] in ("/", "/index.html"):
+            return True
+        return (not origin or origin == [f"http://{host}"]) and self.headers.get(
+            "Sec-Fetch-Site"
+        ) != "cross-site"
+
+    def download(self, run_id, name):
+        folder = RUNS / run_id
+        if folder.is_symlink() or not folder.is_dir():
+            raise FileNotFoundError
+        files = {key: folder / key for key in REPORTS}
+        for extra in ("bars.csv", "benchmark.csv", "cycles.csv"):
+            if (folder / extra).is_file():
+                files[extra] = folder / extra
+        if any(path.is_symlink() or not path.is_file() for path in files.values()):
+            raise FileNotFoundError
+        if name == "report.zip":
+            with io.BytesIO() as buffer:
+                with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    for key, path in files.items():
+                        archive.write(path, key)
+                self.send_bytes(buffer.getvalue(), "application/zip", name=f"stocklab-{run_id}.zip")
+        elif name in files:
+            self.send_bytes(
+                files[name].read_bytes(),
+                REPORTS.get(name, "text/csv") + "; charset=utf-8",
+                name=name,
+            )
+        else:
+            raise FileNotFoundError
+
+    def do_GET(self):
+        if not self.local():
+            return self.respond({"error": "仅允许本机同源访问。"}, 403)
+        path = self.path.partition("?")[0]
+        try:
+            if path in ASSETS:
+                filename, mime = ASSETS[path]
+                return self.send_bytes((STATIC / filename).read_bytes(), mime + "; charset=utf-8")
+            if path == "/favicon.ico":
+                self.send_response(204)
+                self.end_headers()
+                return
+            if path == "/api/health":
+                return self.respond(
+                    dict(
+                        app="single-stock-lab",
+                        version=__version__,
+                        tickers=True,
+                        mac_keychain=sys.platform == "darwin",
+                        strategy_schema=strategy_params.SCHEMA,
+                        periodic_rules=sorted(strategy_params.PERIODIC),
+                    )
+                )
+            if path == "/api/monitor":
+                if self.headers.get("X-StockLab-Monitor") != "1":
+                    return self.respond({"error": "请从本机工作台访问监控。"}, 403)
+                return self.respond(self.server.monitor.snapshot())
+            if path == "/api/alpaca":
+                return self.respond(alpaca_local.status())
+            if path in ("/sample/DEMO.csv", "/sample/INDEX.csv"):
+                filename = path.rsplit("/", 1)[1]
+                with tempfile.TemporaryDirectory() as tmp:
+                    sample = Path(tmp) / "sample"
+                    generate(sample)
+                    return self.send_bytes(
+                        (sample / filename).read_bytes(), "text/csv; charset=utf-8", name=filename
+                    )
+            match = re.fullmatch(rf"/download/({RUN_ID})/([a-z.]+)", path)
+            if match:
+                return self.download(*match.groups())
+        except FileNotFoundError:
+            pass
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            return
+        except OSError:
+            return self.respond({"error": "无法读取本地文件。"}, 500)
+        self.respond({"error": "未找到请求的页面或文件。"}, 404)
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        if not self.local():
+            return self.respond({"error": "仅允许本机同源访问。"}, 403)
+        path = self.path.partition("?")[0]
+        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor"):
+            return self.respond({"error": "接口不存在。"}, 404)
+        if path == "/api/monitor" and (
+            self.headers.get("Origin") != "http://" + self.headers["Host"]
+            or self.headers.get("X-StockLab-Monitor") != "1"
+            or self.path != path
+        ):
+            return self.respond({"error": "请从本机工作台设置监控。"}, 403)
+        if path == "/api/alpaca" and (
+            self.headers.get("Origin") != "http://" + self.headers["Host"]
+            or self.headers.get("X-StockLab-Settings") != "1"
+            or self.path != path
+        ):
+            return self.respond({"error": "请从本机工作台设置行情源。"}, 403)
+        if self.headers.get_content_type() != "application/json":
+            return self.respond({"error": "请使用 JSON 格式。"}, 415)
+        sizes = self.headers.get_all("Content-Length", [])
+        if (
+            self.headers.get("Transfer-Encoding")
+            or len(sizes) != 1
+            or not re.fullmatch("[0-9]{1,12}", sizes[0])
+        ):
+            return self.respond({"error": "请提供有效的请求长度。"}, 400)
+        size = int(sizes[0])
+        if size > {"/api/alpaca": 4096, "/api/monitor": 65536}.get(path, MAX_BODY):
+            return self.respond({"error": "请求超过 16 MiB，请缩小 CSV 文件。"}, 413)
+        if not SLOTS.acquire(blocking=False):
+            return self.respond({"error": "已有回测运行中，请稍后重试。"}, 429)
+        try:
+            obj = json.loads(self.rfile.read(size).decode("utf-8"))
+            if not isinstance(obj, dict):
+                raise Invalid("请提供有效的参数。")
+            if path == "/api/monitor":
+                try:
+                    self.respond(self.server.monitor.action(obj))
+                except minute_store.PeriodError as exc:
+                    self.respond({"error": str(exc)}, 400)
+                return
+            if path == "/api/alpaca":
+                try:
+                    self.respond(alpaca_local.configure(obj))
+                except (alpaca_local.SettingsError, keystore.KeyStoreError) as exc:
+                    self.respond({"error": str(exc)}, 400)
+                finally:
+                    obj.clear()
+                return
+            self.respond(run(obj) if path == "/api/run" else validate(obj))
+        except Invalid as exc:
+            self.respond({"error": str(exc)}, 400)
+        except (ValueError, RecursionError):
+            self.respond({"error": "请检查 JSON 格式与文件编码。"}, 400)
+        except subprocess.TimeoutExpired:
+            self.respond({"error": "回测超时，请检查行情价格或缩小回测区间。"}, 408)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        except OSError:
+            self.respond({"error": "无法处理本地文件，请检查目录权限与磁盘空间。"}, 500)
+        finally:
+            SLOTS.release()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Single Stock Lab · 本机网页版")
+    parser.add_argument("--port", type=int, default=8765)
+    options = parser.parse_args()
+    with ThreadingHTTPServer(("127.0.0.1", options.port), Handler) as server:
+        server.monitor = monitor_service.WatchService()
+        server.monitor.start()
+        print(f"Single Stock Lab · http://127.0.0.1:{server.server_port}/", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.monitor.close()
