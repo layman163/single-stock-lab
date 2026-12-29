@@ -1,5 +1,12 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const localSettings = ['127.0.0.1', 'localhost'].includes(location.hostname);
+if (!localSettings) $('alpacaButton').hidden = true;
+function clearPairingHash() {
+  if (location.hash.startsWith('#pair=')) history.replaceState(null, '', location.pathname + location.search);
+}
+clearPairingHash();
+window.addEventListener('hashchange', clearPairingHash);
 const all = selector => Array.from(document.querySelectorAll(selector));
 const icons = {
   mix:'M5 4v3c0 5 7 2 7 8m7-11v3c0 5-7 2-7 8v5m-4-4 4 4 4-4M3 4h4m10 0h4',
@@ -206,7 +213,8 @@ async function request(path,params) {
     response=await fetch('/api/'+path,params?{method:'POST',headers,body:JSON.stringify(params),redirect:'error',cache:'no-store'}:{headers,cache:'no-store'});
   }catch{
     status(false);
-    throw new Error('无法连接本地服务，请双击「启动网页版.command」后重试。');
+    throw new Error(localSettings ? '无法连接本地服务，请检查电脑上的网页版是否已启动。' :
+      '无法连接工作台，请检查 Wi-Fi 和电脑上的局域网服务。');
   }
   status(true);
   const obj=await response.json();
@@ -760,6 +768,7 @@ function renderAlpaca(info) {
     (feed==='IEX'?'。IEX 仅覆盖单一交易所。':feed==='SIP'?'。SIP 汇总全美交易所历史行情。':''):'';
 }
 async function refreshAlpaca(){
+  if(!localSettings)return;
   try{
     const next=await request('alpaca');
     if(!checking&&!settingsPanel.open)renderAlpaca(next);
@@ -768,6 +777,7 @@ async function refreshAlpaca(){
   }
 }
 function openAlpaca(){
+  if(!localSettings)return notify('请在电脑的本机工作台设置 Alpaca 密钥。');
   if(settingsPanel.open)return;
   renderAlpaca(profile);
   alpacaNotice(profile.message||'',true);
@@ -802,7 +812,7 @@ $('alpacaRemove').onclick=()=>{
 };
 $('alpacaKeep').onclick=()=>renderAlpaca(profile);
 async function changeAlpaca(action){
-  if(checking)return;
+  if(!localSettings||checking)return;
   checking=true;
   const body={action};
   if(action==='connect'){
