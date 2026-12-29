@@ -2,12 +2,19 @@
 
 **拿同样一笔钱，在同一只股票上比较不同策略。** 研究者可以从逐笔成交追到每日余额，也可以只写一个 Python 信号类，把执行、费用和对照交给统一账本。
 
-[English](README.en.md) · [规则与数据格式](docs/method.md) · [LumiBot 复核](docs/lumibot.md) · [参与开发](CONTRIBUTING.md)
+[English](README.en.md) · [实验操作指南](docs/workflow.md) · [规则与数据格式](docs/method.md) · [LumiBot 复核](docs/lumibot.md) · [参与开发](CONTRIBUTING.md)
 
 - Python 3.11+，默认只用标准库，不接券商。支持命令行和 Python 调用。
 - 用一份 TOML 配置批量比较多只股票、策略、时间段和交易假设。各自独立计资，可断点续跑。
 - 18 条内置规则，支持自定义信号、月末滚动窗口和 6 种成交及资金假设。
 - 收盘决定方向，下一交易日开盘模拟成交。可选 LumiBot 逐日、逐笔复核。
+
+## v0.3 新增功能
+
+- [冻结行情与增量合并](docs/workflow.md)。更新数据另存版本，同日冲突会报错。
+- [多个自定义信号与成交反馈](docs/workflow.md)。原有 `--custom` 继续可用。
+- [开发期、留出期与滚动窗口](docs/workflow.md)分别统计。分开看已清仓和未清仓轮次的盈亏。
+- [核验、复算与本地汇总导出](docs/workflow.md)。复核单个分组可选用 LumiBot。
 
 ## 第一次运行
 
@@ -59,11 +66,21 @@ python -m stocklab experiment run examples/research.toml --dry-run
 python -m stocklab experiment run examples/research.toml --out runs/demo --resume
 python -m stocklab experiment list
 python -m stocklab experiment compare runs/demo
+python -m stocklab experiment verify runs/demo --config examples/research.toml
+python -m stocklab experiment reproduce runs/demo --config examples/research.toml --out runs/repeat
 ```
 
-`manifest.json` 记录生效参数、版本、引擎及输入文件的 SHA-256。改动行情、规则文件或参数后，另选一个新目录。行情原件需自行保留。批量加入自定义策略可在运行命令尾部加 `--custom examples/ma200.py`。只运行自己信任的 Python 文件。
+`manifest.json` 记录生效参数、版本、引擎及输入文件的 SHA-256。改动行情、规则文件或参数后，另选一个新目录。行情原件需自行保留，也可使用 `data snapshot` 将本地行情和日历冻结为可校验的快照。批量加入自定义策略可在运行命令尾部加 `--custom examples/ma200.py`。只运行自己信任的 Python 文件。
 
 Python 调用 `from stocklab.experiment import run_experiment` 后，执行 `run_experiment("examples/research.toml", "runs/trial")` 可直接获得汇总字典。省略输出目录时仅预检。
+
+如需开发期、留出期和滚动窗口一起验收，可用完整示例。结果含 36 条主区间与 252 条滚动结果。请按样本和窗口类型分别查看 `statistics.csv`。完整账本和自定义源码保留在本机。导出文件在分享前仍需人工审阅。
+
+```sh
+python -m stocklab experiment run examples/validation.toml --out runs/validation
+python -m stocklab experiment status runs/validation
+python -m stocklab experiment export runs/validation --out runs/share
+```
 
 ## 单标的实验与滚动窗口
 
@@ -87,14 +104,15 @@ python -m stocklab demo --scenario combined --out runs/stress
 | `summary.json` | 各项指标、资金、成本、日期、参数和输入摘要，最后写入 |
 | `daily.csv` | 每日的现金、待交收金额、应收股息、股数、市值和权益 |
 | `fills.csv` | 对应的信号日、成交日、价格、股数和费用 |
+| `cycles.csv` | 从建仓到清仓的分轮记录。`closed` 为空时计入剩余持仓市值 |
 | `rolling.csv` | 指定 `--rolling` 后生成，每个窗口都从现金重新开始 |
 | `signal.py.txt` | 使用 `--custom` 时保存的信号源文件副本 |
 
-**金额单位**　两个流水文件的货币金额用美分记录，`fills.csv` 中的每股成交价用美元。汇总字段后缀 `_base` 和 `_usd` 分别为报告币种和美元，收益与回撤为小数。`--json` 可直接把汇总传给其他程序。
+**金额单位**　三个账本文件的货币金额用美分记录，`fills.csv` 中的每股成交价用美元。汇总字段后缀 `_base` 和 `_usd` 分别为报告币种和美元，收益与回撤为小数。`--json` 可直接把汇总传给其他程序。
 
 ## 贡献一条策略
 
-复制 [examples/ma200.py](examples/ma200.py)，改写 `Signal.on_close`。每次只传入到当日收盘已知的行情。例子中用每月再平衡复现内置 `w75`。
+复制 [examples/ma200.py](examples/ma200.py)，改写 `Signal.on_close`。每次只传入到当日收盘已知的行情。可选实现 `on_account(view)` 读取当天成交和收盘持仓。例子中用每月再平衡复现内置 `w75`。
 
 ```python
 class Signal:
@@ -113,6 +131,7 @@ class Signal:
 
 ```sh
 python -m stocklab demo --custom examples/ma200.py --rules w75 ma200
+python -m stocklab demo --rules ma200 --signal control=examples/ma200.py
 python -m unittest discover -s tests -v
 ```
 
@@ -145,6 +164,8 @@ periods = [["2022-12-30", "2024-12-31"]]
 `python -m stocklab experiment run private/research.toml --out runs/local` 会为每只股票单独建账。行情、个人配置和实验目录应保留在本地。
 
 ## 如何读结果
+
+每轮交易的盈亏含费用、股息和期末未售市值。只统计已清仓的胜负会漏掉仍有持仓的损失。先看 `open_pnl_usd` 和全部账户权益，再看成交统计。
 
 历史模拟无法保证未来盈利。跑赢持有仍可能亏损。回撤从之前的收盘高点计算，盘中跌幅可能更大。参数选择和留存至今的股票样本都会影响结论。重叠窗口不能当作独立的未来成功概率。
 

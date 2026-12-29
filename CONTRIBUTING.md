@@ -8,6 +8,8 @@ Start with Python 3.11+ and a clean checkout. There is no need to create a tradi
 python -m unittest discover -s tests -v
 python -m stocklab demo --rules all
 python -m stocklab demo --custom examples/ma200.py --rules w75 ma200
+python -m stocklab experiment run examples/validation.toml --out runs/check
+python -m stocklab experiment verify runs/check --config examples/validation.toml
 ```
 
 ## Start small · 从一个可验证的改动开始
@@ -35,6 +37,6 @@ git diff --cached
 python tools/check_public.py
 ```
 
-`--custom` executes Python with your permissions. Read code before running it. Never post broker exports, tokens, credentials, raw vendor prices, identifiable screenshots, caches, or logs containing home directories. Use the generated DEMO data in issues and tests. Report any potential credential exposure privately to the maintainer.
+`--custom` and `--signal` execute Python with your permissions. Read code before running it. Never post broker exports, tokens, credentials, raw vendor prices, identifiable screenshots, caches, or logs containing home directories. Use the generated DEMO data in issues and tests. Report any potential credential exposure privately to the maintainer.
 
 自定义策略具备当前用户的 Python 执行权限。运行前先读代码。公开讨论请使用合成数据，检查路径和截图，避免提交账户信息、第三方原始行情、缓存或密钥。

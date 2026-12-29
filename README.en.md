@@ -1,6 +1,6 @@
 # Single Stock Lab
 
-[中文](README.md) · [Contributing](CONTRIBUTING.md) · [Strategy example](examples/ma200.py)
+[中文](README.md) · [Offline workflow in Chinese](docs/workflow.md) · [Contributing](CONTRIBUTING.md) · [Strategy example](examples/ma200.py)
 
 Compare long-only strategies on one stock at a time. Every run starts each rule with the same cash balance. Decisions use the previous close, orders fill at the next open, and the ledger tracks settlement, splits and dividend receivables. No broker account, API key or price download is required.
 
@@ -17,6 +17,32 @@ python -m unittest discover -s tests -v
 ```
 
 The synthetic example includes a split and a cash dividend. Each rule starts with USD 10,000. Expect a final balance of USD 10,970.65 for `hold` and USD 8,781.85 for both `ma200` and `custom`. These are reproducibility checks only. Install with `python -m pip install .` for the `stocklab` command.
+
+## Reproducible runs in v0.3
+
+```sh
+python -m stocklab experiment run examples/validation.toml --dry-run
+python -m stocklab experiment run examples/validation.toml --out runs/validation
+python -m stocklab experiment status runs/validation
+python -m stocklab experiment verify runs/validation --config examples/validation.toml
+python -m stocklab experiment reproduce runs/validation --config examples/validation.toml --out runs/repeat
+python -m stocklab experiment export runs/validation --out runs/share
+```
+
+The [validation plan](examples/validation.toml) produces 36 primary and 252 rolling comparisons in 96 groups. `warmup_sessions` requires a minimum amount of prior history. `holdout_from` separates development and holdout intervals at a closing observation. Each account restarts in cash. Rolling windows stay inside their parent periods. Read `statistics.csv` by sample, horizon and scenario. Median excess and drawdown improvement use paired differences against hold. Windows may overlap.
+
+Each group's `cycles.csv` separates completed and open positions by leg. Net fills include fees. Add dividends and final market value for cycle P&L. Cash interest is separate. A blank closing date indicates an open cycle. Summary fields include `open_pnl_usd`, `closed_pnl_usd`, peak/trough dates and total two-way turnover divided by mean equity.
+
+Freeze local data before changing the original files. Merge additional rows into a new folder with `--base data/v1`. Conflicting observations are rejected. A frozen calendar can be replayed offline.
+
+```sh
+python -m stocklab sample data/synthetic
+python -m stocklab data snapshot data/synthetic/DEMO.csv --calendar data/synthetic/INDEX.csv --out data/v1
+python -m stocklab data verify data/v1
+python -m stocklab demo --rules ma200 --signal control=examples/ma200.py
+```
+
+In a local TOML file, use `snapshot = "../data/v1"` in place of demo, prices, benchmark and calendar settings. Optionally pin `snapshot_id`. Repeat `--signal name=path.py` for additional trusted files. Verification reads hashes without executing their code. Reproduction requires the original explicit file options and executes them. Input paths are omitted from the plan. `export` writes only aggregate statistics locally, with aliases for custom code. Review small-sample information before sharing. Pre-v0.3 reports remain readable with `experiment compare`. Use the original engine to resume older runs.
 
 ## Optional open-source components
 
@@ -41,7 +67,7 @@ python -m stocklab experiment compare runs/batch
 
 The [example](examples/research.toml) produces 36 independent results across three synthetic symbols, three rules including `hold`, two periods and two scenarios. See `report.md` for percentage-point differences from the matching stock's buy-and-hold return, `results.csv` and `summary.json` for metrics, and `books/` for daily ledgers and fills. Resume checks input and engine hashes and rebuilds incomplete groups. Keep your original CSVs.
 
-For local runs copy the example to `private/research.toml` and replace `demo = true` with `prices = ["AAA.csv", "BBB.csv"]`. Paths resolve relative to the TOML file. Optionally add `calendar = "sessions.csv"` for date checks or `benchmark = "INDEX.csv"` for `market`. Both period endpoints must occur in each price series. Only explicit `--custom` loads local signal code.
+For local runs copy the example to `private/research.toml` and replace `demo = true` with `prices = ["AAA.csv", "BBB.csv"]`. Paths resolve relative to the TOML file. Optionally add `calendar = "sessions.csv"` for date checks or `benchmark = "INDEX.csv"` for `market`. Both period endpoints must occur in each price series. Only explicit `--custom` and `--signal` options load local signal code.
 
 From Python, import `run_experiment` from `stocklab.experiment` and call `run_experiment("examples/research.toml", "runs/trial")`. Omit the output directory to preview. `Study.compare` includes `hold` by default in v0.2. Pass `include_hold=False` with specific rules to opt out.
 
@@ -65,9 +91,9 @@ for rule, book in books.items():
     print(rule, summarize(book, study.initial_base))
 ```
 
-Use a single symbol per UTF-8 CSV. Required fields in order are `Symbol,Date,Open,High,Low,Close,Volume,Split,Dividend,PayDate`. Use unadjusted historical share units, increasing ISO dates, an integer split multiplier (normally 1), the per-share dividend on its ex-date and the corresponding ISO payment date. Do not double-adjust prices. The final row is never assumed to end a month.
+Use a single symbol per UTF-8 CSV. Required fields in order are `Symbol,Date,Open,High,Low,Close,Volume,Split,Dividend,PayDate`. Use unadjusted historical share units, increasing ISO dates, an integer split multiplier (normally 1), the per-share dividend on its ex-date and the corresponding ISO payment date. Do not double-adjust prices. The final row can close a month if a selected calendar confirms there are no later sessions in that month.
 
-Only run trusted Python files with `--custom`. Each new `Signal` instance receives historical bars through `on_close(bar)` for warm-up. Use `bar.tr` for split- and dividend-aware signals. Return integer `1` to enter if flat, `0` to leave holdings unchanged, `-1` to exit, or a float in `(0, 1]` to rebalance. The strategy has no fill feedback.
+Only run trusted Python files with `--custom`. Each new `Signal` instance receives historical bars through `on_close(bar)` for warm-up. Use `bar.tr` for split- and dividend-aware signals. Return integer `1` to enter if flat, `0` to leave holdings unchanged, `-1` to exit, or a float in `(0, 1]` to rebalance. An optional `on_account(view)` receives the immutable closing mark, today's fill if any and the open cycle before each active `on_close` call. Warm-up calls have no account callback.
 
 `--out` requires a new directory. Ledger amounts are USD cents except execution price (USD per share). Summary amounts carry currency suffixes. Returns and drawdowns are fractions. A separate [LumiBot check](docs/lumibot.md) can compare the selected interval's daily marks and fills. Rolling windows always use the standard ledger.
 

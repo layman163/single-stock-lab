@@ -1,6 +1,7 @@
 """Strict single-symbol CSV input and point-in-time total-return levels."""
 
 import csv
+import calendar as month_calendar
 import math
 import re
 from datetime import date
@@ -61,7 +62,7 @@ def exchange_days(exchange, start, end):
 
 
 def read_market(
-    path: Path, anchor: float | None = None, *, calendar=None, exchange=None
+    path: Path, anchor: float | None = None, *, calendar=None, exchange=None, allow_single=False
 ) -> tuple[str, tuple[Bar, ...]]:
     """Take the preceding close as the optional December month-end anchor."""
     if anchor is not None and (not math.isfinite(anchor) or anchor <= 0):
@@ -71,7 +72,9 @@ def read_market(
         if reader.fieldnames != FIELDS:
             raise ValueError("CSV header must be " + ",".join(FIELDS))
         records = list(reader)
-    if len(records) < 2:
+    if allow_single and not records:
+        raise ValueError("empty price fragment")
+    if not allow_single and len(records) < 2:
         raise ValueError("at least two sessions are required")
     symbol = records[0]["Symbol"]
     if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", symbol or ""):
@@ -115,7 +118,7 @@ def read_market(
     if exchange is not None:
         if calendar is not None:
             raise ValueError("choose either calendar or exchange")
-        calendar = exchange_days(exchange, bars[0].day, bars[-1].day)
+        calendar = exchange_days(exchange, bars[0].day, month_limit(bars[-1].day))
     if calendar is not None:
         expected = {d for d in calendar if bars[0].day <= d <= bars[-1].day}
         actual = {b.day for b in bars}
@@ -123,7 +126,16 @@ def read_market(
             raise ValueError(f"{symbol}: missing session {min(missing)} ({len(missing)} missing)")
         if extra := actual - expected:
             raise ValueError(f"{symbol}: session outside calendar {min(extra)}")
+        last = bars[-1].day
+        limit = month_limit(last)
+        if (exchange or max(calendar) >= limit) and not any(last < d <= limit for d in calendar):
+            bars[-1] = bars[-1]._replace(month_end=True)
     return symbol, tuple(bars)
+
+
+def month_limit(day):
+    d = date.fromisoformat(day)
+    return d.replace(day=month_calendar.monthrange(d.year, d.month)[1]).isoformat()
 
 
 def windows(bars, months, start=None, end=None):

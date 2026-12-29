@@ -1,4 +1,4 @@
-"""Command line entry point. Only the explicit --custom flag executes user code."""
+"""Command line entry point. Local code requires an explicit --custom or --signal flag."""
 
 import argparse
 import json
@@ -8,13 +8,17 @@ from subprocess import TimeoutExpired
 import tempfile
 
 from . import __version__
-from .artifacts import digest, load_factory, save
+from .artifacts import digest, load_factory, save, source_files, source_key
 from .demo import generate
-from .experiment import report, run_experiment
+from .archive import experiment_status, list_runs, load_json
+from .experiment import check_lumibot, reproduce_experiment, run_experiment, verify_experiment
+from .reports import report
 from .indicators import INDICATORS, library_versions
 from .market import EXCHANGES, read_calendar, read_market, windows
 from .research import SCENARIOS, Study, select_rules, summarize
 from .rules import RULES
+from .sharing import export_statistics
+from .snapshots import create_snapshot, load_snapshot
 
 
 def percent(value):
@@ -24,25 +28,39 @@ def percent(value):
 def run(a, prices, benchmark):
     if a.out and a.out.exists():
         raise ValueError(f"refusing to overwrite {a.out}, choose a fresh directory")
-    files = {"prices": prices, "benchmark": benchmark, "custom": a.custom, "calendar": a.calendar}
+    sources = source_files(a.custom, a.signals)
+    files = {"prices": prices, "benchmark": benchmark, "calendar": a.calendar}
+    files.update({source_key(k): v for k, v in sources.items()})
     hashes = {k: digest(v) for k, v in files.items() if v}
     calendar = read_calendar(a.calendar) if a.calendar else None
     symbol, bars = read_market(prices, a.anchor, calendar=calendar, exchange=a.exchange)
-    ref, index = read_market(benchmark, exchange=a.exchange) if benchmark else (None, ())
+    ref, index = (
+        read_market(benchmark, calendar=calendar, exchange=a.exchange) if benchmark else (None, ())
+    )
     if symbol == ref:
         raise ValueError("choose a distinct benchmark")
     study = Study(
         symbol, bars, index, a.anchor is not None, a.capital, a.fx, indicators=a.indicators
     )
     start, end = a.start or bars[0].day, a.end or bars[-1].day
-    rules = select_rules(a.rules, custom=bool(a.custom))
+    rules = select_rules(a.rules, custom=bool(a.custom), strategies=a.signals)
     if "market" in rules and not benchmark:
         raise ValueError("market requires --benchmark (also when using --rules all)")
-    factory = load_factory(a.custom) if a.custom else None
+    factories = {
+        name: load_factory(file, name=name, expected=hashes[source_key(name)])
+        for name, file in sources.items()
+    }
+    factory = factories.pop("custom", None)
 
     def calculate(begin, finish, verify=False):
         return study.compare(
-            rules, start=begin, end=finish, scenario=a.scenario, strategy=factory, verify=verify
+            rules,
+            start=begin,
+            end=finish,
+            scenario=a.scenario,
+            strategy=factory,
+            strategies=factories,
+            verify=verify,
         )
 
     books = calculate(start, end, a.verify_lumibot)
@@ -55,6 +73,7 @@ def run(a, prices, benchmark):
         if not rolling:
             raise ValueError("no complete monthly window in selected range")
     meta = dict(
+        schema="stocklab.run.v1",
         version=__version__,
         demo=a.command == "demo",
         symbol=symbol,
@@ -78,7 +97,7 @@ def run(a, prices, benchmark):
         results=results,
     )
     if a.out:
-        save(a.out, meta, books, rolling, a.custom)
+        save(a.out, meta, books, rolling, a.custom, a.signals)
     if a.json:
         print(json.dumps(meta, indent=2, allow_nan=False))
         return
@@ -87,12 +106,12 @@ def run(a, prices, benchmark):
         f"{symbol} ({label}) | {start} .. {end} | {a.capital:,} base units each | {a.scenario} | {a.indicators}"
     )
     print(
-        f"{'rule':<12}{'end (base)':>15}{'return':>12}{'CAGR':>11}{'max DD':>11}{'fills':>8}{'fees USD':>11}"
+        f"{'rule':<12}{'end (base)':>15}{'return':>12}{'CAGR':>11}{'max DD':>11}{'fills':>8}{'fees USD':>11}{'open P&L USD':>15}"
     )
     for name, m in results.items():
         print(
             f"{name:<12}{m['terminal_base']:>15,.2f}{percent(m['ret']):>12}{percent(m['cagr']):>11}"
-            f"{percent(m['dd']):>11}{m['orders']:>8}{m['fee_usd']:>11,.2f}"
+            f"{percent(m['dd']):>11}{m['orders']:>8}{m['fee_usd']:>11,.2f}{m['open_pnl_usd']:>15,.2f}"
         )
     if a.verify_lumibot:
         print("LumiBot verified the selected interval's daily ledger and fills.")
@@ -106,27 +125,66 @@ def run(a, prices, benchmark):
 
 def experiment_command(a):
     if a.action == "run":
-        result = run_experiment(a.config, a.out, resume=a.resume, custom=a.custom)
-        if a.dry_run:
-            print(json.dumps(result, indent=2))
+        result = run_experiment(
+            a.config, a.out, resume=a.resume, custom=a.custom, signals=a.signals
+        )
+        if a.dry_run or a.json:
+            print(json.dumps(result, indent=2, allow_nan=False))
         else:
             print(f"{result['comparisons']} comparisons | {a.out / 'report.md'}")
     elif a.action == "list":
-        for path in sorted(a.root.glob("*/manifest.json")):
-            plan = json.loads(path.read_text(encoding="utf8"))
-            if (
-                not isinstance(plan, dict)
-                or not {"id", "comparisons", "engine_sha256"} <= plan.keys()
-            ):
-                continue
-            state = "complete" if (path.parent / "summary.json").is_file() else "partial"
-            print(f"{path.parent.name} | {plan['id'][:12]} | {state} | {plan['comparisons']}")
+        rows = list(list_runs(a.root, symbol=a.symbol, rule=a.rule))
+        if a.json:
+            print(json.dumps(rows, indent=2))
+        else:
+            for row in rows:
+                print(f"{row['name']} | {row['id'][:12]} | {row['state']} | {row['comparisons']}")
+    elif a.action == "status":
+        print(json.dumps(experiment_status(a.directory), indent=2))
+    elif a.action == "export":
+        print(json.dumps(export_statistics(a.directory, a.out), indent=2))
+    elif a.action == "check-lumibot":
+        result = check_lumibot(a.directory, a.config, a.group, custom=a.custom, signals=a.signals)
+        print(json.dumps(result, indent=2))
+    elif a.action == "verify":
+        print(
+            json.dumps(
+                verify_experiment(a.directory, config=a.config, custom=a.custom, signals=a.signals),
+                indent=2,
+            )
+        )
+    elif a.action == "reproduce":
+        result = reproduce_experiment(
+            a.directory, a.config, a.out, custom=a.custom, signals=a.signals
+        )
+        print(json.dumps(result, indent=2))
     else:
         for path in a.directories:
-            summary = json.loads((path / "summary.json").read_text(encoding="utf8"))
-            if not isinstance(summary, dict) or not isinstance(summary.get("results"), list):
+            summary = load_json(path / "summary.json")
+            if not isinstance(summary.get("results"), list):
                 raise ValueError("expected an experiment output directory")
+            if summary.get("schema"):
+                verify_experiment(path)
             print(report(summary))
+
+
+def signal_options(parser):
+    parser.add_argument(
+        "--signal",
+        action="append",
+        metavar="NAME=FILE.py",
+        help="add an explicitly trusted named Python signal, repeatable",
+    )
+
+
+def parse_signals(values):
+    files = {}
+    for item in values or ():
+        name, sep, file = item.partition("=")
+        if not sep or not file or name in files:
+            raise ValueError("provide distinct --signal NAME=FILE.py pairs")
+        files[name] = Path(file)
+    return files
 
 
 def calendar_options(parser):
@@ -139,6 +197,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="stocklab", description="Offline single-stock comparisons"
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(required=True, dest="command")
     for cmd in ("demo", "run"):
         p = sub.add_parser(
@@ -153,6 +212,7 @@ def main(argv=None):
         else:
             p.set_defaults(anchor=None, start="2021-12-31")
         calendar_options(p)
+        signal_options(p)
         p.add_argument(
             "--indicators",
             choices=INDICATORS,
@@ -186,10 +246,22 @@ def main(argv=None):
     )
     export.add_argument("directory", type=Path)
     sub.add_parser("rules", help="list the built-in rule IDs")
-    data = sub.add_parser("data", help="inspect local prices").add_subparsers(required=True)
+    data = sub.add_parser("data", help="inspect and freeze local prices").add_subparsers(
+        required=True, dest="action"
+    )
     check = data.add_parser("validate", help="check CSV and optional reference sessions")
     check.add_argument("prices", type=Path)
     calendar_options(check)
+    snapshot = data.add_parser("snapshot", help="save or extend local prices in a new directory")
+    snapshot.add_argument("prices", nargs="+", type=Path, help="one or more local CSVs")
+    snapshot.add_argument("--out", required=True, type=Path)
+    snapshot.add_argument("--base", type=Path, help="verified prior snapshot to extend")
+    snapshot.add_argument("--benchmark", type=Path)
+    snapshot.add_argument("--source", help="short public-safe label for the data source")
+    calendar_options(snapshot)
+    inspect = data.add_parser("verify", help="verify a saved snapshot and print metadata")
+    inspect.add_argument("directory", type=Path)
+    inspect.add_argument("--id", help="require this snapshot id")
     exp = sub.add_parser("experiment", help="batch research from TOML").add_subparsers(
         required=True, dest="action"
     )
@@ -199,16 +271,61 @@ def main(argv=None):
     mode.add_argument("--out", type=Path, help="new output directory, or existing with --resume")
     mode.add_argument("--dry-run", action="store_true", help="validate and print the plan")
     batch.add_argument("--resume", action="store_true", help="reuse completed, matching groups")
+    batch.add_argument("--json", action="store_true", help="print the machine-readable summary")
     batch.add_argument("--custom", type=Path, help="add a trusted Python signal")
-    exp.add_parser("list", help="list experiments").add_argument(
-        "root", nargs="?", type=Path, default=Path("runs")
-    )
+    signal_options(batch)
+    listing = exp.add_parser("list", help="list experiments by completion marker")
+    listing.add_argument("root", nargs="?", type=Path, default=Path("runs"))
+    listing.add_argument("--symbol")
+    listing.add_argument("--rule")
+    listing.add_argument("--json", action="store_true")
+    status = exp.add_parser("status", help="inspect missing and damaged ledger groups")
+    status.add_argument("directory", type=Path)
+    export_stats = exp.add_parser("export", help="write aggregate statistics only for local review")
+    export_stats.add_argument("directory", type=Path)
+    export_stats.add_argument("--out", type=Path, required=True)
+    for name, description in (
+        ("verify", "check archived results without running signals"),
+        ("reproduce", "replay all groups into a new directory"),
+        ("check-lumibot", "verify a single ledger group with optional LumiBot"),
+    ):
+        replay = name == "reproduce"
+        command = exp.add_parser(name, help=description)
+        command.add_argument("directory", type=Path)
+        signal_options(command)
+        command.add_argument(
+            "--config",
+            type=Path,
+            required=name != "verify",
+            help="check inputs and engine against this plan",
+        )
+        command.add_argument(
+            "--custom", type=Path, help="trusted signal for replay, hash only for verification"
+        )
+        if name == "check-lumibot":
+            command.add_argument("--group", required=True, help="ledger group id, e.g. g0001")
+        if replay:
+            command.add_argument("--out", type=Path, required=True)
     exp.add_parser("compare", help="print saved comparisons").add_argument(
         "directories", nargs="+", type=Path
     )
     a = parser.parse_args(argv)
     try:
-        if a.command == "data":
+        a.signals = parse_signals(getattr(a, "signal", None))
+        if a.command == "data" and a.action == "snapshot":
+            info = create_snapshot(
+                a.prices,
+                a.out,
+                base=a.base,
+                benchmark=a.benchmark,
+                source=a.source,
+                calendar=a.calendar,
+                exchange=a.exchange,
+            )
+            print(json.dumps(info, indent=2))
+        elif a.command == "data" and a.action == "verify":
+            print(json.dumps(load_snapshot(a.directory, a.id).metadata, indent=2))
+        elif a.command == "data":
             sessions = read_calendar(a.calendar) if a.calendar else None
             symbol, bars = read_market(a.prices, calendar=sessions, exchange=a.exchange)
             print(

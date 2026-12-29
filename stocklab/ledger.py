@@ -45,6 +45,31 @@ class Fill(NamedTuple):
     leg: str
 
 
+class Cycle(NamedTuple):
+    """Flat-to-flat or still open. Net includes fees. All money is USD cents."""
+
+    leg: str
+    opened: str
+    closed: str
+    shares: int
+    net: int
+    fees: int
+    dividend: int
+    exposure: int
+    pnl: int
+
+
+class AccountView(NamedTuple):
+    """Immutable state at a single decision close. All amounts except price are cents."""
+
+    initial: int
+    mark: Mark
+    fill: Fill | None
+    open_cycle: Cycle | None
+    rounds: int
+    fee_bp: int
+
+
 @dataclass
 class Ledger:
     initial: int
@@ -62,10 +87,42 @@ class Ledger:
     outstanding: dict[str, int] = field(default_factory=dict)
     path: list[Mark] = field(default_factory=list)
     fills: list[Fill] = field(default_factory=list)
+    _closed: list[Cycle] = field(default_factory=list, init=False, repr=False)
+    _opened: str = field(default="", init=False, repr=False)
+    _net: int = field(default=0, init=False, repr=False)
+    _fees: int = field(default=0, init=False, repr=False)
+    _dividend: int = field(default=0, init=False, repr=False)
+    _combined: tuple[Cycle, ...] | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self):
         self.cash = self.initial
         self.path.append(Mark(self.start, self.cash, self.cash, 0, 0, 0, 0))
+
+    def _cycle(self, closed, exposure):
+        return Cycle(
+            self.leg,
+            self._opened,
+            closed,
+            self.shares,
+            self._net,
+            self._fees,
+            self._dividend,
+            exposure,
+            self._net + self._dividend + exposure,
+        )
+
+    def view(self):
+        mark = self.path[-1]
+        fill = self.fills[-1] if self.fills and self.fills[-1].day == mark.day else None
+        active = self._cycle("", mark.exposure) if self._opened else None
+        return AccountView(self.initial, mark, fill, active, self.rounds, self.bp)
+
+    @property
+    def cycles(self):
+        if self._combined is not None:
+            return self._combined
+        current = (self._cycle("", self.path[-1].exposure),) if self._opened else ()
+        return (*self._closed, *current)
 
     def advance(self, i, b: Bar):
         credit = 0
@@ -79,6 +136,7 @@ class Ledger:
         if b.dividend and self.shares:
             div = cents(Decimal(str(b.dividend)) * self.shares)
             self.earned += div
+            self._dividend += div
             self.outstanding[b.pay] = self.outstanding.get(b.pay, 0) + div
         for pay in list(self.outstanding):
             if pay <= b.day:
@@ -127,7 +185,14 @@ class Ledger:
         self.shares += qty
         if self.cash < 0 or self.shares < 0:
             raise ArithmeticError(f"{b.day}: leverage or short position")
+        if not self._opened:
+            self._opened = b.day
+        self._net += net
+        self._fees += fee
         if self.shares == 0:
+            self._closed.append(self._cycle(b.day, 0))
+            self._opened = ""
+            self._net = self._fees = self._dividend = 0
             self.rounds += 1
         self.fills.append(Fill(self.path[-1].day, b.day, qty, price, fee, net, self.leg))
 
@@ -137,6 +202,14 @@ class Ledger:
         self.path.append(
             Mark(b.day, self.cash + locked + due + mv, self.cash, locked, due, self.shares, mv)
         )
+
+    def execute(self, i, prior, bar, state):
+        """Run one session with an instruction already fixed before the open."""
+        self.advance(i, bar)
+        qty = self.size(state, prior, bar)
+        if qty:
+            self.trade(i, bar, qty, bar.op, quote(abs(qty), bar.op, self.bp)[1])
+        self.mark(bar)
 
     def verify(self):
         expected = (
@@ -148,6 +221,15 @@ class Ledger:
         )
         if self.path[-1].equity != expected or self.earned != self.paid + self.path[-1].pending_div:
             raise ArithmeticError("cash flows do not reconcile")
+        cycles = self.cycles
+        if (
+            self.initial + self.interest + sum(c.pnl for c in cycles) != expected
+            or sum(c.shares for c in cycles) != self.path[-1].shares
+            or sum(bool(c.closed) for c in cycles) != self.rounds
+            or sum(c.dividend for c in cycles) != self.earned
+            or sum(c.fees for c in cycles) != sum(f.fee for f in self.fills)
+        ):
+            raise ArithmeticError("open and closed cycles do not reconcile")
         for m in self.path:
             if (
                 min(m.cash, m.locked, m.pending_div, m.shares) < 0
@@ -168,6 +250,7 @@ def combine(a, b):
             raise ValueError("leg dates differ")
         result.path.append(Mark(x.day, *(i + j for i, j in zip(x[1:], y[1:], strict=True))))
     result.fills = sorted(a.fills + b.fills, key=lambda f: f.day)
+    result._combined = tuple(sorted(a.cycles + b.cycles, key=lambda c: c.opened))
     result.shares, result.cash = result.path[-1].shares, result.path[-1].cash
     return result.verify()
 
@@ -175,9 +258,5 @@ def combine(a, b):
 def replay(rows, states, rule, bp, capital, rate):
     account = Ledger(capital, rows[0].day, rule, bp, rate)
     for i, bar in enumerate(rows[1:], 1):
-        account.advance(i, bar)
-        qty = account.size(states[i - 1], rows[i - 1], bar)
-        if qty:
-            account.trade(i, bar, qty, bar.op, quote(abs(qty), bar.op, bp)[1])
-        account.mark(bar)
+        account.execute(i, rows[i - 1], bar, states[i - 1])
     return account.verify()

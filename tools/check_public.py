@@ -10,6 +10,7 @@ ROOT_FILES = {
     "LICENSE",
     "pyproject.toml",
     "examples/research.toml",
+    "examples/validation.toml",
     ".gitignore",
     ".gitattributes",
     "README.md",

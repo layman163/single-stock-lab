@@ -1,5 +1,6 @@
 """Optional provider checks use only generated data and local calendar rules."""
 
+import builtins
 from contextlib import redirect_stdout
 from importlib.util import find_spec
 from io import StringIO
@@ -28,7 +29,16 @@ class ProviderTests(unittest.TestCase):
         self.symbol, self.bars = read_market(self.csv)
 
     def test_do_not_silently_change_providers(self):
-        with patch.dict("sys.modules", {"pandas_market_calendars": None, "talib": None}):
+        # Swapping sys.modules can unload a newly imported native extension.
+        # Block just the two optional imports and leave the module cache alone.
+        original = builtins.__import__
+
+        def missing(name, *args, **kwargs):
+            if name in {"pandas_market_calendars", "talib"}:
+                raise ImportError(name)
+            return original(name, *args, **kwargs)
+
+        with patch("builtins.__import__", missing):
             with self.assertRaisesRegex(RuntimeError, "research"):
                 exchange_days("NYSE", "2023-02-03", "2023-02-07")
             with self.assertRaisesRegex(RuntimeError, "research"):
@@ -42,7 +52,9 @@ class ProviderTests(unittest.TestCase):
 
     @unittest.skipUnless(find_spec("pandas_market_calendars"), "needs research extra")
     def test_exchange_gap_and_closed_session(self):
-        self.assertEqual(read_market(self.csv, exchange="NYSE")[1], self.bars)
+        checked = read_market(self.csv, exchange="NYSE")[1]
+        self.assertEqual(checked[:-1], self.bars[:-1])
+        self.assertEqual(checked[-1], self.bars[-1]._replace(month_end=True))
         self.assertEqual(
             exchange_days("NASDAQ", "2024-12-24", "2024-12-26"), {"2024-12-24", "2024-12-26"}
         )

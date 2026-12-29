@@ -1,0 +1,11 @@
+# Each period starts with a new account. The shared close is the cutoff.
+demo = true
+rules = ["w75", "ma200"]
+scenarios = ["base", "combined"]
+warmup_sessions = 200
+holdout_from = "2022-12-30"
+rolling_months = 12
+periods = [
+    ["2021-12-31", "2022-12-30"],
+    ["2022-12-30", "2024-12-31"],
+]

@@ -38,6 +38,7 @@ cache/
 *.toml
 !pyproject.toml
 !examples/research.toml
+!examples/validation.toml
 report.md
 complete.sha256
 .python-version

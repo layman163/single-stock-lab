@@ -28,13 +28,21 @@ jobs:
       - run: python tools/check_public.py
       - run: python -m unittest discover -s tests -v
       - run: python -m stocklab demo --rules all
+      - name: Reproduce a synthetic experiment and export aggregate results
+        run: |
+          python -m stocklab experiment run examples/validation.toml --out runs/validation
+          python -m stocklab experiment verify runs/validation --config examples/validation.toml
+          python -m stocklab experiment reproduce runs/validation --config examples/validation.toml --out runs/replay
+          python -m stocklab experiment export runs/validation --out runs/review
       - run: python -m pip install --no-deps .
       - name: Check the installed CLI outside the source tree
-        run: stocklab demo --rules ma200 --json
+        run: |
+          stocklab demo --rules ma200 --json
+          stocklab experiment verify "${{ github.workspace }}/runs/validation" --config "${{ github.workspace }}/examples/validation.toml"
         working-directory: ${{ runner.temp }}
       - name: Check optional indicators and exchange calendars
         if: matrix.python == '3.14'
         run: |
           python -m pip install --only-binary=TA-Lib ".[research]"
           python -m stocklab demo --exchange NYSE --indicators talib --rules all
-          python -m unittest discover -s tests -p test_providers.py -v
+          python -m unittest discover -s tests -v

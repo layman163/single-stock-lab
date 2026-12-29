@@ -28,3 +28,14 @@ Linux 或 macOS 对应的解释器为 `.venv-lumi/bin/python`，环境变量可�
 - `stocklab/_native.py` 限定历史券商类型，禁用 dotenv、图表、通知和常见 Python 网络调用。该限制只能降低误用风险，无法隔离不受信任的代码。自定义策略在父进程运行。
 - 需要正确完整的美国交易日日历。遇到缺日、引擎版本变化或回调差异，先检查首个不一致场次。不要通过禁用检查来消除问题。
 - 上游 [LumiBot](https://github.com/Lumiwealth/lumibot) 由其作者维护。此仓库不分发第三方框架源码或行情。
+
+## 复核已存档的分组
+
+准备好上述复核环境后，可从 `results.csv` 中选择一个 `group`。先用普通命令生成实验，不需要给全部窗口启动外部引擎。
+
+```sh
+python -m stocklab experiment run examples/validation.toml --out runs/native
+python -m stocklab experiment check-lumibot runs/native --config examples/validation.toml --group g0002
+```
+
+命令先核验整个存档与生效配置，再用原有行情重跑指定分组。自定义文件须再次用 `--signal` 或 `--custom` 指定并经过审阅。每条规则的逐日账本与成交经 LumiBot 复核后，还要与该组保存的输出校验值一致。返回 JSON 列明实验、分组、日期、交易日数、情景及已核对的规则。该操作不改写原存档，其他组的复核状态也不会改变。

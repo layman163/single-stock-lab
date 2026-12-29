@@ -1,6 +1,7 @@
 """Trading signals. No account is mutated by this module."""
 
 import math
+import re
 import statistics
 from collections.abc import Callable
 from fractions import Fraction
@@ -39,18 +40,29 @@ class Signal(Protocol):
 Factory = Callable[[], Signal]
 
 
-def custom_signals(factory: Factory, bars) -> list:
+def check_name(name):
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", name):
+        raise ValueError(
+            "signal names need a lowercase letter followed by up to 30 letters, digits or underscores"
+        )
+    if name in (*RULES, "all", "custom"):
+        raise ValueError(f"reserved signal name {name!r}")
+    return name
+
+
+def decision(strategy, bar, view=None):
+    if view is not None and hasattr(strategy, "on_account"):
+        strategy.on_account(view)
+    x = strategy.on_close(bar)
+    if not ((type(x) is int and x in (-1, 0, 1)) or (type(x) is float and 0 < x <= 1)):
+        raise ValueError(f"{bar.day}: expected -1, 0, 1 (int) or target (0, 1] (float), got {x!r}")
+    return x
+
+
+def custom_signals(factory: Factory, bars, views=None) -> list:
     """Construct a fresh strategy each time, including for every rolling window."""
     strategy = factory()
-    values = []
-    for bar in bars:
-        x = strategy.on_close(bar)
-        if not ((type(x) is int and x in (-1, 0, 1)) or (type(x) is float and 0 < x <= 1)):
-            raise ValueError(
-                f"{bar.day}: expected -1, 0, 1 (int) or target (0, 1] (float), got {x!r}"
-            )
-        values.append(x)
-    return values
+    return [decision(strategy, bar, views[i] if views else None) for i, bar in enumerate(bars)]
 
 
 def precise(bars):
