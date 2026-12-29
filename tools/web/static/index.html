@@ -184,11 +184,12 @@
     <div class="row lib-header">
       <div><h1>策略库</h1><p class="note" id="libraryContext">买入持有始终作为对照</p></div>
       <div class="lib-actions">
-        <div class="search control"><i data-icon="search"></i><input type="search" id="search" placeholder="搜索策略名称或代码" aria-label="搜索策略"></div>
+        <div class="search control"><i data-icon="search"></i><input type="search" id="search" placeholder="搜索名称、代码或用途" aria-label="搜索策略"></div>
         <button class="primary" id="mixLibrary" type="button" aria-haspopup="dialog"><i data-icon="mix"></i>新建组合</button>
       </div>
     </div>
     <div class="row lib-tools"><div id="categories"></div><button class="link accent" id="allRules">全选</button></div>
+    <p class="lib-hint"><i data-icon="book"></i><span>点「用法示例」看具体数字。勾选后点「应用到工作台」可改参数。多选会分开回测，想合在一起买卖可点「新建组合」。</span></p>
     <div id="cards"></div>
     <div class="lib-footer row">
       <span>已选 <strong id="selectedNum"></strong> 条策略</span>
@@ -292,6 +293,26 @@
     <button class="control" id="watchKeep">取消</button><button id="watchRemove" class="primary">确认移除</button>
   </div>
 </dialog>
+<dialog id="strategyGuide" aria-labelledby="strategyTitle">
+  <div class="row dialog-heading">
+    <h2 id="strategyTitle"></h2>
+    <button type="button" class="icon-btn" id="closeStrategy" aria-label="关闭用法说明"><i data-icon="x"></i></button>
+  </div>
+  <section id="strategyBody" tabindex="0">
+    <p id="strategyGoal"></p>
+    <div id="strategySettings"></div>
+    <h3>回测示例 · 遇到这种情况会怎么做</h3>
+    <div id="strategyExample"></div>
+    <h3>需要留意</h3>
+    <p id="strategyNote"></p>
+    <p id="strategyTiming"></p>
+    <details id="strategyMore"><summary>计算和成交还有哪些细节？</summary><div id="strategyExtra"></div></details>
+  </section>
+  <div class="row strategy-actions">
+    <span id="strategyNext"></span>
+    <button type="button" class="primary" id="selectStrategy"></button>
+  </div>
+</dialog>
 <dialog id="ruleEditor" aria-labelledby="editorTitle">
   <form id="ruleForm" novalidate>
     <div class="row dialog-heading">
@@ -361,7 +382,10 @@
     <p>日线默认回测近三年。选择「全部」可使用行情源提供的可用历史。首次运行后可按实际交易日自选起止日期。</p>
     <h3>K 线周期与成交</h3>
     <p>股票代码模式支持 1、5、15、30 分钟、1 小时和日线。分时默认取最近 60 个已收盘交易日，可选择单日。不同市场的可用历史长度不同。示例和 CSV 沿用日线。</p>
-    <p>均线、MACD、RSI、通道、布林带和趋势回调每根 K 线收盘判断一次。5 分钟模式的 200 周期均线使用最近 200 根 5 分钟线。买入持有仍只建仓一次。持仓可以隔夜，卖出资金按交易日交收。</p>
+    <p>均线、MACD、RSI 等技术指标每根 K 线收盘判断一次。5 分钟模式的 200 周期均线使用最近 200 根 5 分钟线。买入持有仍只建仓一次。持仓可以隔夜，卖出资金按交易日交收。</p>
+    <h3>怎样读懂策略说明</h3>
+    <p>「仓位」是股票市值占账户总值的比例。例如账户一共 10,000，其中股票值 8,000，仓位就是 80%。空仓指没有股票，满仓指尽量把钱都用来持股。</p>
+    <p>均线是最近一段时间的平均价格。信号表示策略希望怎么操作，是否成交要看下一次开盘、仓位和可用现金。点策略卡片下方的「用法示例」，可以按当前参数查看买卖过程。</p>
     <h3>单独调整策略参数</h3>
     <p>在「回测策略」里点击对应行的「参数」。每条策略按 K 线周期分别保存在当前浏览器中。「恢复默认」只重填当前表单，点击「保存参数」后生效。保存后请重新运行回测，原图表和导出文件会保留上一次运行的参数，直至新结果生成。</p>
     <p>买入持有始终作为对照，可调整初始投入比例。核心持仓的长期部分独立分配资金，趋势部分使用它自己的均线。修改单独的买入持有或周期趋势策略不会影响核心持仓。</p>
@@ -369,8 +393,9 @@
     <p>每组默认运行一种方案。切换方案可修改该方案的参数，勾选「同时对比」中的其他方案即可一起回测。已选方案会分别显示在曲线、表格和导出文件中。</p>
     <h3>对比与组合</h3>
     <p>多选策略会分别回测。点「新建组合」可将 2 至 6 条策略合成一个持仓、一条曲线和一套提醒。先试「量价投票」，再单独选中它的成员，就能在同一张图上对比。</p>
-    <p>全部满足、任一满足和投票表决根据成员是否建议持有来计票。没有新信号时保留上次判断，票数低于门槛就退出。仓位类策略可用于加权仓位，按相对权重求目标仓位的平均值。目标变化才调仓，统一计费。</p>
-    <p>回测从空仓开始，区间前数据只预热指标。各成员按自己的周期更新，全部就绪后才进行组合交易。按月末的成员可能要等到月末。监控先用历史方向初始化，避免补发旧信号。每个 K 线周期最多保存 4 个组合，组件参数独立保存在当前浏览器。移出列表不会删除组合，可在策略库中重新选择。</p>
+    <p>全部满足、任一满足和投票表决根据成员是否建议持有来计票。没有新信号时保留上次判断，票数低于门槛就退出。仓位类策略可用于加权仓位，每条规则只分管一部分钱。例如两条规则权重分别是 3 和 1，前者分管 75%，后者分管 25%。把两者希望买入的股票金额相加，得到整个组合的目标。只有目标变了才调仓。</p>
+    <p>在「策略库 → 我的组合」查看 6 个经典组合，点「用法示例」查看条件和局限。搜索「经典组合」后可以只选这些组合与买入持有对照。每个 K 线周期最多保存 10 个组合，编辑和删除只作用于本浏览器的当前周期。移出对比列表不会删除组合。</p>
+    <p>回测从空仓开始，区间前数据只预热指标。各成员按自己的周期更新，全部就绪后才进行组合交易。按月末的成员可能要等到月末。监控先用历史方向初始化，避免补发旧信号。</p>
     <h3>信号检查周期</h3>
     <p>定仓、分批投入、核心持仓、趋势、动量和控波类策略可分别设为「按 K 线根数」或「按自然月末」。分时默认每 21 根检查，日线默认按月末。按根数时，首根收盘先检查一次，之后每隔 1 至 252 根检查，跨日延续。信号满足条件才会产生交易。</p>
     <p>周期趋势比较当前收盘值与近期采样值的均线。动量回看期数乘以检查间隔就是所需的历史 K 线根数。按月末时使用月末采样，波动率使用日收益。按根数时波动率使用所选周期收益，按 252 个交易日及每个常规交易日的 K 线根数年化。仓位上限始终不超过 100%。</p>

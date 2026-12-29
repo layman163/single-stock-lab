@@ -74,11 +74,11 @@ const fixedWeight=['w50','w75','w90'];
 // The library groups related engine rules. Reports keep the exact variant IDs.
 const groups={
   w75:{title:'固定仓位',field:'仓位方案',ids:fixedWeight,
-    terms:'定仓 50% 定仓 75% 定仓 90% 月调仓 定期调仓',description:'按设定的间隔恢复目标仓位。可选 50%、75%、90% 或自定义比例。'},
+    terms:'定仓 50% 定仓 75% 定仓 90% 月调仓 定期调仓',description:'定期调整股票和现金的比例。每种比例分开回测。'},
   month:{title:'趋势择时',field:'趋势依据',ids:['month','market'],options:['个股','市场基准'],
-    terms:'个股趋势 基准趋势 月均线 周期趋势',description:'用个股或市场基准判断趋势。收盘值高于采样均线时持有个股，否则空仓。'},
+    terms:'个股趋势 基准趋势 月均线 周期趋势',description:'分别看个股和大盘的走势，比较两种做法买卖同一只股票的时机。'},
   vol:{title:'目标波动率',field:'趋势过滤',ids:['vol','trendvol'],options:['关闭','开启'],
-    terms:'趋势控波 控制波动率',description:'根据波动率调整仓位。开启趋势过滤后，仅在价格高于趋势均线时持仓。'}
+    terms:'趋势控波 控制波动率',description:'按价格起伏调整股票占比。也可加入趋势条件，股价不高于均线时不持股。'}
 };
 const familyOf=Object.fromEntries(Object.entries(groups).flatMap(([family,g])=>g.ids.map(id=>[id,family])));
 const family=id=>familyOf[id]||id;
@@ -101,7 +101,7 @@ function mixTitle(p){
   return editor.combination.methods[p.method];
 }
 function mixLine(p){
-  return mixTitle(p)+' · '+p.members.map(m=>memberName(m.rule,m.params)+(m.weight?' × '+m.weight:'')).join(' + ');
+  return mixTitle(p)+' · '+p.members.map(m=>memberName(m.rule,m.params)).join('、');
 }
 function groupName(id){
   const g=groups[id];
@@ -132,37 +132,89 @@ function label(id,editing=false){
   if(id==='mom')return p.mode==='bars'?'周期动量':p.steps===12?'年度动量':p.steps+' 个月动量';
   return rules[id][0];
 }
-function describeParams(id,p,minute){
-  if(isCombo(id))return mixLine(p)+'。'+p.members.map(m=>describeParams(m.rule,m.params,minute).replace('这条策略始终作为对照。','')).join(' ');
-  const bars=p.mode==='bars', each=bars?'每隔 '+p.interval+' 根 K 线':'每个自然月末';
-  const period=minute?'周期':'日';
-  const trend=bars?'最近 '+p.samples+' 个采样收盘值的均线':p.samples+' 个月的月末均线';
-  const volatility='用最近 '+p.vol_window+(bars?' 根 K 线':' 个交易日')+'的收益估算波动率，年化目标 '+p.target+'%，仓位上限 '+p.cap+'%。';
+// One rule description is shared by the library, parameter preview and saved runs.
+// A member contributes a desired position. Only the combination places orders.
+function ruleSteps(id,p,minute,member=false){
+  const bars=p.mode==='bars';
+  const mean=n=>minute?`最近 ${n} 根的平均收盘价`:` ${n} 日均线`;
+  const trend=bars?`最近 ${p.samples} 次检查的平均收盘价`:`最近 ${p.samples} 个月末的平均收盘价`;
+  const schedule=bars?`每隔 ${p.interval} 根 K 线`:'每月最后一个交易日收盘';
+  const periodic=rows=>({rows,when:schedule});
+  const technical=(history,rows)=>({rows,history,when:minute?'每根 K 线收盘':'每个交易日收盘'});
+  const signals=(buy,sell)=>[[member?'持股':'买入',buy],[member?'空仓':'卖出',sell]];
   switch(id){
-    case 'supertrend':return '以 '+p.period+' '+period+' ATR 的 '+p.multiplier+' 倍构建跟踪带。收盘上穿上轨时持有，下破下轨时退出。';
-    case 'adx':return '在 '+p.period+' '+period+' ADX 不低于 '+p.threshold+' 且正向指标高于负向指标时持有，否则空仓。';
-    case 'stochastic':return p.period+' '+period+' %K 从不高于 '+p.buy+' 的区域上穿 '+p.smooth+' 期 %D 时买入，从不低于 '+p.sell+' 的区域下穿时卖出。';
-    case 'cci':return '用 '+p.period+' '+period+' 典型价格计算 CCI。不高于 '+p.buy+' 时买入，不低于 '+p.sell+' 时退出。';
-    case 'mfi':return '用 '+p.period+' '+period+' 价格和成交量计算 MFI。不高于 '+p.buy+' 时买入，不低于 '+p.sell+' 时退出。';
-    case 'cmf':return '以收盘在高低区间的位置和成交量计算 '+p.period+' '+period+' CMF。高于 '+p.threshold+'% 时买入，低于 '+(p.threshold?-p.threshold:0)+'% 时退出。';
-    case 'hold':return '用初始资金的 '+p.allocation+'% 买入整股并持续持有，其余资金留作现金。这条策略始终作为对照。';
-    case 'w50':case 'w75':case 'w90':return each+'将股票仓位调至 '+p.weight+'%，剩余资产保留为现金。';
-    case 'stage':return (bars?'从首根 K 线收盘起，':'从首个月末起，')+each+'释放 1/'+p.steps+' 的本金，共投入 '+p.steps+' 次。未用预算结转。';
-    case 'core':return '用 '+p.core_weight+'% 的本金买入持有。其余 '+(100-p.core_weight)+'% '+each+'检查一次，价格高于'+trend+'时持有。';
-    case 'month':return each+'检查一次。含息价格高于'+trend+'时持有，否则空仓。';
-    case 'market':return each+'检查基准。基准高于'+trend+'时持有个股，使用自有行情时需另附基准 CSV。';
-    case 'mom':return each+'检查过去 '+(bars?p.interval*p.steps+' 根 K 线':p.steps+' 个月')+'的含息收益，为正时持有，否则空仓。';
-    case 'vol':return each+'检查一次。'+volatility;
-    case 'trendvol':return each+'检查一次。高于'+trend+'时，'+volatility+'否则空仓。';
-    case 'ma200':return '每根 K 线收盘时，含息价格高于 '+p.period+' '+period+'均线则持有，否则空仓。';
-    case 'cross':return p.fast+' '+period+'均线高于 '+p.slow+' '+period+'均线时持有，否则空仓。';
-    case 'macd':return p.fast+' 和 '+p.slow+' '+period+'指数均线之差高于其 '+p.signal+' '+period+'信号线时持有，否则空仓。';
-    case 'channel':return '收盘价突破此前 '+p.entry+' '+period+'最高收盘价时买入，跌破此前 '+p.exit+' '+period+'最低收盘价时卖出。';
-    case 'rsi':return p.period+' '+period+' RSI 不高于 '+p.buy+' 时买入，不低于 '+p.sell+' 时卖出。';
-    case 'band':return '价格跌至 '+p.period+' '+period+'均线下方 '+p.multiplier+' 倍标准差时买入，回到均线或以上时卖出。';
-    case 'pullback':return '站上 '+p.long+' '+period+'均线且 '+p.rsi_period+' '+period+' RSI 不高于 '+p.buy+' 时买入，回到 '+p.short+' '+period+'均线或跌破长期均线时卖出。';
+    case 'hold':return member?{when:'始终',rows:[['占比',`始终建议用所分配资金的 ${p.allocation}% 持股`]]}:
+      {when:'第一根 K 线收盘',rows:[
+        ['买入',`用本金的 ${p.allocation}%，在预算内尽量多买整股`],
+        ['之后','不再主动买卖，剩下的钱留作现金']
+      ]};
+    case 'w50':case 'w75':case 'w90':return periodic(member?
+      [['占比',`始终建议用所分配资金的 ${p.weight}% 持股`]]:
+      [['目标',`股票占账户总值的 ${p.weight}%，现金占 ${100-p.weight}%`],
+       ['调整','股票占比偏低就补买，偏高就卖掉超出的部分']]);
+    case 'stage':return periodic(member?
+      [['占比',`分 ${p.steps} 次增加目标。每次加上它所分管资金的 1/${p.steps}，直到全部投入`]]:
+      [['买入',p.steps===1?'第一次检查时投入全部本金':`把本金分成 ${p.steps} 份，每次用一份买股，上次没用完的钱一起用`],
+       ['之后','投完就一直拿着，策略不会主动卖出']]);
+    case 'core':return periodic(member?
+      [[`100%`,`收盘价高于${trend}`],[`${p.core_weight}%`,'收盘价等于或低于这个平均值']]:
+      [['长期',`用本金的 ${p.core_weight}% 在开始时买入，一直持有`],
+       ['其余',`剩下的 ${100-p.core_weight}% 在收盘价高于${trend}时买入，等于或低于时卖出`]]);
+    case 'month':case 'market':{
+      const ref=id==='month'?'这只股票':'市场基准';
+      return periodic(signals(`${ref}的收盘价高于它${trend}`,`${ref}的收盘价等于或低于这个平均值`));
+    }
+    case 'mom':{
+      const past=bars?`${p.interval*p.steps} 根 K 线前`:`${p.steps} 个月前的月末`;
+      return periodic(signals(`算上分红，股票现在的价值高于 ${past}的价值`,'和当时一样，或比当时低'));
+    }
+    case 'vol':case 'trendvol':return periodic([
+      ...(id==='trendvol'?[['过滤',`收盘价等于或低于${trend}时，股票比例为 0%`]]:[]),
+      ['估算',`用最近 ${p.vol_window} ${bars?'根 K 线':'个交易日'}的涨跌幅估算年化波动率`],
+      ['占比',`目标波动率 ${p.target}% 除以估算值，股票最多占 ${p.cap}%`]
+    ]);
+    case 'ma200':return technical(p.period,signals(
+      `收盘价高于${mean(p.period)}`,'收盘价等于或低于这条均线'));
+    case 'cross':return technical(p.slow,signals(
+      minute?`最近 ${p.fast} 根的平均收盘价高于最近 ${p.slow} 根的平均收盘价`:
+        `${p.fast} 日均线高于 ${p.slow} 日均线`,'短期平均价等于或低于长期平均价'));
+    case 'macd':return technical(p.slow+p.signal,signals(
+      `${p.fast} 期快线减 ${p.slow} 期慢线，差值高于 ${p.signal} 期信号线`,'差值等于或低于信号线'));
+    case 'channel':return technical(p.entry+1,signals(
+      `收盘价比前 ${p.entry} 根 K 线的收盘价都高`,`收盘价比前 ${p.exit} 根 K 线的收盘价都低`));
+    case 'rsi':case 'cci':case 'mfi':{
+      const indicator=id.toUpperCase();
+      return technical(p.period+(id==='cci'?0:1),signals(
+        `${p.period} 期 ${indicator} 小于或等于 ${p.buy}`,`${indicator} 大于或等于 ${p.sell}`));
+    }
+    case 'band':return technical(p.period,signals(
+      '收盘价低于中线，并且碰到或跌破下轨',`收盘价回到中线（${mean(p.period)}）或更高`));
+    case 'pullback':return technical(Math.max(p.long,p.short,p.rsi_period+1),signals(
+      `收盘价高于${mean(p.long)}、低于${mean(p.short)}，且 ${p.rsi_period} 期 RSI 不超过 ${p.buy}`,
+      '收盘价升到短期均线或以上，或跌到长期均线或以下'));
+    case 'supertrend':return technical(p.period+1,signals(
+      '收盘价超过上方参考线，转为看涨后就持股','看涨后，收盘价跌破下方参考线'));
+    case 'adx':return technical(2*p.period,signals(
+      `${p.period} 期 ADX 至少为 ${p.threshold}，且上涨力量（+DI）大于下跌力量（−DI）`,
+      `ADX 低于 ${p.threshold}，或上涨力量不再强于下跌力量`));
+    case 'stochastic':return technical(p.period+p.smooth,signals(
+      `上一根快线 K 不超过 ${p.buy}，也不高于慢线 D。这一根 K 高于 D`,
+      `上一根 K 至少为 ${p.sell}，也不低于 D。这一根 K 低于 D`));
+    case 'cmf':return technical(p.period,signals(
+      `${p.period} 期 CMF 高于 ${p.threshold}%`,`CMF 低于 ${-p.threshold}%`));
   }
 }
+function describeParams(id,p,minute,member=false){
+  if(isCombo(id))return comboDecision(p)+' '+p.members.map(m=>
+    memberName(m.rule,m.params)+(m.weight?'（权重 '+m.weight+'）':'')+' '+describeParams(m.rule,m.params,minute,true)
+  ).join(' ');
+  const {when,rows}=ruleSteps(id,p,minute,member);
+  const timing=member&&id==='hold'?'':when+'检查。';
+  const extra=indicatorText(id,p);
+  return timing+(extra?extra+' ':'')+rows.map(([key,text])=>`【${key}】${text}。`).join('')+
+    (id==='hold'&&!member?'这条策略始终作为对照。':'');
+}
+
 function describe(id,editing=false){
   return describeParams(id,ruleParams(id,editing),editing?editor.period()!=='1Day':resultIntraday());
 }
@@ -233,13 +285,16 @@ function dirty() {
   error();
   $('changed').hidden=!data || stateKey()===last;
 }
+function adjusted(id,ids=editor.variants(id)){
+  return ids.length>1||ids[0]!==id||ids.some(k=>editor.customized(k));
+}
 function displayRules(){
   if(!editor)return;
   selected=editor.forPeriod(selected,'desk');
   $('ruleCount').textContent=selected.length;
   $('ruleList').innerHTML=selected.map(id=>{
     const ids=editor.variants(id);
-    const name=groupName(id), custom=ids.length>1||ids[0]!==id||ids.some(k=>editor.customized(k));
+    const name=groupName(id), custom=adjusted(id,ids);
     const detail=ids.map(k=>describe(k,true)).join(' ');
     return `<div class="rule" title="${detail}">${dot(ids[0])}<span class="rule-name">${name}</span>
       <button type="button" class="edit-rule${custom?' customized':''}" data-edit="${id}" aria-haspopup="dialog"
@@ -394,7 +449,7 @@ $('reset').onclick=()=>{
   setSource('ticker');displayRules();notify('已重置回测设置，保留策略参数');
 };
 
-function library(open) {
+function library(open,filter='') {
   if(working)return;
   if(editor.watch)watchUI.exit();
   $('workspace').hidden=open;$('library').hidden=!open;
@@ -405,10 +460,398 @@ function library(open) {
     else $(tab).removeAttribute('aria-current');
   }
   if(open){
-    draft=[...selected];category='';$('search').value='';drawCards();
-  }
+    draft=[...selected];category=filter;$('search').value='';drawCards();
+  }else if(['#library','#combos'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
   window.scrollTo(0,0);
 }
+// Examples are experiments the reader can try, separate from their saved settings.
+// Plain-language summaries belong on cards. Indicator definitions and
+// worked examples use the active variant, including edited thresholds.
+function indicatorText(id,p){
+  switch(id){
+    case 'ma200':case 'cross':
+      return '均线就是把一段时间内的收盘价加起来取平均，包括刚收盘的这一根。';
+    case 'macd':
+      return `两条线都是指数均线，更看重近期价格。快线对涨跌的反应更快。两线相减得到差值（DIF），信号线是这个差值的平均线，越近的数字占比越大。`;
+    case 'channel':
+      return '只比较已经收盘的价格。比较时不含当前这根，也不看盘中最高价和最低价。';
+    case 'rsi':
+      return 'RSI 用 0 到 100 表示近期涨跌的强弱。越接近 0，说明最近下跌的力量越强。';
+    case 'band':
+      return `中线是最近 ${p.period} 根的平均收盘价。下轨比中线低 ${p.multiplier} 倍标准差，价格波动越大，两条线通常离得越远。`;
+    case 'pullback':
+      return '长均线看大方向，短均线看最近几根。RSI 越低，说明近期下跌的力量越强。';
+    case 'supertrend':
+      return `参考线会跟着价格移动。用 ${p.period} 期平均真实波幅（ATR）乘 ${p.multiplier} 来算距离。波幅越大，参考线通常离价格越远。`;
+    case 'adx':
+      return 'ADX 只衡量趋势有多强。要看趋势向上还是向下，还要比较 +DI 和 −DI。';
+    case 'stochastic':
+      return `快线 K 表示收盘价在最近 ${p.period} 根 K 线的最高价和最低价之间的位置，0 是最低，100 是最高。慢线 D 是最近 ${p.smooth} 个 K 值的平均数。`;
+    case 'cci':
+      return '把最高价、最低价和收盘价相加后除以 3。CCI 看这个数偏离近期均值有多远，负数表示偏低。';
+    case 'mfi':
+      return 'MFI 把成交量算进涨跌强弱，读数从 0 到 100。高、低、收盘三价的平均值下跌时，成交量越大，读数通常越低。';
+    case 'cmf':
+      return '每根 K 线收盘越接近最高价，CMF 越倾向于正数，越接近最低价则越倾向于负数。成交量大的 K 线对 CMF 影响更大。';
+    case 'market':
+      return '市场基准是用来观察大盘走势的参照物。实际买卖的仍是你选的股票。';
+    case 'vol':case 'trendvol':
+      return '波动率衡量价格上下波动的幅度。这里的百分比是想控制的波动大小，和预期收益无关。';
+    default:return '';
+  }
+}
+const readableNumber=n=>Number(n.toFixed(2)).toLocaleString('zh-CN',{maximumFractionDigits:2});
+function lesson(id,p){
+  const tip=(goal,example,note)=>({goal,example,note});
+  const cash=n=>readableNumber(n*100);
+  switch(id){
+    case 'hold':return tip('一开始买入，一直拿到回测结束。用它和其他策略比收益、比回撤。',[
+      ['假设本金是 10,000',`拿出 ${cash(p.allocation)} 买股票`],
+      ['之后价格上涨或下跌','持股数量不主动调整']
+    ],'实际只能买整股，还要留出手续费。调低初始投入比例，作为对照的这条曲线也会跟着变。');
+    case 'w50':case 'w75':case 'w90':{
+      const gap=Math.min(10,p.weight);
+      return tip('定期把股票和现金调回约定比例，避免股票占比越来越高或越来越低。',[
+        [`账户共 10,000，目标 ${p.weight}%`,`股票应值 ${cash(p.weight)}`],
+        ...(p.weight===100?[]:[[`如果股票值 ${cash(Math.min(100,p.weight+gap))}`,`卖出约 ${cash(Math.min(100-p.weight,gap))}`]]),
+        [`如果股票值 ${cash(p.weight-gap)}`,`买入约 ${cash(gap)}`]
+      ],'目标比例按当时的账户总值计算。两次检查之间比例会变化，股价一直跌时也可能继续补买。');
+    }
+    case 'stage':return tip(p.steps===1?'只在第一次检查时投入本金，之后一直持有。':'按计划分几次买入，不用一次把钱全投进去。',[
+      [`本金 12,000，分 ${p.steps} 次`,`每次预算约 ${readableNumber(12000/p.steps)}`],
+      ['如果当次预算不够买一股',p.steps>1?'有下一批时合并使用':'留下现金'],
+      ['最后一批投完','继续持有，不再追加']
+    ],'钱都来自最初的本金。回测时间太短，可能还没等到最后一批。上涨很快时，分批买入会错过一部分涨幅。');
+    case 'core':return tip('把本金分成两笔。一笔长期持股，另一笔只在股价高于均线时持股。',[
+      ['本金 10,000',`${cash(p.core_weight)} 长期持有，${cash(100-p.core_weight)} 看趋势`],
+      ['检查时收盘价 105，平均价 100','两部分都持股'],
+      ['下次收盘价 97，平均价 100','只卖出看趋势的那部分']
+    ],'只在开始时分一次钱。此后两部分各自涨跌，长期持有的部分不会定期调回原来的比例。');
+    case 'month':case 'market':{
+      const market=id==='market',name=market?'市场基准':'股票';
+      return tip(market?'看大盘决定是否买这只股票。大盘低于或等于平均水平时卖出股票。':
+        '定期看这只股票的收盘价。高于过去几次的平均水平就持股，否则留现金。',[
+        [`${name}收盘值 105，平均值 100`,'买入这只股票'],
+        [`下次${name}收盘值 100，平均值 100`,'卖出这只股票']
+      ],market?'个股可能和大盘走反方向。分时基准缺少对应时点时，会跳过那一次判断。':
+        '平均值包含本次收盘价。只在约定的时间检查，期间即使跌破平均价，也要等到下一次检查。');
+    }
+    case 'mom':return tip('比较现在和过去的价格。算上分红涨了就持股，没涨就留现金。',[
+      ['假设过去的起点为 100','作为比较基准'],
+      ['如果算上分红后变为 108','上涨 8%，买入或继续持有'],
+      ['如果只值 100 或更低','卖出或保持空仓']
+    ],(p.mode==='bars'?`每 ${p.interval} 根检查一次，回看 ${p.steps} 期就是往前数 ${p.interval*p.steps} 根。`:
+      `比较相隔 ${p.steps} 个月的两次月末收盘，需要 ${p.steps+1} 个月末的记录。`)+
+      '只比起点和终点，中间的大跌不会直接触发退出。');
+    case 'vol':case 'trendvol':{
+      const filter=id==='trendvol';
+      const half=Math.min(50,p.cap), estimate=p.target*100/half;
+      return tip(filter?'先看股价是否高于均线，只有高于均线才按波动大小决定买多少。':
+        '价格起伏大时少拿股票，起伏小时多拿一些。大涨和大跌都会增加波动。',[
+        ...(filter?[['收盘价不高于趋势均线','不持股。以下假设已高于均线']]:[]),
+        [`目标 ${p.target}%，估算波动 ${readableNumber(estimate)}%`,`股票占 ${half}%`],
+        [`估算波动翻倍到 ${readableNumber(estimate*2)}%`,`降至 ${readableNumber(half/2)}%`]
+      ],`估算波动为零时按上限 ${p.cap}% 计算。价格突然大跌时，过去的波动未必能及时反映风险。`);
+    }
+    case 'ma200':return tip('收盘价高过均线就持股，回到均线或更低就卖。',[
+      ['收盘价 105，均线 100','买入'],
+      ['收盘价 103，均线 101','继续持有'],
+      ['收盘价 102，均线 102','两者相等，卖出']
+    ],'只看收盘时谁更高。第一次判断时已经在均线上方也能买。价格在均线附近来回走时，可能频繁买卖。');
+    case 'cross':return tip('看最近的平均价有没有超过较长一段时间的平均价。超过就持股。',[
+      ['短期平均价 98，长期 100','先不买'],
+      ['短期平均价 102，长期 100','买入'],
+      ['短期平均价 100，长期 100','相等就卖出']
+    ],'比较两条均线，不直接拿今天的价格来比。均线反映过去的价格，遇到急涨急跌时可能反应较慢。');
+    case 'macd':return tip('看短期走势有没有变强。即使股价仍在下跌，跌势减缓也可能触发买入。',[
+      ['快线 99，慢线 100','差值为 −1'],
+      ['信号线为 −2，差值为 −1','−1 比 −2 高，买入'],
+      ['后来差值降到信号线或以下','卖出']
+    ],'差值高于信号线就满足买入条件，不必等差值变成正数。股价来回波动时，可能频繁买卖。');
+    case 'channel':return tip('收盘价创出近期新高就买，创出近期新低才卖。',[
+      [`前 ${p.entry} 根最高收盘价 100，这次也是 100`,'只是持平，不买'],
+      ['下一次收盘价 101，超过此前最高收盘价 100','买入'],
+      [`后来前 ${p.exit} 根最低收盘价 95，这次收在 94`,'卖出']
+    ],'盘中一度冲高、收盘又跌回来，不算突破。买入后如果很快掉头，可能要等跌到近期低点以下才卖。');
+    case 'rsi':case 'cci':case 'mfi':{
+      const name=id.toUpperCase();
+      const [goal,note]={
+        rsi:['跌得比较急时买入，等读数回升后卖出，尝试抓反弹。','一到低位就买，不等价格先反弹。如果买入后继续跌，可能迟迟等不到卖点。'],
+        cci:['用 CCI 找偏低的买点，等读数回升到卖出线就卖出。','价格几乎不变时，可能没有新信号。读数很低也可能是持续下跌的开始。'],
+        mfi:['把成交量也算进来。下跌一方很强时买入，等读数回升后卖出。','它根据价格和成交量估算强弱，不能直接看出有多少钱流入。当前没有成交量，或统计期内没有有效涨跌时，保持原来的判断。']
+      }[id];
+      return tip(goal,[
+        [`${name} 降到 ${p.buy}`,'达到买入线，买入'],
+        [`回升到 ${readableNumber((p.buy+p.sell)/2)}`,'还没到卖出线，继续拿着'],
+        [`升到 ${p.sell}`,'达到卖出线，卖出']
+      ],'读数在两条线之间时，原来没买就继续等，已经买了就继续持有。'+note);
+    }
+    case 'band':return tip('价格跌到平常波动范围的下边缘时买入，回到平均价就卖出。',[
+      ['假设中线为 100，下轨为 90','收在 92，先不买'],
+      ['收盘价刚好碰到下轨 90','买入'],
+      ['后来收盘价回到当时的中线','卖出，不用等到上方的线']
+    ],'股价可能沿着下线继续跌。中线和下轨重合时，收盘价等于中线就按卖出处理。');
+    case 'pullback':return tip('股价还在长期均线上方时，等它短期下跌再买。回到短期均线或跌到长期均线就卖。',[
+      ['长期均线 90，短期均线 100','先看价格是否在两者之间'],
+      [`收盘 95，RSI 为 ${p.buy}`,'三个条件都满足，买入'],
+      ['之后收盘价碰到任一均线','卖出']
+    ],'买入后，仅仅 RSI 回升还不够卖出。如果跌到长期均线，即使还没反弹也会卖。');
+    case 'supertrend':return tip('向上突破时买入。买完改看下方那条线，跌破才卖。',[
+      ['上方参考线 105，收盘 106','突破，买入'],
+      ['下方参考线 99，收盘 99','只是碰到，继续持有'],
+      ['下方参考线仍是 99，收盘 98','跌破，卖出']
+    ],'两条参考线会移动。盘中碰线、收盘又回去不会触发切换。即使发出卖出信号，也不保证能按线上的价格卖掉。');
+    case 'adx':return tip('上涨方向占优，而且趋势足够强，两个条件同时满足才买。',[
+      [`ADX 为 ${p.threshold}，+DI 为 18，−DI 为 26`,'下跌力量更大，不买'],
+      [`ADX 为 ${p.threshold}，+DI 为 26，−DI 为 18`,'上涨占优，买入'],
+      ['之后 +DI 和 −DI 相等','上涨不再占优，卖出']
+    ],'下跌时 ADX 也可能很高。只看它的数字大小，容易把强烈的下跌误认为买点。');
+    case 'stochastic':return tip('等价格在低位出现向上转折才买，在高位出现向下转折才卖。',[
+      [`上一根 K 为 ${p.buy}，且 K 不高于 D`,'到低位了，先等'],
+      ['这一根 K 高于 D','出现向上交叉，买入'],
+      [`后来 K 在 ${p.sell} 或以上且不低于 D，下一根 K 低于 D`,'出现向下交叉，卖出']
+    ],'先看上一根是否在规定区域，再看这一根有没有交叉。只到低位或高位不会触发买卖。最近这段时间的最高价和最低价相同时，需重新积累有效数据。');
+    case 'cmf':return tip('看成交量大的时候，股价常收在高处还是低处。偏高就买，明显偏低就卖。',[
+      [`CMF 为 ${p.threshold+1}%`,'超过买入线，买入'],
+      [`CMF 回到 ${-p.threshold}%`,'恰好在线上，继续持有'],
+      [`CMF 降到 ${-p.threshold-1}%`,'低于卖出线，卖出']
+    ],'两条线之间或刚好在线上都不改变原来的判断。当前这根没有成交量，也不发新信号。CMF 不能直接衡量资金净流入。');
+  }
+}
+
+// Describe an unmodified preset only while its rules still match the snapshot.
+function classicFor(id){
+  const template=editor.classic(id);
+  if(!template)return null;
+  const value=editor.get(id);
+  return deepEqual({...value,name:template.name},template)?template:null;
+}
+// "Holding" is a state, not a requirement for simultaneous buy signals.
+function comboDecision(p){
+  const n=p.members.length;
+  return {
+    all:`要 ${n} 条规则都支持持股才买入。只要有一条不再支持，就全部卖出。`,
+    any:'有一条规则支持持股就买入。等所有规则都不再支持时，才全部卖出。',
+    vote:`${n} 条规则各投一票。至少 ${p.threshold} 票支持持股就买入，少于 ${p.threshold} 票就全部卖出。`,
+    weighted:'每条规则分管一部分资金。把各自希望买股票的金额加起来，就是组合的目标。'
+  }[p.method];
+}
+function shareText(value){
+  return readableNumber(value)+'%';
+}
+function memberShare(p,m){
+  return m.weight*100/p.members.reduce((sum,x)=>sum+x.weight,0);
+}
+function classicTips(id,p){
+  const {cross,ma200,channel,rsi,cmf,adx}=Object.fromEntries(p.members.map(m=>[m.rule,m.params]));
+  const simple=(goal,example,note)=>({goal,example,note});
+  switch(id){
+    case 'combo5':return simple('用双均线看整体趋势，用 MACD 看近期变化。',[
+      [`${cross.fast} 期均线高于 ${cross.slow} 期均线，MACD 暂不看好`,'均线支持，买入'],
+      ['短均线降到长均线下方，MACD 已转强','仍有一个支持，继续持有'],
+      ['两者都不再支持持股','全部卖出']
+    ],'两条规则都在看同一只股票的价格。行情反复时，频繁买卖会增加手续费。');
+    case 'combo6':{
+      const [core,trend,breakout]=p.members.map(m=>memberShare(p,m));
+      const target=w=>`${shareText(w)}，约 ${readableNumber(100*w)}`;
+      return simple(`长期持股占 ${shareText(core)}，均线管 ${shareText(trend)}，通道突破管 ${shareText(breakout)}。`,[
+        ['账户共 10,000，两条规则都不支持',target(core)],
+        [`只有均线支持持股（收盘价高于 ${ma200.period} 期均线）`,target(core+trend)],
+        ['只有通道突破规则支持持股',target(core+breakout)],
+        ['均线和通道都支持持股',target(100)]
+      ],`示例都按账户总值 10,000 计算。通道看前 ${channel.entry} 根的最高收盘价和前 ${channel.exit} 根的最低收盘价。即使两条规则都转弱，仍会保留底仓，股票下跌时仍会亏损。`);
+    }
+    case 'combo7':return simple('股价高于均线就持股。即使跌到均线下方，短期跌得急也可能买入。',[
+      [`收盘价低于 ${ma200.period} 期均线，RSI 降到 ${rsi.buy}`,'RSI 支持，买入'],
+      [`RSI 升到 ${rsi.sell}，股价已高于均线`,'均线支持，继续持有'],
+      ['股价回到均线，RSI 仍不支持持股','全部卖出']
+    ],'两条规则各自判断。即使长期走势很弱，RSI 也可以单独触发买入，随后价格可能继续下跌。');
+    case 'combo8':return simple('上涨时跟着均线持股。下跌时，布林带或 RSI 也能单独触发买入。',[
+      ['股价低于均线，收盘碰到布林带下轨','布林带支持，买入'],
+      [`回到布林带中线，但此前跌到 ${rsi.buy} 的 RSI 还没回升到 ${rsi.sell}`,'RSI 支持，继续持有'],
+      ['均线、布林带和 RSI 都不再支持','全部卖出']
+    ],'一个信号消失，另一个可能还在。即使价格走弱，组合也可能很长时间都没有卖出。');
+    case 'combo9':return simple('股价是否高于均线、上涨趋势是否够强、放量时是否常收在高位，各投一票。',[
+      [`收盘价高于 ${ma200.period} 期均线，另外两项不支持`,'只有 1 票，先不买'],
+      [`均线仍支持，ADX 达到 ${adx.threshold} 且上涨力量更强`,'已有 2 票，买入'],
+      [`ADX 不再支持，CMF 低于 ${-cmf.threshold}%，只剩均线`,'只剩 1 票，卖出']
+    ],'两票和三票都按满仓处理。均线和 ADX 都受到价格影响，可能同时发出错误信号。');
+    case 'combo10':{
+      const core=memberShare(p,p.members[0]);
+      return simple(`把账户的 ${shareText(core)} 留作长期持股。只用均线决定其余 ${shareText(100-core)} 要不要买。`,[
+        [`账户共 10,000，收盘价高于 ${ma200.period} 期均线`,'目标 100%，股票约值 10,000'],
+        ['若收盘价等于或低于均线',`目标 ${shareText(core)}，股票约值 ${readableNumber(core*100)}`]
+      ],'示例按同一个账户总值比较两种情况。均线需要足够的历史数据，首次买入前也要等它能算出来。保留下来的股票仍会随股价下跌。');
+    }
+  }
+}
+function customTips(p){
+  const n=p.members.length;
+  const goal={
+    weighted:'先给每条规则分配一部分钱，再算总共要买多少股票。',
+    all:'所有规则意见一致才买，少一条支持就退出。',
+    any:'有一条规则看好就买，等最后一条也不看好才卖。',
+    vote:`由 ${n} 条规则投票决定是否持股。达到票数就全买，没达到就留现金。`
+  }[p.method];
+  if(p.method==='weighted'){
+    const m=p.members[0], share=memberShare(p,m);
+    const target=m.params.allocation??m.params.weight??(m.rule==='core'?m.params.core_weight:
+      m.rule==='stage'?100/m.params.steps:m.params.cap??100);
+    return {goal,example:[
+      [`账户共 10,000，${memberName(m.rule,m.params)} 分到 ${shareText(share)}`,`分管约 ${readableNumber(share*100)}`],
+      [`这条规则希望把其中 ${shareText(target)} 买成股票`,`贡献约 ${readableNumber(share*target)} 的股票市值`],
+      ['再加上其余规则各自的金额','得到整个组合的目标']
+    ],note:'权重表示这条规则分管的比例。它自己想买多少也会影响结果。权重相加不用正好等于 100。'};
+  }
+  const need=p.method==='vote'?p.threshold:p.method==='any'?1:n;
+  return {goal,example:[
+    [`${need-1} 条规则支持持股`,'没达到要求，先不买'],
+    [`增加到 ${need} 条支持`,'买入，目标为 100%'],
+    [`降到 ${need-1} 条支持`,'卖出，目标为 0%']
+  ],note:'统计的是目前有几条规则仍支持持股，不要求它们在同一根 K 线上同时发出买入信号。'};
+}
+function usageFor(id){
+  if(isCombo(id)){
+    const classic=classicFor(id);
+    return classic?classicTips(id,classic):customTips(editor.get(id));
+  }
+  const ids=editor.variants(id);
+  const main=lesson(ids[0],editor.get(ids[0]));
+  return ids.length>1?{...main,goal:groups[id].description}:main;
+}
+
+function stepList(rows){
+  return `<span class="rule-steps">${rows.map(([key,text])=>
+    `<span><b>${key}</b><span>${text}</span></span>`).join('')}</span>`;
+}
+function activePlans(id){
+  return editor.variants(id).map(key=>{
+    const p=editor.get(key);
+    return {key,p,...ruleSteps(key,p,editor.period()!=='1Day')};
+  });
+}
+function strategyCard(id){
+  const combo=isCombo(id), title=groups[id]?.title||label(id,true);
+  const kind=combo?(classicFor(id)?'经典组合':'组合'):rules[id][2];
+  const plans=combo?[]:activePlans(id);
+  const first=plans[0];
+  let overview,caption;
+  if(combo){
+    const p=editor.get(id);
+    const summary=p.members.map(m=>memberName(m.rule,m.params)+(m.weight?'（管 '+shareText(memberShare(p,m))+'）':'')).join('、');
+    const how=p.method==='weighted'?'目标比例变了才加仓或减仓':p.method==='vote'?
+      `有 ${p.threshold} 票或更多就持股，不足 ${p.threshold} 票就卖出`:p.method==='any'?'有一条支持就持股，全部不支持才卖出':'全部支持才持股，有一条不支持就卖出';
+    overview=stepList([['规则',summary],['买卖',how]]);
+  }else if(plans.length>1){
+    overview=stepList(plans.map(({key,p,when})=>{
+      if(id==='w75')return [p.weight+'%',when+'调回这个比例'];
+      if(id==='month')return [memberName(key,p),when+'检查，均线取 '+p.samples+' 期'];
+      return [key==='vol'?'不过滤':'趋势过滤',when+'检查，年化目标 '+p.target+'%'];
+    }));
+    caption=`对比 ${plans.length} 个方案`;
+  }else{
+    overview=stepList(first.rows);
+    caption=first.history?`买入至少需 ${first.history} 根 K 线`:first.when;
+  }
+  const actions=combo?
+    `<button type="button" class="link" data-change="${id}">${icon('sliders')}编辑组合</button>
+     <button type="button" class="link" data-delete="${id}" aria-label="删除组合${title}">删除</button>`:
+    `<span>${caption}</span>`;
+  return `<article class="strategy-card">
+    <button type="button" class="choice" data-key="${id}" aria-pressed="${draft.includes(id)}" ${id==='hold'?'aria-disabled="true"':''}>
+      <span class="row">${dot(first?.key||id)}<span class="choice-title">${title}</span><small>${kind}</small><span class="tick">${icon(id==='hold'?'lock':'check')}</span></span>
+      <span class="desc">${usageFor(id).goal}</span>
+      ${overview}
+    </button>
+    <div class="strategy-tools">
+      ${actions}
+      <button type="button" class="link accent" data-usage="${id}" aria-haspopup="dialog" aria-label="查看${title}的用法示例">用法示例${icon('right')}</button>
+    </div></article>`;
+}
+function planSummary({key,p,when,rows}){
+  const heading=groups[family(key)]?(key==='vol'?'不看趋势':key==='trendvol'?'先看趋势':memberName(key,p))+' · ':'';
+  const explanation=indicatorText(key,p);
+  return `<div class="strategy-plan"><strong>当前设置 · ${heading}${when}</strong>
+    ${explanation?`<p class="indicator-help">${explanation}</p>`:''}${stepList(rows)}</div>`;
+}
+function planDetails({key,p,history}){
+  const detail=[];
+  if(history)detail.push(`至少有 ${history} 根 K 线才能判断买入。回测开始前的行情也能用来计算指标。`);
+  if(p.mode==='bars'){
+    detail.push(`从第一根 K 线收盘开始，之后每隔 ${p.interval} 根检查一次，跨日继续计数。`);
+    if(p.samples)detail.push(`算均线时每隔 ${p.interval} 根取一个收盘价，最近 ${p.samples} 次包含这次。`);
+  }else if(p.mode==='calendar'){
+    detail.push('按月检查时，取每月最后一个已确认交易日的日线收盘数据。');
+  }
+  if(key==='core')detail.push('长期部分从第一根收盘开始安排买入。只有另一部分按设定的间隔检查。');
+  if(key==='mfi')detail.push('把每根的最高价、最低价和收盘价取平均，再乘以成交量。按这个平均价比上一根高还是低，分别统计上涨和下跌时的金额。');
+  if(key==='stochastic')detail.push('这里的快线 K 和慢线 D 是随机指标里的两条线，常标作 %K 和 %D。');
+  if(key==='mom'&&p.mode==='bars')detail.push('按根数比较时需要起点和终点，算上当前一根共需 '+(p.steps*p.interval+1)+' 根。');
+  return detail.join('');
+}
+function combinationSummary(p){
+  const parts=p.members.map(m=>{
+    const {rule,params,weight}=m;
+    const plan=ruleSteps(rule,params,editor.period()!=='1Day',true);
+    const heading=memberName(rule,params)+(weight?` · 权重 ${weight}（占 ${shareText(memberShare(p,m))}）`:'');
+    const explanation=indicatorText(rule,params);
+    return `<div class="mix-rule-info"><b>${heading}</b>
+      ${rule==='hold'?'':`<span class="mix-check">${plan.when}</span>`}
+      ${explanation?`<p>${explanation}</p>`:''}${stepList(plan.rows)}</div>`;
+  }).join('');
+  const weighted=p.method==='weighted';
+  return `<div class="strategy-plan"><strong>当前设置 · ${mixTitle(p)}</strong>
+    <p class="indicator-help">${comboDecision(p)}</p>
+    <p>${weighted?'目标仓位指股票占账户总值的比例。只有目标变了才调整。':'这里数的是现在还支持持股的规则，不要求它们同时发出买入信号。'}</p>
+    <details class="mix-guide"><summary>查看 ${p.members.length} 条规则各自怎么判断</summary>${parts}</details></div>`;
+}
+function workedExample(rows){
+  return `<ol class="worked-example">${rows.map(([given,action])=>
+    `<li><span>${given}</span><b>${action}</b></li>`).join('')}</ol>`;
+}
+function showUsage(id){
+  const combo=isCombo(id), chosen=draft.includes(id);
+  const tips=usageFor(id), title=groups[id]?.title||label(id,true);
+  const frame=timeframes[editor.period()];
+  const plans=combo?[]:activePlans(id);
+  const config=combo?editor.get(id):null;
+  $('strategyTitle').innerHTML=`${dot(editor.variants(id)[0])}${title}<span class="badge">${frame}</span>`;
+  $('strategyGoal').textContent=tips.goal;
+  $('strategySettings').innerHTML=combo?combinationSummary(config):plans.map(planSummary).join('');
+  $('strategyExample').innerHTML=plans.length<=1?workedExample(tips.example):
+    plans.map(({key,p})=>`<h4>${memberName(key,p)}</h4>${workedExample(lesson(key,p).example)}`).join('');
+  $('strategyNote').textContent=plans.length>1?
+    [...new Set(plans.map(({key,p})=>lesson(key,p).note))].join(' '):tips.note;
+  const delayed=['lag','combined'].includes($('scenario').value);
+  const execution=delayed?'再等一根，到第 2 根 K 线开盘时模拟成交':'在下一根 K 线开盘时模拟成交';
+  const directional=combo?config.method!=='weighted':editor.combination.directional.includes(plans[0].key);
+  const position=directional?(combo?'买入时以满仓为目标，卖出时清仓。':'空仓时尽量用可用现金买整股。重复买入信号不加仓，卖出时全部卖掉。'):'';
+  const mix=combo?'各条规则不单独买卖。等每条规则都有足够数据后，组合才开始交易。没有新信号时，沿用上次的判断。':'';
+  $('strategyTiming').textContent=position+mix+'收盘后判断，'+execution+'。';
+  const definitions=[...new Set(plans.map(planDetails).filter(Boolean))];
+  if(combo||plans.some(plan=>plan.history)){
+    definitions.unshift(frame==='日线'?'技术指标的 1 期就是 1 根日线，对应 1 个交易日。':
+      `技术指标的 1 期是 1 根 ${frame} K 线。比如 20 期均线就用最近 20 根的收盘价取平均。`);
+  }
+  if(combo||!['hold','w75','stage'].includes(id)){
+    definitions.push('计算指标时，价格会计入现金分红并处理拆股。模拟买卖用的是实际开盘价。');
+  }
+  definitions.push('示例数字只用来说明规则。手续费、可用现金和只能买整股等限制，都可能让实际持股比例与目标有差别。');
+  $('strategyExtra').innerHTML=definitions.map(t=>`<p>${t}</p>`).join('');
+  $('strategyMore').open=false;
+  const control=combo?'组合':adjusted(id)?'已调整':'参数';
+  $('strategyNext').textContent=combo?'点「编辑组合」可改规则。':'应用后点「'+control+'」改设置。';
+  $('selectStrategy').textContent=chosen?'返回策略库':'加入对比';
+  $('selectStrategy').onclick=()=>{
+    if(!chosen)$('cards').querySelector(`[data-key="${id}"]`).click();
+    $('strategyGuide').close();
+  };
+  $('strategyGuide').showModal();
+  $('strategyBody').scrollTop=0;
+}
+
+$('closeStrategy').onclick=()=>$('strategyGuide').close();
+$('strategyGuide').onclick=e=>{if(e.target===$('strategyGuide'))$('strategyGuide').close();};
 function drawCards() {
   const categories=['','我的组合',...new Set(catalog.map(id=>rules[id][2]))];
   $('categories').innerHTML=categories.map(cat=>`<button data-cat="${cat}" class="${category===cat?'on':''}">${cat||'全部策略'}</button>`).join('');
@@ -416,36 +859,34 @@ function drawCards() {
   $('cards').innerHTML=availableRules().filter(id=>{
     const g=groups[id];
     const aliases=g?.ids.flatMap(k=>[k,rules[k][0],label(k,true)])||[];
-    const terms=[id,rules[id][0],label(id,true),g?.title,g?.terms,...aliases];
-    if(isCombo(id))terms.push(mixLine(editor.get(id)));
+    const terms=[id,rules[id][0],label(id,true),g?.title,g?.terms,usageFor(id).goal,...aliases];
+    for(const key of editor.variants(id))terms.push(describe(key,true));
+    if(isCombo(id))terms.push(mixLine(editor.get(id)),classicFor(id)?'经典组合':'');
     return (!category||category===rules[id][2])&&terms.join(' ').toLowerCase().includes(q);
-  }).map(id=>{
-    const g=groups[id], title=g?.title||label(id,true);
-    if(isCombo(id)){
-      const p=editor.get(id);
-      return `<article class="recipe-card">
-        <button class="choice" data-key="${id}" aria-pressed="${draft.includes(id)}">
-          <span class="row">${dot(id)}<span class="rule-name">${title}</span><small>组合</small><span class="tick">${icon('check')}</span></span>
-          <span class="desc">${mixLine(p)}</span>
-        </button>
-        <div class="recipe-tools"><button class="link accent" data-change="${id}">${icon('sliders')}编辑组合</button>
-        <button class="link" data-delete="${id}" aria-label="删除组合${title}">删除</button></div></article>`;
-    }
-    return `<button class="choice" data-key="${id}" aria-pressed="${draft.includes(id)}" ${id==='hold'?'aria-disabled="true"':''}>
-      <span class="row">${dot(editor.variants(id)[0])}${title}<small>${rules[id][2]}</small><span class="tick">${icon(id==='hold'?'lock':'check')}</span></span>
-      <span class="desc">${g?.description||describe(id,true)}</span></button>`;
-  }).join('')||(category==='我的组合'&&!q?'<p class="empty-library">当前周期还没有组合。点击「新建组合」，把多条策略合成一套买卖信号。</p>':'<p class="note">未找到匹配的策略，请试试其他名称或代码。</p>');
+  }).map(strategyCard).join('')||(category==='我的组合'&&!q?'<p class="empty-library">当前周期还没有组合。点击「新建组合」，把多条策略合成一套买卖信号。</p>':'<p class="note">未找到匹配的策略，请试试其他名称、代码或用途。</p>');
   updateCount();
+}
+function comparisonIds(){
+  if(category==='我的组合')return ['hold',...all('#cards [data-key]').map(b=>b.dataset.key)];
+  return [...catalog,...editor.combos()];
+}
+function onlySelection(ids){
+  return draft.length===ids.length&&ids.every(id=>draft.includes(id));
 }
 function updateCount(){
   $('selectedNum').textContent=draft.length;
-  const count=availableRules().length;
-  $('allRules').textContent=draft.length===count?'仅保留基准':'全选 '+count+' 条';
-  $('libraryContext').textContent=timeframes[editor.period()]+' · '+catalog.length+' 组策略 · 多选可分别对比，新建组合可合并信号';
+  const ids=comparisonIds(),combos=category==='我的组合';
+  $('allRules').hidden=ids.length<2;
+  $('allRules').textContent=onlySelection(ids)?'仅保留基准':combos?'只选这 '+(ids.length-1)+' 个组合':'全选 '+ids.length+' 条';
+  const context=combos?editor.combos().length+' / '+editor.combination.ids.length+' 个组合 · 买入持有始终作为对照':
+    catalog.length+' 组单项策略 · 收盘后判断，按所选情景模拟成交';
+  $('libraryContext').textContent=timeframes[editor.period()]+' · '+context;
 }
 $('search').oninput=drawCards;
 $('categories').onclick=e=>{const b=e.target.closest('button');if(b){category=b.dataset.cat;drawCards();}};
 $('cards').onclick=e=>{
+  const usage=e.target.closest('[data-usage]');
+  if(usage)return showUsage(usage.dataset.usage);
   const action=e.target.closest('[data-change],[data-delete]');
   if(action)return action.dataset.change?editor.compose(action.dataset.change):editor.removeCombo(action.dataset.delete);
   const el=e.target.closest('[data-key]');if(!el)return;
@@ -453,7 +894,7 @@ $('cards').onclick=e=>{
   draft=draft.includes(id)?draft.filter(k=>k!==id):[...draft,id];
   el.setAttribute('aria-pressed',String(draft.includes(id)));updateCount();
 };
-$('allRules').onclick=()=>{draft=draft.length===availableRules().length?['hold']:[...catalog,...editor.combos()]; drawCards();};
+$('allRules').onclick=()=>{const ids=comparisonIds();draft=onlySelection(ids)?['hold']:ids;drawCards();};
 $('choose').onclick=$('libTab').onclick=()=>{if($('library').hidden)library(true);};
 $('cancel').onclick=()=>library(false);
 $('apply').onclick=()=>{selected=[...draft];displayRules();dirty();library(false);};
@@ -666,10 +1107,10 @@ function displayResult(){
       return memberName(rule,params)+(weight?' × '+weight:'')+'　'+state;
     });
     const status=item.waiting.length?'等待 '+item.waiting.map(k=>memberName(k,p.members.find(m=>m.rule===k).params)).join('、')+' 就绪':
-      '期末目标 '+Number((item.target*100).toFixed(2))+'%';
+      '期末目标仓位 '+Number((item.target*100).toFixed(2))+'%';
     return `<details><summary>${dot(id)}<b>${p.name}</b> · ${mixTitle(p)}<span>${status}</span></summary>
       <div>${parts.map(s=>'<span>'+s+'</span>').join('')}</div>
-      <p>${item.first_ready?'首次就绪于 '+item.first_ready+'。':'尚未全部就绪。'}以上为期末信号目标，实际仓位以成交为准。</p></details>`;
+      <p>${item.first_ready?'首次就绪于 '+item.first_ready+'。':'尚未全部就绪。'}这是最后一根 K 线收盘时，组合希望用来持股的资金比例。100% 表示满仓，0% 表示只留现金。最后的信号可能还没成交，实际持股请看「成交记录」。</p></details>`;
   }).join('');
   if(q){
     $('quoteSource').textContent=q.provider+' · '+tf+(q.cached?' · 本地缓存':'')+(q.benchmark_name?' · 基准 '+q.benchmark_name:'');
@@ -846,9 +1287,20 @@ async function changeAlpaca(action){
 $('alpacaForm').onsubmit=e=>{e.preventDefault();changeAlpaca('connect');};
 $('alpacaTest').onclick=()=>changeAlpaca('test');
 $('alpacaForget').onclick=()=>changeAlpaca('disconnect');
-window.addEventListener('hashchange',()=>{if(location.hash==='#alpaca'&&!working)openAlpaca();
+// Existing bookmarks for the retired view open the editable presets.
+function normalizeLibraryLink(){
+  if(location.hash==='#trials')history.replaceState(null,'','#combos');
+}
+window.addEventListener('hashchange',()=>{
+  normalizeLibraryLink();
+  if(location.hash==='#alpaca'&&!working)openAlpaca();
+  else if(location.hash==='#combos'&&editor&&!working){
+    if($('library').hidden)library(true,'我的组合');
+    else {category='我的组合';$('search').value='';drawCards();}
+  }else if(location.hash==='#library'&&editor&&$('library').hidden)library(true);
   else if(location.hash==='#monitor'&&watchUI&&!editor.watch&&!working)watchUI.open();});
 async function init(){
+  normalizeLibraryLink();
   setBusy(true);
   try{
     const [info,sample]=await Promise.all([request('health'),request('validate',{prices:null}),refreshAlpaca()]);
@@ -866,7 +1318,7 @@ async function init(){
       if(intraday())years=['0','5','20','60'].includes(params.get('days'))?Number(params.get('days')):60;
     }
     const requested=params.get('rules');
-    const comboColors=['#006c67','#774cce','#bb426f','#ac721b'];
+    const comboColors=['#006c67','#774cce','#bb426f','#ac721b','#226aa6','#a14b31','#733998','#bc3e72','#127650','#937021'];
     info.combination.ids.forEach((id,i)=>{rules[id]=['策略组合 '+(i+1),comboColors[i],'我的组合'];});
     if(requested==='all')selected=[...catalog];
     else if(requested){
@@ -878,7 +1330,10 @@ async function init(){
     watchUI=new WatchBoard();
     setBusy(false);
     if(location.hash==='#monitor')watchUI.open();
-    else await run(true);
+    else if(['#library','#combos'].includes(location.hash)){
+      $('loading').textContent='选好策略和行情后，点击「运行回测」查看结果';
+      library(true,location.hash==='#combos'?'我的组合':'');
+    }else await run(true);
     if(location.hash==='#alpaca')openAlpaca();
   }catch(err){
     setBusy(!editor);error(err.message);$('loading').textContent='请刷新页面重试';

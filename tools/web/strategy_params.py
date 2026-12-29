@@ -4,7 +4,8 @@ from decimal import Decimal
 import re
 
 import bar_rules
-from minute_store import PeriodError
+from intraday_presets import INTRADAY_CLASSICS
+from minute_store import LABELS, PeriodError
 
 
 PERIODIC = bar_rules.PERIODIC | {"core"}
@@ -101,11 +102,62 @@ PARAMETER_ORDER = {
 }
 
 
-# Keep the offline CLI registry unchanged. A combo always has explicit members.
-COMBOS = ("combo1", "combo2", "combo3", "combo4")
+# Reserve the original four browser slots for existing user configurations.
+# These daily snapshots and the intraday presets are independent of edits
+# to standalone signals and do not change the offline CLI registry.
+CLASSICS = {
+    "combo5": dict(
+        name="双均线与MACD", method="any",
+        members=[
+            dict(rule="cross", params=dict(fast=20, slow=60)),
+            dict(rule="macd", params=dict(fast=8, slow=17, signal=9)),
+        ],
+    ),
+    "combo6": dict(
+        name="底仓与通道突破", method="weighted",
+        members=[
+            dict(rule="hold", weight=60, params=dict(allocation=100)),
+            dict(rule="ma200", weight=20, params=dict(period=200)),
+            dict(rule="channel", weight=20, params=dict(entry=20, exit=10)),
+        ],
+    ),
+    "combo7": dict(
+        name="均线或RSI(2)", method="any",
+        members=[
+            dict(rule="ma200", params=dict(period=200)),
+            dict(rule="rsi", params=dict(period=2, buy=10, sell=70)),
+        ],
+    ),
+    "combo8": dict(
+        name="趋势与超跌", method="any",
+        members=[
+            dict(rule="band", params=dict(period=20, multiplier=2)),
+            dict(rule="rsi", params=dict(period=5, buy=30, sell=50)),
+            dict(rule="ma200", params=dict(period=200)),
+        ],
+    ),
+    "combo9": dict(
+        name="量价趋势三选二", method="vote", threshold=2,
+        members=[
+            dict(rule="ma200", params=dict(period=200)),
+            dict(rule="adx", params=dict(period=14, threshold=30)),
+            dict(rule="cmf", params=dict(period=60, threshold=0)),
+        ],
+    ),
+    "combo10": dict(
+        name="九成底仓加趋势", method="weighted",
+        members=[
+            dict(rule="hold", weight=90, params=dict(allocation=100)),
+            dict(rule="ma200", weight=10, params=dict(period=200)),
+        ],
+    ),
+}
+COMBOS = ("combo1", "combo2", "combo3", "combo4", *CLASSICS)
 DIRECTIONAL = frozenset(SCHEMA).difference(PERIODIC, {"hold"}) | {"month", "market", "mom"}
 COMBINATION = {
     "ids": COMBOS,
+    "classics": CLASSICS,
+    "intraday_classics": INTRADAY_CLASSICS,
     "members": list(SCHEMA),
     "directional": [key for key in SCHEMA if key in DIRECTIONAL],
     "max_members": 6,
@@ -235,6 +287,10 @@ def _resolve_combo(p, interval):
 
 def resolve(body, names):
     """Return fresh, complete parameter mappings for the selected strategy IDs."""
+    timeframe = body.get("timeframe", "1Day")
+    if not isinstance(timeframe, str) or timeframe not in LABELS:
+        raise PeriodError("K 线周期无效，请重新选择。")
+    classics = INTRADAY_CLASSICS.get(timeframe, CLASSICS)
     default_interval = bar_rules.plan(body)
     overrides = body.get("strategy_params", {})
     if not isinstance(overrides, dict):
@@ -247,7 +303,7 @@ def resolve(body, names):
     if overrides.keys() - set(names):
         raise PeriodError("参数中包含未知或未选中的策略。")
     resolved = {
-        name: _resolve_combo(overrides.get(name), default_interval)
+        name: _resolve_combo(overrides.get(name, classics.get(name)), default_interval)
         if name in COMBOS
         else _resolve_one(name, overrides.get(name, {}), default_interval)
         for name in names

@@ -211,6 +211,22 @@ class ComboIntegrationTests(unittest.TestCase):
         server.minute_store.load.side_effect = stock
         return market
 
+    def test_intraday_reports_replay_with_the_selected_classic_defaults(self):
+        days = [(date(2024, 1, 1) + timedelta(days=i)).isoformat() for i in range(80)]
+        self.setup_intraday(days)
+        catalog = server.strategy_params.COMBINATION["intraday_classics"]
+        for frame in server.minute_store.PERIODS:
+            with self.subTest(timeframe=frame):
+                recipes = catalog[frame]
+                result = self.check_round_trip(
+                    dict(ticker="TEST", timeframe=frame, rules=list(recipes))
+                )
+                meta = result["meta"]
+                self.assertEqual(meta["timeframe"], frame)
+                self.assertEqual(set(meta["combination_status"]), set(recipes))
+                for key, recipe in recipes.items():
+                    self.assertEqual(meta["strategy_params"][key], recipe)
+
     def test_five_intraday_periods_share_prices_but_not_market_clocks(self):
         market = self.setup_intraday(["2024-01-02", "2024-01-03", "2024-01-04"])
         lookup = server.intraday.period_benchmark.load

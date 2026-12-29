@@ -236,9 +236,9 @@ class CombinationEditor {
       all:`${n} 条策略都建议持有时买入，任一退出即卖出。`,
       any:'任一策略建议持有时买入，全部退出才卖出。',
       vote:`${n} 条策略中至少 ${this.threshold} 条建议持有时买入，低于门槛时卖出。`,
-      weighted:'按权重计算平均目标仓位，目标变化时才调仓。权重为 1 至 100 的整数，合计无需为 100。'
+      weighted:'权重决定每条规则分管多少钱。例如权重 3 和 1 分别管 75% 和 25%。把各自想买的金额相加，目标比例变了才调仓。'
     };
-    $('comboSummary').textContent=summary[this.method]+(weighted?'':'未发出新信号时沿用上次状态。');
+    $('comboSummary').textContent=summary[this.method]+(weighted?'':'没有新信号时，沿用上次的判断。');
     let error='';
     if(!CombinationEditor.validName(name))error='名称需为 1 至 16 个字符，以中文、字母或数字开头。';
     else if(this.spec.ids.some(k=>k!==this.id&&this.editor.hasCombo(k)&&this.editor.get(k).name===name)){
@@ -270,7 +270,7 @@ class CombinationEditor {
         field.setAttribute('aria-invalid',String(issue?.key===field.dataset.key));
       }
       detail.classList.toggle('mix-error',!!problem);
-      detail.textContent=problem||describeParams(rule,params,this.editor.period()!=='1Day').replace('这条策略始终作为对照。','');
+      detail.textContent=problem||describeParams(rule,params,this.editor.period()!=='1Day',true);
       if(problem&&!error)error='请检查第 '+(i+1)+' 条策略。';
     });
     $('comboError').textContent=error;

@@ -181,11 +181,9 @@ def read_result(folder, run_id):
 def run(body):
     # Validate before fetching quotes. Publish a complete report atomically.
     quote = None
-    timeframe = body.get("timeframe", "1Day")
-    if not isinstance(timeframe, str) or timeframe not in minute_store.LABELS:
-        raise Invalid("K 线周期无效，请重新选择。")
-    minute_mode = timeframe != "1Day"
     config = settings(body)
+    timeframe = body.get("timeframe", "1Day")
+    minute_mode = timeframe != "1Day"
     body = dict(body, strategy_params=config["strategy_params"])
     if minute_mode and "ticker" not in body:
         raise Invalid("示例和 CSV 为日线，请切换到股票代码使用盘中周期。")

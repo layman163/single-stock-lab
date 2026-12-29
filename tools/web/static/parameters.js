@@ -8,7 +8,8 @@ class StrategyEditor {
     this.combination=info.combination;
     this.cache=new Map();
     this.presets=new Map();
-    if(!this.schema||!this.combination||!Object.keys(rules).every(id=>this.schema[id]||this.combination.ids.includes(id))) {
+    if(!this.schema||!this.combination||!Object.keys(rules).every(id=>
+      this.schema[id]||this.combination.ids.includes(id))) {
       throw new Error('请重新启动网页版以使用独立策略参数。');
     }
     // Legacy links supplied a shared schedule. Apply it once as an initial value.
@@ -64,16 +65,39 @@ class StrategyEditor {
     return restored;
   }
   combos(){return this.combination.ids.filter(id=>this.hasCombo(id));}
-  hasCombo(id){
-    const key=this.key(id);
-    if(!this.cache.has(key)){
+  classic(id){
+    const {classics,intraday_classics}=this.combination;
+    return (intraday_classics?.[this.period()]??classics)?.[id];
+  }
+  loadCombinations(){
+    // Read every saved name before offering defaults, even when the first
+    // request is for a single slot (e.g. a bookmarked comparison).
+    const names=new Set(), missing=[];
+    for(const id of this.combination.ids){
+      const key=this.key(id);
+      let raw=null;
+      try{raw=localStorage.getItem(key);}catch{/* Session-only configuration. */}
       let value=null;
       try{
-        const p=JSON.parse(localStorage.getItem(key));
+        const p=JSON.parse(raw);
         if(this.validCombo(p))value=p;
-      }catch{/* Corrupted or unavailable local storage is optional. */}
+      }catch{/* Ignore damaged entries without overwriting them. */}
+      if(value)names.add(value.name);
+      if(raw===null&&this.classic(id))missing.push(id);
       this.cache.set(key,value);
     }
+    for(const id of missing){
+      const preset=this.classic(id);
+      if(!this.validCombo(preset))continue;
+      let name=preset.name;
+      for(let n=2;names.has(name);n++)name=preset.name+' '+n;
+      names.add(name);
+      this.cache.set(this.key(id),{...preset,name});
+    }
+  }
+  hasCombo(id){
+    const key=this.key(id);
+    if(!this.cache.has(key))this.loadCombinations();
     return !!this.cache.get(key);
   }
   validCombo(p){
@@ -93,7 +117,7 @@ class StrategyEditor {
     const useSelection=chosen.length>=2&&chosen.length<=this.combination.max_members;
     const ids=useSelection?chosen:recipe.rules;
     const weighted=ids.some(k=>!this.combination.directional.includes(k));
-    let name=useSelection?'策略组合 '+id.slice(-1):recipe.name;
+    let name=useSelection?'策略组合 '+id.slice('combo'.length):recipe.name;
     const names=this.combos().map(k=>this.get(k).name);
     while(names.includes(name))name+=' 2';
     return {name,method:weighted?'weighted':'all',members:ids.map(rule=>({
@@ -105,7 +129,7 @@ class StrategyEditor {
     const selection=this.watch?.ids||(inLibrary?draft:selected);
     id=id||this.combination.ids.find(k=>!this.hasCombo(k));
     if(!id){
-      notify('当前周期已有 4 个组合，请编辑已有组合或在策略库中删除一个。');
+      notify('当前周期已有 '+this.combination.ids.length+' 个组合，请编辑已有组合或在策略库中删除一个。');
       return;
     }
     this.composer.open(id,value=>{
@@ -125,7 +149,11 @@ class StrategyEditor {
     const name=this.get(id).name;
     if(!window.confirm('从当前周期的策略库删除「'+name+'」？已创建的监控和回测报告会保留。'))return;
     const key=this.key(id);
-    try{localStorage.removeItem(key);}catch{/* Session-only configuration. */}
+    try{
+      // A missing classic falls back to the preset. Explicit null remembers removal.
+      if(this.classic(id))localStorage.setItem(key,'null');
+      else localStorage.removeItem(key);
+    }catch{/* Session-only configuration. */}
     this.cache.set(key,null);
     draft=draft.filter(k=>k!==id);
     selected=selected.filter(k=>k!==id);
