@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="/pair.css">
+<title>手机配对 · Single Stock Lab</title>
+<script defer src="/pair.js"></script>
+</head>
+<body class="pair">
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#087f72"/><path d="M9 25.5v-7m6 7V13m6 12.5V17m6 8.5V8.7" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>Single Stock Lab</div>
+</header>
+<main>
+  <h1>连接回测工作台</h1>
+  <p>在电脑上打开启动时显示的配对页。用手机相机扫码，或在下方输入电脑上显示的配对码。</p>
+  <form id="pair">
+    <label for="pin">8 位配对码</label>
+    <input id="pin" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000" enterkeyhint="go" required spellcheck="false" maxlength="12" aria-describedby="message">
+    <p id="message" role="alert" hidden></p>
+    <button class="primary" type="submit">进入工作台</button>
+  </form>
+  <small>请让手机和电脑接入同一可信局域网。服务重启后需要重新配对。</small>
+  <noscript>请在浏览器设置中开启 JavaScript 后刷新此页。</noscript>
+</main>
+</body>
+</html>

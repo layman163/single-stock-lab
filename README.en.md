@@ -6,6 +6,8 @@ Compare long-only strategies on one stock at a time. Every run starts each rule 
 
 ## Optional local dashboard
 
+For [phone access on a trusted LAN](docs/local-web.md#手机访问), use the separate LAN launcher with your computer's private IPv4 address and subnet prefix. Scan the QR code on the computer or enter the eight-digit pairing code. The default launcher still binds only to loopback.
+
 Run `python -m pip install -e ".[web]"` in a dedicated Python 3.11+ environment, then `python -I tools/web/server.py`. Open [127.0.0.1:8765](http://127.0.0.1:8765/). On macOS, the two launchers in the checkout root set up the local environment for you.
 
 The Chinese-language dashboard adds online quotes, intraday comparisons, per-strategy settings, and local simulated trade alerts. The dashboard includes 24 rules in 20 groups. [Saved combinations](docs/web-strategies.md) support unanimous, any-member, threshold and weighted decisions. It never places orders. The CLI remains usable offline. See the [local setup and data guide](docs/local-web.md) for provider coverage, credential storage, and monitoring limitations.

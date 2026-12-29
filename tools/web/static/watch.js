@@ -205,7 +205,7 @@ class WatchBoard {
     $('unread').hidden=!data.unread;$('unread').textContent=data.unread+' 条未读';
     $('watchRead').disabled=!data.unread;
     const n=data.items.filter(j=>j.status==='active').length;
-    $('watchRuntime').textContent=(n?n+' 个任务已启用。':'')+'关闭网页后仍可监控，请让 Mac 保持唤醒并保留服务窗口。';
+    $('watchRuntime').textContent=(n?n+' 个任务已启用。':'')+'关闭网页后仍可监控，请让运行服务的电脑保持唤醒。';
     const key=JSON.stringify(data.items);
     if(this.jobKey!==key){
       this.jobKey=key;

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="/pair.css">
+<title>手机访问 · Single Stock Lab</title>
+<script defer src="/phone.js"></script>
+</head>
+<body class="phone">
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#087f72"/><path d="M9 25.5v-7m6 7V13m6 12.5V17m6 8.5V8.7" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>Single Stock Lab</div>
+  <a href="/" target="_blank" rel="noopener">在电脑上打开工作台</a>
+</header>
+<main id="control" data-control="$control">
+  <section>
+    <img src="$qr" width="400" height="400" alt="用手机相机扫描，直接配对并打开工作台">
+    <div>
+      <h1>用手机打开工作台</h1>
+      <p>让手机和电脑接入同一局域网后，用手机相机扫码。也可以在手机浏览器输入下方地址，再填入配对码。</p>
+      <dl>
+        <dt>手机访问地址</dt><dd id="url">$url</dd>
+        <dt>配对码</dt><dd id="pin">$pin</dd>
+      </dl>
+    </div>
+  </section>
+  <footer>
+    <p>请保持电脑唤醒并保留启动服务的终端。关闭此页不会停止服务。重启服务后，请用新码配对。</p>
+    <p>配对设备可以回测和管理监控。HTTP 连接未加密，请仅在可信网络使用，不要分享二维码和配对码。行情密钥只能在本机工作台设置。</p>
+    <div><button id="rotate">更换配对码并断开设备</button><button id="stop">停止服务</button></div>
+    <p id="status" role="alert" hidden></p>
+  </footer>
+</main>
+<main id="stopped" hidden><h1>服务已停止</h1><p>如需再次访问，请在电脑上重新运行启动命令。</p></main>
+</body>
+</html>
