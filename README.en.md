@@ -18,7 +18,7 @@ python -m unittest discover -s tests -v
 
 The synthetic example includes a split and a cash dividend. Each rule starts with USD 10,000. Expect a final balance of USD 10,970.65 for `hold` and USD 8,781.85 for both `ma200` and `custom`. These are reproducibility checks only. Install with `python -m pip install .` for the `stocklab` command.
 
-## Reproducible runs in v0.3
+## Find and verify experiments in v0.4
 
 ```sh
 python -m stocklab experiment run examples/validation.toml --dry-run
@@ -26,8 +26,16 @@ python -m stocklab experiment run examples/validation.toml --out runs/validation
 python -m stocklab experiment status runs/validation
 python -m stocklab experiment verify runs/validation --config examples/validation.toml
 python -m stocklab experiment reproduce runs/validation --config examples/validation.toml --out runs/repeat
+python -m stocklab experiment index runs
+python -m stocklab experiment search runs --run validation --symbol DEMO --scenario base --sample development --months 0 --rule hold --verify
+python -m stocklab experiment inspect runs/validation --group g0001 --rule hold --day 2022-01-03
+python -m stocklab experiment diff runs/validation runs/repeat --out runs/diff --check
 python -m stocklab experiment export runs/validation --out runs/share
 ```
+
+The query returns one account in `g0001`. The comparison should show 288 unchanged accounts. `diff` pairs results by symbol, dates, sample, horizon, scenario and rule. It checks inputs, execution settings, metrics and each account's daily, fill and cycle records. Missing or incompatible accounts get no deltas. `--check` returns exit code 1 for any difference, and invalid archives return 2. `--json` includes every row.
+
+`index` verifies complete archives and replaces only its own local SQLite cache. Rebuild after adding or moving runs. `search` checks the inventory and completion markers. Add `--verify` to check all archives on the displayed page. `inspect` defaults to the final close. Money fields are USD cents except per-share prices in USD. The index and comparisons contain private run details. Only `export` creates a reduced, aggregate review copy.
 
 The [validation plan](examples/validation.toml) produces 36 primary and 252 rolling comparisons in 96 groups. `warmup_sessions` requires a minimum amount of prior history. `holdout_from` separates development and holdout intervals at a closing observation. Each account restarts in cash. Rolling windows stay inside their parent periods. Read `statistics.csv` by sample, horizon and scenario. Median excess and drawdown improvement use paired differences against hold. Windows may overlap.
 
@@ -69,7 +77,7 @@ The [example](examples/research.toml) produces 36 independent results across thr
 
 For local runs copy the example to `private/research.toml` and replace `demo = true` with `prices = ["AAA.csv", "BBB.csv"]`. Paths resolve relative to the TOML file. Optionally add `calendar = "sessions.csv"` for date checks or `benchmark = "INDEX.csv"` for `market`. Both period endpoints must occur in each price series. Only explicit `--custom` and `--signal` options load local signal code.
 
-From Python, import `run_experiment` from `stocklab.experiment` and call `run_experiment("examples/research.toml", "runs/trial")`. Omit the output directory to preview. `Study.compare` includes `hold` by default in v0.2. Pass `include_hold=False` with specific rules to opt out.
+From Python, import `run_experiment` from `stocklab.experiment` and call `run_experiment("examples/research.toml", "runs/trial")`. Omit the output directory to preview. `Study.compare` includes `hold` by default. Pass `include_hold=False` with specific rules to opt out.
 
 ## Local CSVs and Python
 

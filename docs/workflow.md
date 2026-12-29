@@ -1,4 +1,4 @@
-# 可复现的离线实验 · v0.3
+# 可复现的离线实验 · v0.4
 
 这份指南面向研究者、协作者和编写信号的 AI。整套示例使用仓库生成的虚拟日线。Python 3.11+ 可从源码直接运行，无需登录或联网。所有路径相对于当前工作目录，TOML 内的路径则相对于 TOML 文件。
 
@@ -151,3 +151,64 @@ Python 调用可传 `study.compare(["hold"], strategies={"check_a": Signal})`。
 `integrity.json` 是新实验的完成标记。校验值能识别意外变化，不能证明外部文件的来源或防止有人同时替换文件和校验值。旧版批量报告仍可使用 `experiment compare` 查阅。旧实验需用当时版本续跑，升级后请用新目录。
 
 导出仅含维度和汇总指标。自定义名称改为 `signal_1` 等编号。没有原始股票代码、日期、本金、汇率、快照 ID、路径、逐笔记录或源码。小样本的统计值仍可能间接揭示信息，分享前请手动审阅。其余实验目录含源码和本地配置摘要，勿直接发布。
+
+## 6　检索实验与按日查账
+
+接着第 1 节，在同一个 `runs` 目录内应有 `validation` 和 `repeat` 两次实验。两次复算即使实验 ID 相同，也按目录名分别列出。以下命令能找到示例中的唯一一条记录。
+
+```sh
+python -m stocklab experiment index runs
+python -m stocklab experiment search runs --run validation --symbol DEMO --scenario base --sample development --months 0 --rule hold --verify --json
+python -m stocklab experiment inspect runs/validation --group g0001 --rule hold --day 2022-01-03
+```
+
+- `index` 仅检查根目录下直接子目录中的实验。通过完整性校验的账户写入本地 `.stocklab.sqlite3`。`skipped` 会说明哪些目录未完成、损坏、无效或版本过早。重建时先写临时文件，完成后替换旧索引。原始账本不变。
+- `search` 的条件可以自由组合，使用完全匹配。省略 `--months` 会同时返回主区间和滚动窗口，`--months 0` 只查主区间。默认显示前 25 条。`--limit` 取 1 到 1000，`--offset` 从 0 开始，结果按目录、组号、规则名排序。
+- 查询检查目录、清单和完成标记的变化。增删实验、改名、恢复中断任务后请重新执行 `index`。普通查询不会重读所有账本。`--verify` 还会核验本页涉及的完整实验和索引值。需要 Python 自带的 `sqlite3` 模块。没有索引时仍可使用 `list`、`inspect`、`verify`、`diff`。
+- `inspect` 先校验整个实验，只返回指定账户当天的记录。省略 `--day` 时取该区间的最后交易日。非交易日和区间外日期会报错。`close` 是收盘账本，`previous_equity` 和 `change` 是上一收盘权益和当日权益变动，首次观察时两者为空。`drawdown` 是当天相对区间内此前最高收盘权益的回撤。
+- `fills` 和 `closed_today` 分别列出当天的成交和当天结束的轮次。`open_at_end` 只在查询最后一天时出现。货币金额为整数美分，每股成交价 `price` 用美元。示例买入 77 股，手续费 494 美分，收盘权益为 981334 美分。
+
+索引含实验目录名、标的和结果，只在本地使用。它可以从原始实验重建。不要把其他数据库放在相同路径。平台遇到不认识的文件会拒绝替换。
+
+## 7　逐项比较两次实验
+
+```sh
+python -m stocklab experiment diff runs/validation runs/repeat --out runs/diff --check
+python -m stocklab experiment diff runs/validation runs/repeat --json
+```
+
+`diff` 适用于 v0.3 起的完整实验。两个目录都会先经过 `verify` 等效的归档校验，不读取行情原件、不执行用户代码。用标的、起止日期、样本类型、窗口月数、情景和规则配对。改变顺序导致的分组编号变化不会把两个账户错配。主区间和日期完全相同的滚动窗口仍属于不同账户。
+
+| 状态 | 含义 |
+|---|---|
+| `unchanged` | 条件一致，全部汇总指标以及该账户的每日、成交和分轮记录相同 |
+| `changed` | 条件一致，但指标或至少一张账表发生变化。查看 `metrics` 和 `ledgers` 定位差异 |
+| `incompatible` | 条件不同。查看 `conditions`，左右值保留，差值为空 |
+| `left_only` / `right_only` | 只在一边存在。缺失的一边和差值均为空 |
+
+条件包含引擎版本与源码摘要、计算库、行情类型、该标的的行情摘要、基准、日历、预热与留出设置、本金、汇率、情景参数和对应自定义源码摘要。检查完整输入文件，即使改动在交易区间之外也可能标为不同。快照 ID 在 JSON 中单独列出。只增加别的股票或规则时，其他输入不变的账户可以继续配对。
+
+终端和 `report.md` 最多列出前 20 条差异，`diff.json` 与 `diff.csv` 包含全部账户。`ret_delta_pp`、`dd_delta_pp` 均按右减左计算，单位为百分点。前者为正表示收益更高，后者为正表示回撤更小。`fee_delta_usd` 是手续费变化，`orders_delta` 是成交笔数变化。`--out` 要求新目录。差异报告含股票、日期、信号名称和金额，只用于本地复核。
+
+默认只要完成比较就返回 0。加 `--check` 后仅当所有账户均为 `unchanged` 时返回 0，有其他状态返回 1。参数无效或损坏的归档返回 2。即使输出目录名称不同或顺序变化，账户也可能等价。若要逐文件验证完全相同的计划和产物，仍使用 `reproduce`。引擎升级后，旧实验可读，续跑和原样复算需切回生成它的版本。
+
+### Python 接口
+
+```python
+from stocklab.audit import inspect_account
+from stocklab.catalog import build_index, search_index
+from stocklab.diff import diff_experiments
+
+build_index("runs")
+page = search_index(
+    "runs", run="validation", symbol="DEMO", sample="development",
+    months=0, scenario="base", rule="hold", verify=True,
+)
+assert page["total"] == 1
+row = page["accounts"][0]
+detail = inspect_account("runs/validation", row["group"], row["rule"], day="2022-01-03")
+assert detail["close"]["equity"] == 981334
+
+comparison = diff_experiments("runs/validation", "runs/repeat")
+assert comparison["equivalent"] and comparison["counts"]["unchanged"] == 288
+```

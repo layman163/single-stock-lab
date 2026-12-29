@@ -10,7 +10,11 @@ python -m stocklab demo --rules all
 python -m stocklab demo --custom examples/ma200.py --rules w75 ma200
 python -m stocklab experiment run examples/validation.toml --out runs/check
 python -m stocklab experiment verify runs/check --config examples/validation.toml
+python -m stocklab experiment reproduce runs/check --config examples/validation.toml --out runs/replay
+python -m stocklab experiment diff runs/check runs/replay --check
 ```
+
+Expect 288 unchanged accounts in the same environment. Keep SQLite indexes, comparison reports and ledger files local. / 同一环境复算应有 288 对账户完全一致。索引、差异报告和账本都应保留在本机。
 
 ## Start small · 从一个可验证的改动开始
 

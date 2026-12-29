@@ -3,9 +3,8 @@
 import json
 import math
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from .archive import load_json, verify_archive
+from .archive import new_export, verified_summary
 from .artifacts import write_rows
 from .research import SCENARIOS
 from .rules import RULES
@@ -38,8 +37,7 @@ def export_statistics(directory, out):
     root, destination = Path(directory), Path(out)
     if destination.exists():
         raise FileExistsError("choose a fresh directory for the export")
-    verify_archive(root)
-    summary = load_json(root / "summary.json")
+    summary = verified_summary(root)
     aliases = {}
     public = []
     for row in summary["statistics"]:
@@ -64,15 +62,9 @@ def export_statistics(directory, out):
     result = dict(
         schema="stocklab.statistics.v1", synthetic=summary["demo"] is True, statistics=public
     )
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=destination.parent) as tmp:
-        stage = Path(tmp) / "statistics"
-        stage.mkdir()
+    with new_export(destination) as stage:
         write_rows(stage / "statistics.csv", list(public[0]), (item.values() for item in public))
         (stage / "statistics.json").write_text(
             json.dumps(result, allow_nan=False, indent=2) + "\n", encoding="utf8", newline="\n"
         )
-        if destination.exists():
-            raise FileExistsError("choose a fresh directory for the export")
-        stage.rename(destination)
     return dict(schema=result["schema"], rows=len(public), custom_aliases=len(aliases))

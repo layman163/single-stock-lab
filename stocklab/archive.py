@@ -1,16 +1,36 @@
 """Read-only verification and atomic publication of local experiment outputs."""
 
+from contextlib import contextmanager
 import hashlib
 from itertools import product
 import json
+from math import isfinite
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 
 from .artifacts import BOOK_FILES, digest, source_name, write_rows
+from .market import iso
 from .reports import aggregate, paired_rows, report
 
 SCHEMA = "stocklab.experiment.v1"
 OUTPUTS = ("results.csv", "statistics.csv", "report.md", "summary.json")
+
+
+@contextmanager
+def new_export(destination):
+    """Stage a complete review bundle on the same filesystem as its destination."""
+    destination = Path(destination)
+    if destination.exists():
+        raise FileExistsError("choose a fresh directory for the export")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent) as tmp:
+        stage = Path(tmp) / "bundle"
+        stage.mkdir()
+        yield stage
+        if destination.exists():
+            raise FileExistsError("choose a fresh directory for the export")
+        stage.rename(destination)
 
 
 def encode(data):
@@ -97,18 +117,40 @@ def publish(out, plan, rows, signatures):
     return summary
 
 
-def verify_archive(directory):
-    """Verify internal consistency without importing a strategy or reading original inputs."""
+def _validate_labels(plan):
+    """Check account labels and dates before rendering tables or using them as keys."""
+    for symbol in plan["symbols"]:
+        if (
+            not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", symbol)
+            or "prices/" + symbol not in plan["inputs_sha256"]
+        ):
+            raise ValueError("invalid price series in manifest")
+    for name in (*plan["rules"], *plan["scenarios"]):
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", name):
+            raise ValueError("invalid rule or scenario in manifest")
+    for interval in plan["intervals"]:
+        if (
+            iso(interval["start"]) >= iso(interval["end"])
+            or interval["sample"] not in ("main", "development", "holdout")
+            or type(interval["months"]) is not int
+            or interval["months"] < 0
+        ):
+            raise ValueError("invalid interval in manifest")
+
+
+def verified_summary(directory):
+    """Read a complete, internally consistent archive without importing any user code."""
     root = Path(directory)
     plan = load_json(root / "manifest.json")
     if plan.get("schema") != SCHEMA:
-        raise ValueError("verification requires a v0.3 experiment archive")
+        raise ValueError("verification requires a v0.3 or newer experiment archive")
     if plan.get("id") != identifier(plan):
         raise ValueError("manifest.json checksum mismatch")
     checks = load_json(root / "integrity.json")
     if checks.get("experiment") != plan["id"]:
         raise ValueError("integrity.json belongs to a different experiment")
     try:
+        _validate_labels(plan)
         for name in OUTPUTS:
             if checks["files"][name] != digest(root / name):
                 raise ValueError(f"{name} checksum mismatch")
@@ -119,7 +161,7 @@ def verify_archive(directory):
                     raise ValueError(f"{name} signal snapshot changed")
         summary = load_json(root / "summary.json")
         stats, rows = summary.pop("statistics"), summary.pop("results")
-        if summary != plan or len(rows) != plan["comparisons"]:
+        if not rows or not plan["rules"] or summary != plan or len(rows) != plan["comparisons"]:
             raise ValueError("summary.json does not match the manifest")
         count = 0
         for key in group_keys(plan):
@@ -135,6 +177,15 @@ def verify_archive(directory):
             for row in paired_rows(key, results):
                 if row != rows[count]:
                     raise ValueError(f"summary mismatch in group {name}")
+                if (
+                    type(row["orders"]) is not int
+                    or row["orders"] < 0
+                    or not all(
+                        type(row[k]) in (int, float) and isfinite(row[k])
+                        for k in ("ret", "dd", "fee_usd")
+                    )
+                ):
+                    raise ValueError(f"invalid metrics in group {name}")
                 count += 1
         if count != len(rows) or len(checks["groups"]) * len(plan["rules"]) != count:
             raise ValueError("unexpected group or account count")
@@ -142,7 +193,16 @@ def verify_archive(directory):
             raise ValueError("aggregate statistics mismatch")
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError("malformed experiment archive") from exc
-    return dict(id=plan["id"], groups=len(checks["groups"]), comparisons=count, verified=True)
+    return dict(**plan, results=rows, statistics=stats)
+
+
+def verify_archive(directory):
+    """Return the verification receipt without holding on to the full results."""
+    summary = verified_summary(directory)
+    count = summary["comparisons"]
+    return dict(
+        id=summary["id"], groups=count // len(summary["rules"]), comparisons=count, verified=True
+    )
 
 
 def list_runs(root, *, symbol=None, rule=None):
@@ -177,7 +237,7 @@ def experiment_status(directory):
     root = Path(directory)
     plan = load_json(root / "manifest.json")
     if plan.get("schema") != SCHEMA or plan.get("id") != identifier(plan):
-        raise ValueError("invalid v0.3 experiment manifest")
+        raise ValueError("invalid experiment manifest, expected v0.3 or newer")
     missing, damaged = [], []
     completed = 0
     for key in group_keys(plan):

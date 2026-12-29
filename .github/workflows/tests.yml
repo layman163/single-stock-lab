@@ -34,10 +34,17 @@ jobs:
           python -m stocklab experiment verify runs/validation --config examples/validation.toml
           python -m stocklab experiment reproduce runs/validation --config examples/validation.toml --out runs/replay
           python -m stocklab experiment export runs/validation --out runs/review
+      - name: Compare every account and ledger against the replay
+        run: python -m stocklab experiment diff runs/validation runs/replay --out runs/comparison --check
+      - name: Build a verified local catalog
+        run: python -m stocklab experiment index runs
+      - name: Read a historical close from a verified ledger
+        run: python -m stocklab experiment inspect runs/validation --group g0001 --rule hold --day 2022-01-03
       - run: python -m pip install --no-deps .
       - name: Check the installed CLI outside the source tree
         run: |
           stocklab demo --rules ma200 --json
+          stocklab experiment search "${{ github.workspace }}/runs" --run validation --symbol DEMO --rule hold --sample holdout --months 0 --verify
           stocklab experiment verify "${{ github.workspace }}/runs/validation" --config "${{ github.workspace }}/examples/validation.toml"
         working-directory: ${{ runner.temp }}
       - name: Check optional indicators and exchange calendars

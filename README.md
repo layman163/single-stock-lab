@@ -9,13 +9,6 @@
 - 18 条内置规则，支持自定义信号、月末滚动窗口和 6 种成交及资金假设。
 - 收盘决定方向，下一交易日开盘模拟成交。可选 LumiBot 逐日、逐笔复核。
 
-## v0.3 新增功能
-
-- [冻结行情与增量合并](docs/workflow.md)。更新数据另存版本，同日冲突会报错。
-- [多个自定义信号与成交反馈](docs/workflow.md)。原有 `--custom` 继续可用。
-- [开发期、留出期与滚动窗口](docs/workflow.md)分别统计。分开看已清仓和未清仓轮次的盈亏。
-- [核验、复算与本地汇总导出](docs/workflow.md)。复核单个分组可选用 LumiBot。
-
 ## 第一次运行
 
 在项目根目录执行。演示行情完全合成，首次运行不下载数据，也不需要 API 密钥。
@@ -34,6 +27,28 @@ python -m stocklab demo
 | 波动率目标 `vol` | 11,133.19 | 3.64% | −34.66% | 35 |
 
 需要在其他目录使用时，可在虚拟环境执行 `python -m pip install .`。安装后也可用 `stocklab demo`。直接从源码运行无需安装。
+
+## v0.4 实验检索与复核
+
+下面的命令会创建并复算一份实验，按条件找到一个账户，查看某天的现金和成交，最后核对两次实验的差异。全程只用合成数据和 Python 标准库。若已按[操作指南](docs/workflow.md)创建了这两次实验，可直接从 `index` 开始。
+
+```sh
+python -m stocklab experiment run examples/validation.toml --out runs/validation
+python -m stocklab experiment reproduce runs/validation --config examples/validation.toml --out runs/repeat
+python -m stocklab experiment index runs
+python -m stocklab experiment search runs --run validation --symbol DEMO --scenario base --sample development --months 0 --rule hold --verify
+python -m stocklab experiment inspect runs/validation --group g0001 --rule hold --day 2022-01-03
+python -m stocklab experiment diff runs/validation runs/repeat --out runs/diff --check
+```
+
+预期检索到 `g0001` 的一条记录。两次实验共核对 288 对账户，`unchanged` 应为 288。`diff` 按标的、区间、样本、窗口、情景和规则配对。行情或计费条件等不一致时显示 `incompatible`，差值留空。SQLite 索引和差异报告含本地实验明细，请勿直接分享。
+
+## 实验基础
+
+- [冻结行情与增量合并](docs/workflow.md)。更新数据另存版本，同日冲突会报错。
+- [多个自定义信号与成交反馈](docs/workflow.md)。原有 `--custom` 继续可用。
+- [开发期、留出期与滚动窗口](docs/workflow.md)分别统计。分开看已清仓和未清仓轮次的盈亏。
+- [核验、复算与本地汇总导出](docs/workflow.md)。复核单个分组可选用 LumiBot。
 
 ## 使用开源指标和交易日历
 
@@ -67,17 +82,16 @@ python -m stocklab experiment run examples/research.toml --out runs/demo --resum
 python -m stocklab experiment list
 python -m stocklab experiment compare runs/demo
 python -m stocklab experiment verify runs/demo --config examples/research.toml
-python -m stocklab experiment reproduce runs/demo --config examples/research.toml --out runs/repeat
+python -m stocklab experiment reproduce runs/demo --config examples/research.toml --out runs/demo-repeat
 ```
 
 `manifest.json` 记录生效参数、版本、引擎及输入文件的 SHA-256。改动行情、规则文件或参数后，另选一个新目录。行情原件需自行保留，也可使用 `data snapshot` 将本地行情和日历冻结为可校验的快照。批量加入自定义策略可在运行命令尾部加 `--custom examples/ma200.py`。只运行自己信任的 Python 文件。
 
 Python 调用 `from stocklab.experiment import run_experiment` 后，执行 `run_experiment("examples/research.toml", "runs/trial")` 可直接获得汇总字典。省略输出目录时仅预检。
 
-如需开发期、留出期和滚动窗口一起验收，可用完整示例。结果含 36 条主区间与 252 条滚动结果。请按样本和窗口类型分别查看 `statistics.csv`。完整账本和自定义源码保留在本机。导出文件在分享前仍需人工审阅。
+开头的完整示例含 36 条主区间与 252 条滚动结果。请按样本和窗口类型分别查看 `statistics.csv`。完整账本和自定义源码保留在本机。导出文件在分享前仍需人工审阅。
 
 ```sh
-python -m stocklab experiment run examples/validation.toml --out runs/validation
 python -m stocklab experiment status runs/validation
 python -m stocklab experiment export runs/validation --out runs/share
 ```

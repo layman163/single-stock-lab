@@ -10,7 +10,9 @@ import tempfile
 from . import __version__
 from .artifacts import digest, load_factory, save, source_files, source_key
 from .demo import generate
-from .archive import experiment_status, list_runs, load_json
+from .audit import inspect_account
+from .diff import diff_experiments, diff_report
+from .archive import experiment_status, list_runs, load_json, verified_summary
 from .experiment import check_lumibot, reproduce_experiment, run_experiment, verify_experiment
 from .reports import report
 from .indicators import INDICATORS, library_versions
@@ -123,6 +125,39 @@ def run(a, prices, benchmark):
         print("Saved:", a.out)
 
 
+def catalog_command(a):
+    try:
+        from .catalog import build_index, search_index
+    except ImportError as exc:
+        raise RuntimeError("index and search need a Python build with sqlite3") from exc
+    if a.action == "index":
+        print(json.dumps(build_index(a.root), indent=2))
+        return
+    result = search_index(
+        a.root,
+        run=a.run,
+        symbol=a.symbol,
+        rule=a.rule,
+        sample=a.sample,
+        scenario=a.scenario,
+        months=a.months,
+        limit=a.limit,
+        offset=a.offset,
+        verify=a.verify,
+    )
+    if a.json:
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return
+    print(f"{result['total']} matches | {len(result['skipped'])} excluded runs")
+    for row in result["accounts"]:
+        window = f"{row['months']}m" if row["months"] else "period"
+        print(
+            f"{row['name']} | {row['group']} | {row['symbol']} | {row['start']} .. {row['end']} "
+            f"| {row['sample']} | {window} | {row['scenario']} | {row['rule']} "
+            f"| return {row['ret']:.2%} | DD {row['dd']:.2%}"
+        )
+
+
 def experiment_command(a):
     if a.action == "run":
         result = run_experiment(
@@ -139,8 +174,18 @@ def experiment_command(a):
         else:
             for row in rows:
                 print(f"{row['name']} | {row['id'][:12]} | {row['state']} | {row['comparisons']}")
+    elif a.action in ("index", "search"):
+        catalog_command(a)
     elif a.action == "status":
         print(json.dumps(experiment_status(a.directory), indent=2))
+    elif a.action == "inspect":
+        result = inspect_account(a.directory, a.group, a.rule, day=a.day)
+        print(json.dumps(result, indent=2, allow_nan=False))
+    elif a.action == "diff":
+        result = diff_experiments(a.left, a.right, out=a.out)
+        print(json.dumps(result, indent=2, allow_nan=False) if a.json else diff_report(result))
+        if a.check and not result["equivalent"]:
+            return 1
     elif a.action == "export":
         print(json.dumps(export_statistics(a.directory, a.out), indent=2))
     elif a.action == "check-lumibot":
@@ -164,8 +209,9 @@ def experiment_command(a):
             if not isinstance(summary.get("results"), list):
                 raise ValueError("expected an experiment output directory")
             if summary.get("schema"):
-                verify_experiment(path)
+                summary = verified_summary(path)
             print(report(summary))
+    return 0
 
 
 def signal_options(parser):
@@ -279,8 +325,35 @@ def main(argv=None):
     listing.add_argument("--symbol")
     listing.add_argument("--rule")
     listing.add_argument("--json", action="store_true")
+    index = exp.add_parser("index", help="rebuild the local SQLite index of verified runs")
+    index.add_argument("root", nargs="?", type=Path, default=Path("runs"))
+    search = exp.add_parser("search", help="filter indexed accounts without running signals")
+    search.add_argument("root", nargs="?", type=Path, default=Path("runs"))
+    search.add_argument("--run", help="exact experiment folder name")
+    search.add_argument("--symbol")
+    search.add_argument("--rule")
+    search.add_argument("--scenario", choices=SCENARIOS)
+    search.add_argument("--sample", choices=("main", "development", "holdout"))
+    search.add_argument("--months", type=int, help="0 for primary periods or rolling length")
+    search.add_argument("--limit", type=int, default=25)
+    search.add_argument("--offset", type=int, default=0)
+    search.add_argument("--verify", action="store_true", help="fully verify runs on this page")
+    search.add_argument("--json", action="store_true")
     status = exp.add_parser("status", help="inspect missing and damaged ledger groups")
     status.add_argument("directory", type=Path)
+    detail = exp.add_parser("inspect", help="read a verified account at one close as JSON")
+    detail.add_argument("directory", type=Path)
+    detail.add_argument("--group", required=True, help="ledger group id, e.g. g0001")
+    detail.add_argument("--rule", required=True)
+    detail.add_argument("--day", help="YYYY-MM-DD, defaults to the last close")
+    diff = exp.add_parser("diff", help="pair accounts and compare verified results and ledgers")
+    diff.add_argument("left", type=Path)
+    diff.add_argument("right", type=Path)
+    diff.add_argument("--out", type=Path, help="new local directory for CSV, JSON and Markdown")
+    diff.add_argument("--json", action="store_true", help="print all paired and unpaired rows")
+    diff.add_argument(
+        "--check", action="store_true", help="exit 1 unless every account is unchanged"
+    )
     export_stats = exp.add_parser("export", help="write aggregate statistics only for local review")
     export_stats.add_argument("directory", type=Path)
     export_stats.add_argument("--out", type=Path, required=True)
@@ -344,7 +417,7 @@ def main(argv=None):
                 )
             )
         elif a.command == "experiment":
-            experiment_command(a)
+            return experiment_command(a)
         elif a.command == "rules":
             print(" ".join(RULES))
         elif a.command == "sample":
