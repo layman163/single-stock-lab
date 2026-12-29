@@ -8,7 +8,7 @@ Compare long-only strategies on one stock at a time. Every run starts each rule 
 
 Run `python -m pip install -e ".[web]"` in a dedicated Python 3.11+ environment, then `python -I tools/web/server.py`. Open [127.0.0.1:8765](http://127.0.0.1:8765/). On macOS, the two launchers in the checkout root set up the local environment for you.
 
-The Chinese-language dashboard adds online quotes, intraday comparisons, per-strategy settings, and local simulated trade alerts. It never places orders. The CLI remains usable offline. See the [local setup and data guide](docs/local-web.md) for provider coverage, credential storage, and monitoring limitations.
+The Chinese-language dashboard adds online quotes, intraday comparisons, per-strategy settings, and local simulated trade alerts. The dashboard includes 24 rules in 20 groups. [Saved combinations](docs/web-strategies.md) support unanimous, any-member, threshold and weighted decisions. It never places orders. The CLI remains usable offline. See the [local setup and data guide](docs/local-web.md) for provider coverage, credential storage, and monitoring limitations.
 
 ## Reproduce the example
 

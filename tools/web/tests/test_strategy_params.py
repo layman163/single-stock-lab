@@ -13,7 +13,9 @@ from strategy_params import PERIODIC, SCHEMA, resolve
 
 class StrategyParamTests(unittest.TestCase):
     def test_ui_schema_and_exact_daily_defaults(self):
-        self.assertEqual(tuple(SCHEMA), RULES)
+        self.assertEqual(
+            tuple(SCHEMA), RULES + ("supertrend", "adx", "stochastic", "cci", "mfi", "cmf")
+        )
         self.assertEqual(json.loads(json.dumps(SCHEMA, allow_nan=False)), SCHEMA)
         expected = {
             "hold": dict(allocation=100),
@@ -34,11 +36,17 @@ class StrategyParamTests(unittest.TestCase):
             "rsi": dict(period=14, buy=30, sell=50),
             "band": dict(period=20, multiplier=2),
             "pullback": dict(long=200, short=5, rsi_period=2, buy=10),
+            "supertrend": dict(period=10, multiplier=3),
+            "adx": dict(period=14, threshold=25),
+            "stochastic": dict(period=14, smooth=3, buy=20, sell=80),
+            "cci": dict(period=20, buy=-100, sell=0),
+            "mfi": dict(period=14, buy=20, sell=80),
+            "cmf": dict(period=20, threshold=5),
         }
         self.assertEqual(PERIODIC, set(RULES[1:11]))
         for name in PERIODIC:
             expected[name]["mode"] = "calendar"
-        self.assertEqual(resolve({}, RULES), expected)
+        self.assertEqual(resolve({}, SCHEMA), expected)
         for fields in SCHEMA.values():
             for spec in fields.values():
                 self.assertEqual(set(spec), {"label", "default", "min", "max", "unit", "step"})

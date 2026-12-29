@@ -7,7 +7,9 @@ import json
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import combinations
 import intraday
+import strategy_params
 from stocklab import __version__
 from stocklab.artifacts import digest, save
 from stocklab.demo import generate
@@ -37,14 +39,16 @@ def run(folder, output, settings):
     bars = bars[: dates[end] + 1]
     labels = [b.day for b in bars[dates[start] :]]
     params = settings["strategy_params"]
-    if "market" in params:
+    market = next((p for k, p in strategy_params.leaves(params) if k == "market"), None)
+    if market:
         index = [b for b in index if b.day <= end]
         if not set(labels).issubset(b.day for b in index):
             raise ValueError("benchmark missing a session")
-        if params["market"]["mode"] == "bars":
+        if market["mode"] == "bars":
             index = [(b.day, b.tr) for b in index]
     cfg = SCENARIOS[settings["scenario"]]
     capital = settings["capital"]
+    diagnostics, decisions = {}, []
     books, results = intraday.compare(
         bars,
         dates[start],
@@ -56,6 +60,8 @@ def run(folder, output, settings):
         labels,
         params=params,
         daily_mode=True,
+        diagnostics=diagnostics,
+        decisions=decisions,
     )
     hashes = {"prices": digest(prices)}
     if ref:
@@ -83,9 +89,11 @@ def run(folder, output, settings):
         inputs_sha256=hashes,
         results=results,
         strategy_params=params,
+        combination_status=diagnostics,
         **intraday.timing(params, None),
     )
     save(output, meta, books, [], None)
+    combinations.write_decisions(output, params, decisions)
 
 
 if __name__ == "__main__":

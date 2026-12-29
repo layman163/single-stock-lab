@@ -21,6 +21,7 @@ import minute_feed
 from minute_store import PERIODS, PeriodError
 from monitor_clock import calendar_note, session_hours, zone
 import period_benchmark
+import strategy_params
 import technical
 from market_timing import SIP_DELAY_MINUTES, BUFFER_SECONDS, sip_cutoff
 
@@ -330,10 +331,12 @@ def _daily(symbol, currency, cutoff, feed, now, notes, index=False):
 
 def _lookback(params):
     required = [512]
-    for key, p in params.items():
+    for key, p in strategy_params.leaves(params):
         clock = bar_rules.cadence(key, p, 1)
         if clock:
-            required.append(clock.needed(key) + 65)
+            # Initial direction is evaluated one interval before activation.
+            prior = clock.interval if key in strategy_params.DIRECTIONAL else 0
+            required.append(clock.needed(key) + prior + 65)
         elif "mode" not in p:
             required.append(max(technical.needed(key, p), p.get("exit", 0) + 1) + 64)
     return max(required)
@@ -405,7 +408,9 @@ def get_series(ticker, timeframe, params, now, feed=None):
                 raise PeriodError("请选择支持的美股监控行情。")
         pending = False
         ref = []
-        market = params.get("market", {})
+        # All benchmark members share a validated source mode. Individual
+        # sampling intervals are handled later by the signal evaluator.
+        market = next((p for k, p in strategy_params.leaves(params) if k == "market"), None)
         if timeframe == "1Day":
             delay = 30
             daily, ends, provider, _, _ = _daily(symbol, currency, last, feed, local, notes)
@@ -508,4 +513,4 @@ def get_series(ticker, timeframe, params, now, feed=None):
 
 
 def use_monthly(params):
-    return any(p.get("mode") == "calendar" for p in params.values())
+    return any(p.get("mode") == "calendar" for _, p in strategy_params.leaves(params))

@@ -4,9 +4,11 @@ class StrategyEditor {
   constructor(info, query) {
     this.schema=info.strategy_schema;
     this.periodic=new Set(info.periodic_rules);
+    this.order=info.parameter_order;
+    this.combination=info.combination;
     this.cache=new Map();
     this.presets=new Map();
-    if(!this.schema||!Object.keys(rules).every(id=>this.schema[id])) {
+    if(!this.schema||!this.combination||!Object.keys(rules).every(id=>this.schema[id]||this.combination.ids.includes(id))) {
       throw new Error('请重新启动网页版以使用独立策略参数。');
     }
     // Legacy links supplied a shared schedule. Apply it once as an initial value.
@@ -17,6 +19,8 @@ class StrategyEditor {
       for(const id of this.periodic)this.presets.set(this.key(id),schedule);
     }
     this.profiles=new Map();
+    this.composer=new CombinationEditor(this,info);
+    this.mixSelection=new Map();
     // Preserve explicit variants in old bookmarks, including multi-rule comparisons.
     const linked=(query.get('rules')||'').split(',');
     if(linked.every(id=>Object.hasOwn(rules,id))){
@@ -44,6 +48,94 @@ class StrategyEditor {
     this.dialog.onclick=e=>{if(e.target===this.dialog)this.dialog.close();};
   }
   period(){return this.watch?.frame||(intraday()?timeframe:'1Day');}
+  // Keep each period's selections separate. Slot 1 on a daily chart may
+  // refer to an entirely different recipe than slot 1 on a 5-minute chart.
+  forPeriod(ids,context){
+    const key=context+':'+this.period();
+    const prior=this.mixSelection.get(context);
+    if(prior===key)return ids.filter(k=>!isCombo(k)||this.hasCombo(k));
+    this.mixSelection.set(context,key);
+    if(!prior)return ids.filter(k=>!isCombo(k)||this.hasCombo(k));
+    this.mixSelection.set(prior,ids.flatMap((id,index)=>isCombo(id)?[{id,index}]:[]));
+    const restored=ids.filter(k=>!isCombo(k));
+    for(const {id,index} of this.mixSelection.get(key)||[]){
+      if(this.hasCombo(id))restored.splice(index,0,id);
+    }
+    return restored;
+  }
+  combos(){return this.combination.ids.filter(id=>this.hasCombo(id));}
+  hasCombo(id){
+    const key=this.key(id);
+    if(!this.cache.has(key)){
+      let value=null;
+      try{
+        const p=JSON.parse(localStorage.getItem(key));
+        if(this.validCombo(p))value=p;
+      }catch{/* Corrupted or unavailable local storage is optional. */}
+      this.cache.set(key,value);
+    }
+    return !!this.cache.get(key);
+  }
+  validCombo(p){
+    const spec=this.combination;
+    if(!p||typeof p.name!=='string'||!CombinationEditor.validName(p.name)||p.name!==p.name.trim()||
+      typeof p.method!=='string'||!Object.hasOwn(spec.methods,p.method)||!Array.isArray(p.members)||
+      p.members.length<2||p.members.length>spec.max_members)return false;
+    const weighted=p.method==='weighted',allowed=weighted?spec.members:spec.directional;
+    if(p.method==='vote'&&(!Number.isInteger(p.threshold)||p.threshold<1||p.threshold>p.members.length))return false;
+    return p.members.every(m=>m&&allowed.includes(m.rule)&&!this.problem(m.rule,m.params)&&
+      (!weighted||(Number.isInteger(m.weight)&&m.weight>0&&m.weight<=100)))&&
+      new Set(p.members.map(m=>m.rule)).size===p.members.length;
+  }
+  newCombination(id,selection){
+    const chosen=this.expand(selection).filter(k=>k!=='hold'&&!isCombo(k));
+    const recipe=CombinationEditor.recipes[0];
+    const useSelection=chosen.length>=2&&chosen.length<=this.combination.max_members;
+    const ids=useSelection?chosen:recipe.rules;
+    const weighted=ids.some(k=>!this.combination.directional.includes(k));
+    let name=useSelection?'策略组合 '+id.slice(-1):recipe.name;
+    const names=this.combos().map(k=>this.get(k).name);
+    while(names.includes(name))name+=' 2';
+    return {name,method:weighted?'weighted':'all',members:ids.map(rule=>({
+      rule,params:{...this.get(rule)},...(weighted?{weight:1}:{})
+    }))};
+  }
+  compose(id){
+    const inLibrary=!$('library').hidden;
+    const selection=this.watch?.ids||(inLibrary?draft:selected);
+    id=id||this.combination.ids.find(k=>!this.hasCombo(k));
+    if(!id){
+      notify('当前周期已有 4 个组合，请编辑已有组合或在策略库中删除一个。');
+      return;
+    }
+    this.composer.open(id,value=>{
+      const key=this.key(id);
+      this.cache.set(key,value);
+      let stored=true;
+      try{localStorage.setItem(key,JSON.stringify(value));}catch{stored=false;}
+      if(!selection.includes(id))selection.splice(selection[0]==='hold'?1:0,0,id);
+      if(this.watch)this.watch.drawRules();
+      else if(inLibrary){category='我的组合';$('search').value='';drawCards();displayRules();dirty();}
+      else {displayRules();dirty();$('ruleList').scrollTop=0;}
+      notify(stored?'已保存组合 · '+value.name:'组合仅在本次页面内生效');
+    });
+  }
+  removeCombo(id){
+    if(!this.hasCombo(id))return;
+    const name=this.get(id).name;
+    if(!window.confirm('从当前周期的策略库删除「'+name+'」？已创建的监控和回测报告会保留。'))return;
+    const key=this.key(id);
+    try{localStorage.removeItem(key);}catch{/* Session-only configuration. */}
+    this.cache.set(key,null);
+    draft=draft.filter(k=>k!==id);
+    selected=selected.filter(k=>k!==id);
+    if(watchUI.frame===this.period())watchUI.ids=watchUI.ids.filter(k=>k!==id);
+    for(const ctx of ['desk','watch']){
+      const context=ctx+':'+this.period();
+      this.mixSelection.set(context,(this.mixSelection.get(context)||[]).filter(entry=>entry.id!==id));
+    }
+    drawCards();displayRules();dirty();
+  }
   key(id){return 'single-stock-lab:params:v1:'+this.period()+':'+id;}
   defaults(id){
     const p=Object.fromEntries(Object.entries(this.schema[id]).map(([k,v])=>[k,v.default]));
@@ -51,6 +143,7 @@ class StrategyEditor {
     return p;
   }
   get(id){
+    if(isCombo(id)&&!this.hasCombo(id))return this.newCombination(id,this.watch?.ids||(!$('library').hidden?draft:selected));
     const key=this.key(id);
     if(!this.cache.has(key)){
       let value=this.defaults(id);
@@ -83,6 +176,7 @@ class StrategyEditor {
   expand(ids){return ids.flatMap(id=>this.variants(id));}
   selected(ids){return Object.fromEntries(this.expand(ids).map(id=>[id,this.get(id)]));}
   customized(id){
+    if(isCombo(id))return true;
     const defaults=this.defaults(id), values=this.get(id);
     return Object.keys(defaults).some(k=>defaults[k]!==values[k]);
   }
@@ -104,7 +198,7 @@ class StrategyEditor {
         return {key,text:s.label+'须为 '+range+(s.step===1?' 之间的整数。':' 之间的数，最多一位小数。')};
       }
     }
-    const order={cross:['fast','slow'],macd:['fast','slow'],pullback:['short','long'],rsi:['buy','sell']}[id];
+    const order=this.order[id];
     if(order&&p[order[0]]>=p[order[1]]){
       return {key:order[0],text:fields[order[0]].label+'须小于'+fields[order[1]].label+'。'};
     }
@@ -112,6 +206,7 @@ class StrategyEditor {
   }
   open(group){
     if((working&&!this.watch)||!(this.watch?.ids||selected).includes(group))return;
+    if(isCombo(group))return this.compose(group);
     this.group=group;
     this.included=new Set(this.variants(group));
     this.id=this.variants(group)[0];
@@ -170,7 +265,7 @@ class StrategyEditor {
     const input=(key,s)=>`<div class="param-field" data-field="${key}">
       <label for="param-${key}">${s.label}</label>
       <div class="control"><input id="param-${key}" type="number" required
-        inputmode="${s.step===1?'numeric':'decimal'}" step="${s.step}" min="${s.min}" max="${s.max}"
+        inputmode="${s.min<0?'text':s.step===1?'numeric':'decimal'}" step="${s.step}" min="${s.min}" max="${s.max}"
         value="${p[key]??s.default}" aria-describedby="editorMessage">
         <span class="unit">${s.unit}</span></div></div>`;
     const fields=Object.entries(this.schema[id]).map(([key,s])=>input(key,s)).join('');

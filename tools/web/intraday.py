@@ -5,6 +5,7 @@ Cash settlement, interest and dividends retain their original session boundaries
 """
 
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from copy import copy
 from dataclasses import asdict
 from decimal import Decimal
@@ -16,7 +17,9 @@ from stocklab import __version__
 from stocklab.artifacts import digest, save
 from stocklab.ledger import Ledger, afford, combine, quote as cost
 from stocklab.market import Bar, read_market
-from stocklab.research import SCENARIOS, select_rules, summarize
+from stocklab.research import SCENARIOS, summarize
+import combinations
+import extra_signals
 import strategy_params
 import technical
 import minute_store
@@ -24,6 +27,7 @@ import bar_rules
 import period_benchmark
 
 PERIOD_NAMES = {
+    **extra_signals.NAMES,
     "ma200": "均线",
     "cross": "双均线",
     "macd": "MACD",
@@ -150,6 +154,25 @@ def _daily_context(path, first_day, end):
     return daily
 
 
+def _blend(name, p, streams, labels, decisions):
+    state = combinations.seed(p, [0] * len(streams))
+    signals, first_ready = [], None
+    for i, label in enumerate(labels):
+        values = [series[i] for series, _ in streams]
+        ready = [threshold is not None and i >= threshold for _, threshold in streams]
+        signals.append(combinations.step(p, state, values, ready))
+        if signals[-1] and decisions is not None:
+            decisions.append((name, label, state["target"], tuple(state["levels"])))
+        if first_ready is None and all(state["ready"]):
+            first_ready = label
+    return signals, dict(
+        first_ready=first_ready,
+        waiting=[m["rule"] for m, ok in zip(p["members"], state["ready"], strict=True) if not ok],
+        levels=state["levels"],
+        target=state["target"],
+    )
+
+
 def compare(
     bars,
     offset,
@@ -166,6 +189,8 @@ def compare(
     slots=1,
     history_for=None,
     daily_mode=False,
+    diagnostics=None,
+    decisions=None,
 ):
     """Run independent books. A core position always owns its own two legs."""
     tape = bars[offset:]
@@ -173,27 +198,52 @@ def compare(
     if params is None:
         # Compatibility with callers supplying one shared schedule.
         params = strategy_params.resolve({}, names)
-    for name in names:
-        p = params[name]
-        rule = "month" if name == "core" else name
+
+    def stream_key(name, p, nested):
+        return name, tuple(sorted(p.items())), nested and name == "trendvol"
+
+    uses = Counter(stream_key(k, p, k != slot) for slot, k, p in strategy_params.components(params))
+    cache = {}
+
+    def stream(slot, name, p):
+        nested = slot != name
+        key = stream_key(name, p, nested)
+        uses[key] -= 1
+        if key in cache:
+            return cache[key] if uses[key] else cache.pop(key)
         clock = (
             cadence
             if cadence and name in strategy_params.PERIODIC
             else bar_rules.cadence(name, p, slots)
         )
+        ready = None
         if name in strategy_params.PERIODIC and not clock:
             ref = reference if name == "market" else daily
-            sig = bar_rules.calendar_signals(ref, name, p)
+            sig = bar_rules.calendar_signals(ref, name, p, combo=nested)
             by_day = {r.day: state for r, state in zip(ref, sig, strict=True)}
-            states = [by_day[b.day] if daily_mode or b.month_end else 0 for b in tape]
+            states = [by_day.get(b.day, 0) if daily_mode or b.month_end else 0 for b in tape]
         else:
-            # An unrelated longer lookback must never change this rule's indicator seed.
-            history = history_for(name) if history_for else bars[technical_start:]
+            history = history_for(slot) if history_for else bars[technical_start:]
             start = len(history) - len(tape)
             if clock:
                 states = clock.signals(name, [b.tr for b in history], start, labels, reference)
             else:
                 states = technical.signals(history, name, p)[start:]
+                ready = technical.needed(name, p) - 1 - start
+        if uses[key]:
+            cache[key] = states, ready
+        return states, ready
+
+    for name in names:
+        p = params[name]
+        rule = "month" if name == "core" else name
+        if name in strategy_params.COMBOS:
+            streams = [stream(*args) for args in strategy_params.components({name: p})]
+            states, status = _blend(name, p, streams, labels, decisions)
+            if diagnostics is not None:
+                diagnostics[name] = status
+        else:
+            states, _ = stream(name, name, p)
         if name == "core":
             passive = capital * p["core_weight"]
             book = combine(
@@ -219,7 +269,7 @@ def compare(
 
 
 def timing(params, default_interval):
-    clocks = {p.get("interval") for p in params.values() if "mode" in p}
+    clocks = {p.get("interval") for _, p in strategy_params.leaves(params) if "mode" in p}
     if len(clocks) > 1:
         return {"strategy_mode": "mixed", "rebalance_bars": None}
     interval = next(iter(clocks), default_interval)
@@ -239,18 +289,21 @@ def run(body, q, sessions, folder, output):
     capital = body.get("capital", 10000)
     scenario = body.get("scenario", "base")
     cfg = SCENARIOS[scenario]
-    names = select_rules(body.get("rules"))
+    names = strategy_params.select_rules(body.get("rules", strategy_params.DEFAULT_RULES))
     daily_path = Path(folder) / "prices.csv"
     bench_path = Path(folder) / "benchmark.csv"
     daily = _daily_context(daily_path, sessions[0], end)
     params = strategy_params.resolve(body, names)
     timing_info = timing(params, bar_rules.plan(body))
     per_day = bar_rules.bars_per_day(q["currency"], minutes)
-    clocks = {k: bar_rules.cadence(k, p, per_day) for k, p in params.items()}
-    benchmark_clock = clocks.get("market")
+    members = list(strategy_params.components(params))
+    clocks = {slot: bar_rules.cadence(k, p, per_day) for slot, k, p in members}
+    markets = [slot for slot, k, _ in members if k == "market"]
+    # All benchmark members share a feed, but may check at different intervals.
+    benchmark_clocks = [clocks[slot] for slot in markets if clocks[slot]]
     ref = ()
     benchmark = None
-    if "market" in names and not benchmark_clock:
+    if markets and not benchmark_clocks:
         benchmark, ref = read_market(bench_path)
     lo = bisect_left(sessions, start)
     hi = bisect_right(sessions, end)
@@ -262,14 +315,14 @@ def run(body, q, sessions, folder, output):
     def history_start(n):
         return max(earliest, lo - math.ceil(max(n, 260) / per_day) - 2)
 
-    def required(name):
-        if clocks[name]:
-            return clocks[name].needed(name) + 1
+    def required(slot, name, p):
+        if clocks[slot]:
+            return clocks[slot].needed(name) + 1
         if name in strategy_params.PERIODIC:
             return 0
-        return max(technical.needed(name, params[name]), params[name].get("exit", 0) + 1)
+        return max(technical.needed(name, p), p.get("exit", 0) + 1)
 
-    starts = {name: history_start(required(name)) for name in names}
+    starts = {slot: history_start(required(slot, k, p)) for slot, k, p in members}
     warm = min(starts.values())
     wanted = sessions[warm:hi]
     rows, provider, note, fetched, cached = minute_store.load(
@@ -311,9 +364,12 @@ def run(body, q, sessions, folder, output):
         notes.append(f"分时行情仅覆盖部分区间，实际从 {actual_start} 开始")
     if note and note not in notes:
         notes.append(note.rstrip("。"))
-    if benchmark_clock:
+    if benchmark_clocks:
         ref, benchmark, bench_source, bench_note = period_benchmark.load(
-            q["symbol"], q["currency"], timeframe, sessions[starts["market"] : hi]
+            q["symbol"],
+            q["currency"],
+            timeframe,
+            sessions[min(starts[slot] for slot in markets) : hi],
         )
         q.update(benchmark_name=benchmark, benchmark_provider=bench_source)
         if bench_note:
@@ -321,18 +377,26 @@ def run(body, q, sessions, folder, output):
                 if detail and detail not in notes:
                     notes.append(detail)
         reference_index = {t: i for i, (t, _) in enumerate(ref)}
-        checks = labels[: max(0, len(labels) - 1 - cfg.extra_delay) : benchmark_clock.interval]
-        if not any(t in reference_index for t in checks) and checks:
+        all_checks = set()
+        short = False
+        for clock in benchmark_clocks:
+            checks = labels[: max(0, len(labels) - 1 - cfg.extra_delay) : clock.interval]
+            all_checks.update(checks)
+            if not any(reference_index.get(t, -1) >= clock.needed("market") for t in checks):
+                short = True
+        if all_checks and not all_checks.intersection(reference_index):
             raise minute_store.PeriodError(
                 f"{benchmark} 的同期交易时段没有重合，请调整区间或取消基准趋势。"
             )
-        missing = sum(t not in reference_index for t in checks)
+        missing = len(all_checks.difference(reference_index))
         if missing:
             notes.append(f"基准缺少 {missing} 个调仓时点，已跳过相应信号")
-        if not any(reference_index.get(t, -1) >= benchmark_clock.needed("market") for t in checks):
+        if short:
             notes.append("基准趋势没有足够的同周期历史计算均线")
     waiting = []
     for k, p in params.items():
+        if k in strategy_params.COMBOS:
+            continue
         if k in PERIOD_NAMES and len(bars) <= technical.needed(k, p) + cfg.extra_delay:
             waiting.append(title(k, p))
         elif clocks[k] and k in bar_rules.NAMES and k != "market":
@@ -353,6 +417,7 @@ def run(body, q, sessions, folder, output):
         timezone=ZONES[q["currency"]],
         timeframe=timeframe,
     )
+    diagnostics, decisions = {}, []
     books, results = compare(
         bars,
         offset,
@@ -365,9 +430,12 @@ def run(body, q, sessions, folder, output):
         params=params,
         slots=per_day,
         history_for=history_for,
+        diagnostics=diagnostics,
+        decisions=decisions,
     )
     # Include exact OHLCV and action-adjusted input for audit and timestamp matching.
     save(output, {}, books, [], None)
+    combinations.write_decisions(output, params, decisions)
     with (output / "bars.csv").open("x", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(
@@ -400,7 +468,7 @@ def run(body, q, sessions, folder, output):
                 ]
             )
     hashes = {"bars": digest(output / "bars.csv"), "prices": digest(daily_path)}
-    if ref and benchmark_clock:
+    if ref and benchmark_clocks:
         bench_path = output / "benchmark.csv"
         with bench_path.open("x", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
@@ -422,6 +490,7 @@ def run(body, q, sessions, folder, output):
         benchmark=benchmark,
         scenario=scenario,
         strategy_params=params,
+        combination_status=diagnostics,
         **timing_info,
         cadence=dict(
             full_session_bars=per_day,
@@ -438,9 +507,9 @@ def run(body, q, sessions, folder, output):
         warmup_bars=offset,
         technical_warmup_bars=offset - normal_start,
         warmup_by_rule={
-            k: offset - bisect_left(timestamps, sessions[v])
-            for k, v in starts.items()
-            if params[k].get("mode") != "calendar"
+            slot: offset - bisect_left(timestamps, sessions[starts[slot]])
+            for slot, _, p in members
+            if p.get("mode") != "calendar"
         },
         first_bar=labels[0],
         last_bar=labels[-1],

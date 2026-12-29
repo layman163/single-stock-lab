@@ -1,6 +1,7 @@
 """Web strategy form definitions and server-side validation of per-rule overrides."""
 
 from decimal import Decimal
+import re
 
 import bar_rules
 from minute_store import PeriodError
@@ -62,14 +63,87 @@ SCHEMA = {
         "rsi_period": _field("RSI 周期", 2),
         "buy": _field("RSI 买入阈值", 10, 0, 100, ""),
     },
+    "supertrend": {
+        "period": _field("ATR 周期", 10),
+        "multiplier": _field("波动幅度倍数", 3, 0.1, 10, "倍", 0.1),
+    },
+    "adx": {
+        "period": _field("方向指数周期", 14),
+        "threshold": _field("ADX 强度下限", 25, 0, 100, ""),
+    },
+    "stochastic": {
+        "period": _field("最高最低价窗口", 14),
+        "smooth": _field("%D 平滑周期", 3, 2, 100),
+        "buy": _field("超卖阈值", 20, 0, 100, ""),
+        "sell": _field("超买阈值", 80, 0, 100, ""),
+    },
+    "cci": {
+        "period": _field("典型价格窗口", 20),
+        "buy": _field("买入阈值", -100, -500, 500, ""),
+        "sell": _field("卖出阈值", 0, -500, 500, ""),
+    },
+    "mfi": {
+        "period": _field("资金流量周期", 14),
+        "buy": _field("买入阈值", 20, 0, 100, ""),
+        "sell": _field("卖出阈值", 80, 0, 100, ""),
+    },
+    "cmf": {
+        "period": _field("资金流量窗口", 20),
+        "threshold": _field("双向阈值", 5, 0, 99, "%"),
+    },
 }
 
-_ORDER = {
+PARAMETER_ORDER = {
     "cross": ("fast", "slow"),
     "macd": ("fast", "slow"),
-    "rsi": ("buy", "sell"),
+    **{name: ("buy", "sell") for name in ("rsi", "stochastic", "cci", "mfi")},
     "pullback": ("short", "long"),
 }
+
+
+# Keep the offline CLI registry unchanged. A combo always has explicit members.
+COMBOS = ("combo1", "combo2", "combo3", "combo4")
+DIRECTIONAL = frozenset(SCHEMA).difference(PERIODIC, {"hold"}) | {"month", "market", "mom"}
+COMBINATION = {
+    "ids": COMBOS,
+    "members": list(SCHEMA),
+    "directional": [key for key in SCHEMA if key in DIRECTIONAL],
+    "max_members": 6,
+    "methods": {"all": "全部满足", "any": "任一满足", "vote": "投票表决", "weighted": "加权仓位"},
+}
+_NAME = re.compile(r"[一-鿿A-Za-z0-9][一-鿿A-Za-z0-9 _·()（）-]{0,15}")
+
+
+DEFAULT_RULES = ["hold", "w75", "ma200", "vol"]
+
+
+def select_rules(rules):
+    if rules == ["all"]:
+        return tuple(SCHEMA)
+    if (
+        not isinstance(rules, list)
+        or not rules
+        or len(rules) > len(SCHEMA) + len(COMBOS)
+        or any(not isinstance(k, str) or (k not in SCHEMA and k not in COMBOS) for k in rules)
+        or len(set(rules)) != len(rules)
+    ):
+        raise PeriodError("请至少选择一条有效策略，且不能重复。")
+    return tuple(rules) if "hold" in rules else ("hold", *rules)
+
+
+def components(params):
+    """Give each component its own history window, even when rule IDs repeat across combos."""
+    for key, p in params.items():
+        if key in COMBOS:
+            for member in p["members"]:
+                yield key + "." + member["rule"], member["rule"], member["params"]
+        else:
+            yield key, key, p
+
+
+def leaves(params):
+    for _, key, p in components(params):
+        yield key, p
 
 
 def _validate(name, spec, value):
@@ -103,8 +177,8 @@ def _resolve_one(name, overrides, default_interval):
         key: _validate(name, spec, overrides.get(key, spec["default"]))
         for key, spec in schema.items()
     }
-    if name in _ORDER:
-        a, b = _ORDER[name]
+    if name in PARAMETER_ORDER:
+        a, b = PARAMETER_ORDER[name]
         if p[a] >= p[b]:
             raise PeriodError(f"{name} 的{schema[a]['label']}须小于{schema[b]['label']}。")
     if name in PERIODIC:
@@ -122,6 +196,43 @@ def _resolve_one(name, overrides, default_interval):
     return p
 
 
+def _resolve_combo(p, interval):
+    if not isinstance(p, dict):
+        raise PeriodError("组合配置无效。")
+    name, method, members = p.get("name"), p.get("method"), p.get("members")
+    if not isinstance(name, str) or not _NAME.fullmatch(name) or name != name.strip():
+        raise PeriodError("组合名称须为 1 至 16 个字符，以中文、字母或数字开头。")
+    if not isinstance(method, str) or method not in COMBINATION["methods"]:
+        raise PeriodError("请选择有效的组合方式。")
+    limit = COMBINATION["max_members"]
+    if not isinstance(members, list) or not 2 <= len(members) <= limit:
+        raise PeriodError(f"每个组合需要 2 至 {limit} 个成员。")
+    config = dict(name=name, method=method, members=[])
+    if method == "vote":
+        config["threshold"] = _validate(
+            name, _field("通过票数", 2, 1, len(members)), p.get("threshold")
+        )
+    if p.keys() - config.keys():
+        raise PeriodError(f"{name} 包含未知的组合配置。")
+    seen = set()
+    for member in members:
+        if not isinstance(member, dict):
+            raise PeriodError("组合成员格式无效。")
+        key = member.get("rule")
+        if not isinstance(key, str) or key not in SCHEMA or key in seen:
+            raise PeriodError(f"{name} 的成员须是不同的单项策略，不能嵌套组合。")
+        seen.add(key)
+        if method != "weighted" and key not in DIRECTIONAL:
+            raise PeriodError(f"{name} 中的仓位类策略只能用于加权仓位。")
+        entry = dict(rule=key, params=_resolve_one(key, member.get("params", {}), interval))
+        if method == "weighted":
+            entry["weight"] = _validate(name, _field("成员权重", 1, 1, 100), member.get("weight"))
+        if member.keys() - entry.keys():
+            raise PeriodError(f"{name} 包含未知的成员配置。")
+        config["members"].append(entry)
+    return config
+
+
 def resolve(body, names):
     """Return fresh, complete parameter mappings for the selected strategy IDs."""
     default_interval = bar_rules.plan(body)
@@ -129,8 +240,21 @@ def resolve(body, names):
     if not isinstance(overrides, dict):
         raise PeriodError("策略参数格式无效，请按策略分别设置参数。")
     names = tuple(names)
-    if any(not isinstance(name, str) or name not in SCHEMA for name in names):
+    if any(
+        not isinstance(name, str) or (name not in SCHEMA and name not in COMBOS) for name in names
+    ):
         raise PeriodError("包含未支持的策略。")
     if overrides.keys() - set(names):
         raise PeriodError("参数中包含未知或未选中的策略。")
-    return {name: _resolve_one(name, overrides.get(name, {}), default_interval) for name in names}
+    resolved = {
+        name: _resolve_combo(overrides.get(name), default_interval)
+        if name in COMBOS
+        else _resolve_one(name, overrides.get(name, {}), default_interval)
+        for name in names
+    }
+    titles = [p["name"] for key, p in resolved.items() if key in COMBOS]
+    if len(set(titles)) != len(titles):
+        raise PeriodError("对比的组合请使用不同的名称。")
+    if len({p["mode"] for key, p in leaves(resolved) if key == "market"}) > 1:
+        raise PeriodError("同一任务中的基准趋势须统一使用按 K 线根数或按自然月末。")
+    return resolved

@@ -1,0 +1,82 @@
+/* Keep the actions visible while members and their parameter grids grow. */
+#comboEditor{
+  margin:auto;background:#fff;color:var(--ink);box-shadow:var(--float);border-radius:16px;
+  width:min(674px,95vw);overflow:hidden;max-height:94vh;max-height:94dvh;
+  --mix-pad:22px;--control:36px;
+}
+#comboForm{max-height:inherit;display:flex;flex-direction:column}
+#comboForm .dialog-heading{padding:14px var(--mix-pad)}
+#comboPeriod{color:#506782;background:#edf3f9}
+.mix-body{overflow:auto;overscroll-behavior:contain;padding:18px var(--mix-pad) 16px;scroll-padding-block:14px}
+.mix-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,1.6fr);gap:16px}
+#comboMethods{height:40px}
+.mix-recipes{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin-top:12px;font-size:12px;color:var(--muted)}
+.mix-recipes button{border:1px solid var(--line);border-radius:16px;padding:5px 10px;color:#526780}
+.mix-recipes button:hover{background:var(--soft);border-color:#bfded8;color:var(--dark)}
+.mix-preview{
+  margin-top:14px;padding:11px 13px;border-radius:9px;background:var(--soft);color:var(--dark);
+  font-size:13px;line-height:1.65;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;
+}
+#comboSummary{flex:1 1 255px}
+#comboVotes{display:flex;align-items:center;gap:6px;font-size:13px}
+#comboThreshold{background:white;border:1px solid #c5e2dc;border-radius:6px;height:30px;padding:0 4px 0 9px}
+#comboBar{flex-basis:100%;display:flex;gap:2px;overflow:hidden;border-radius:5px;height:5px}
+.mix-heading{margin:17px 0 10px}
+.mix-heading>span{font-size:12px;color:var(--muted)}
+#comboMembers{display:grid;gap:9px}
+.mix-member{background:#fff;border-radius:10px;border:1px solid var(--edge);padding:10px 12px}
+.mix-member:has([aria-expanded=true]){border-color:#82bfb4;box-shadow:var(--card)}
+.mix-main{display:flex;align-items:center;gap:10px}
+.mix-main .select{flex:1;min-width:0;margin-right:auto}
+.mix-main select.control{height:34px;font-size:13.5px;font-weight:560;text-overflow:ellipsis;padding-left:9px}
+.mix-main .link{color:var(--accent);height:32px;gap:4px}
+.mix-main .link .ico{width:14px;height:14px}
+.mix-main .link[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.mix-main .icon-btn:disabled{opacity:.3}
+.mix-main .icon-btn:enabled:hover{background:#fff2f1;color:#c5403e}
+.mix-main .mix-weight{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.mix-weight .control{padding:0 6px 0 9px;width:64px;font-size:14px;height:34px;color:var(--ink)}
+.mix-weight span{width:46px;color:var(--dark);text-align:right;font-weight:550}
+.mix-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:10px 12px;margin:12px 0}
+.mix-fields .param-field label{font-size:12px;margin-bottom:5px}
+.mix-fields .param-field .control{height:34px;padding-left:9px;font-size:13px}
+.mix-fields .unit{margin-left:5px}
+#comboEditor .note{line-height:1.65;color:var(--muted)}
+#comboEditor .mix-member:has(.mix-error){border-color:#e4a29c}
+#comboEditor .mix-error,#comboError{color:#b13938}
+#comboEditor .control[aria-invalid=true]{border-color:#cb5351;box-shadow:0 0 0 2px #fff2f2}
+#comboAddRow{margin-top:10px}
+#comboAdd{text-align:center;text-align-last:center;border:1px dashed #aac8c2;color:var(--dark);padding-left:28px;font-size:13px}
+#comboAdd option,#comboAdd optgroup{color:var(--text);text-align:left}
+#comboAdd:hover{background:#f7fffc;border-color:var(--accent)}
+#comboAddRow+.note{margin-top:10px}
+#comboForm footer{justify-content:flex-end;border-top:1px solid var(--line);padding:13px var(--mix-pad);gap:9px}
+#comboError{margin-right:auto;font-size:12px;line-height:1.5}
+#comboForm footer button{font-size:14px;width:auto;height:38px;padding:0 17px}
+#comboCancel{color:var(--text)}
+@media(max-width:610px){
+  #comboEditor{--mix-pad:15px}
+  #comboForm .dialog-heading,#comboForm footer{padding-block:10px}
+  .mix-top{grid-template-columns:1fr;gap:13px}
+  .mix-body{padding-block:13px}
+  .mix-recipes{gap:5px}
+  .mix-recipes button{padding:5px 7px}
+  .mix-main{flex-wrap:wrap;gap:5px 8px}
+  .mix-main .mix-weight{order:1;flex-basis:100%;padding-left:17px;margin-top:3px}
+  .mix-member{padding:9px 10px}
+  .mix-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #comboForm footer{flex-wrap:wrap}
+  #comboError:not(:empty){flex-basis:100%}
+  #comboMethods button{font-size:12px}
+}
+@media(max-width:385px){
+  #comboEditor{--mix-pad:12px}
+  .mix-main{gap:4px}
+  .mix-main .link svg:first-child{display:none}
+  .mix-recipes>span{flex-basis:100%}
+  .mix-recipes button{padding:5px 4px}
+  .mix-fields{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+}
+@media(max-height:490px){
+  #comboForm .dialog-heading,#comboForm footer{padding-block:6px}
+}

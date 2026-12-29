@@ -19,6 +19,7 @@ import time
 from stocklab.market import FIELDS
 import alpaca_local
 import bar_rules
+import strategy_params
 
 
 class QuoteError(ValueError):
@@ -409,9 +410,11 @@ def as_csv(symbol, rows, currency, pay, start, end, notes, index=False, factors=
 
 def daily_benchmark(body):
     names = body.get("rules", [])
-    if "market" not in names and "all" not in names:
+    params = body.get("strategy_params", {})
+    market = next((p for key, p in strategy_params.leaves(params) if key == "market"), None)
+    if market is None and "market" not in names and "all" not in names:
         return False
-    mode = body.get("strategy_params", {}).get("market", {}).get("mode")
+    mode = (market or {}).get("mode")
     return body.get("timeframe", "1Day") == "1Day" or (
         mode == "calendar" if mode else not bar_rules.plan(body)
     )

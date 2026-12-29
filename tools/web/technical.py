@@ -6,9 +6,13 @@ import statistics
 from stocklab.indicators import Builtin
 from stocklab.rules import compare_mean, precise
 
+import extra_signals
+
 
 def needed(name, p):
     """Closes through the first possible entry, excluding the execution bar."""
+    if name in extra_signals.NAMES:
+        return extra_signals.needed(name, p)
     if name == "hold":
         return 1
     if name in ("ma200", "band"):
@@ -68,6 +72,8 @@ def _channel(bars, prices, entry, exit_):
 
 def signals(bars, name, p):
     """Return one state per bar. The caller handles position sizing and fills."""
+    if name in extra_signals.NAMES:
+        return extra_signals.signals(bars, name, p)
     ready = needed(name, p)
     if name == "hold":
         return [1] * len(bars)

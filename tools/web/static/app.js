@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const all = selector => Array.from(document.querySelectorAll(selector));
 const icons = {
+  mix:'M5 4v3c0 5 7 2 7 8m7-11v3c0 5-7 2-7 8v5m-4-4 4 4 4-4M3 4h4m10 0h4',
   bell:'M18 9a6 6 0 1 0-12 0c0 6-2.7 6.3-2.7 8h17.4C20.7 15.3 18 15 18 9ZM10 20.5a2.5 2.5 0 0 0 4 0',
   book:'M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14',
   sliders:'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
@@ -36,14 +37,20 @@ const rules = {
   core:['核心持仓','#db6e45','仓位管理'],
   month:['月均线','#4671a9','趋势跟踪'],
   market:['基准趋势','#be4bdb','趋势跟踪'],
-  mom:['年度动量','#3baa48','趋势跟踪'],
+  mom:['年度动量','#3baa48','动量突破'],
   trendvol:['趋势控波','#8158ad','风险控制'],
   cross:['双均线','#ce5762','趋势跟踪'],
-  macd:['MACD 指标','#467d77','技术指标'],
-  channel:['通道突破','#985b36','技术指标'],
-  rsi:['相对强弱','#6a79d0','技术指标'],
-  band:['布林带','#ab8432','技术指标'],
-  pullback:['趋势回调','#34a2a1','技术指标']
+  macd:['MACD 指标','#467d77','动量突破'],
+  channel:['通道突破','#985b36','动量突破'],
+  rsi:['相对强弱 RSI','#6a79d0','均值回归'],
+  band:['布林带','#ab8432','均值回归'],
+  pullback:['趋势回调','#34a2a1','均值回归'],
+  supertrend:['超级趋势','#dc6251','趋势跟踪'],
+  adx:['ADX 趋势','#405b97','趋势跟踪'],
+  stochastic:['随机指标','#965abf','均值回归'],
+  cci:['CCI 顺势指标','#c07138','均值回归'],
+  mfi:['资金流量 MFI','#4a8e39','量价分析'],
+  cmf:['蔡金资金流 CMF','#127798','量价分析']
 };
 const scenarioNotes = {
   base:'单边费率 0.05% · 次日开盘成交',cost:'单边费率 0.25% · 次日开盘成交',lag:'单边费率 0.05% · 额外延迟一个交易日',
@@ -69,6 +76,26 @@ const groups={
 const familyOf=Object.fromEntries(Object.entries(groups).flatMap(([family,g])=>g.ids.map(id=>[id,family])));
 const family=id=>familyOf[id]||id;
 const catalog=Object.keys(rules).filter(id=>family(id)===id);
+const isCombo=id=>editor?.combination.ids.includes(id)??false;
+const availableRules=()=>[...editor.combos(),...catalog];
+const components=params=>Object.entries(params).flatMap(([id,p])=>
+  isCombo(id)?p.members.map(m=>[m.rule,m.params]):[[id,p]]);
+const hasMarket=(params,mode)=>components(params).some(([id,p])=>id==='market'&&(!mode||p.mode===mode));
+const deepEqual=(a,b)=>a===b||(a&&b&&typeof a==='object'&&typeof b==='object'&&
+  Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&
+  Object.keys(a).every(k=>Object.hasOwn(b,k)&&deepEqual(a[k],b[k])));
+function memberName(id,p){
+  if(fixedWeight.includes(id))return '固定仓位 '+p.weight+'%';
+  if(id==='ma200')return p.period+' 周期均线';
+  return {month:'个股趋势',mom:'周期动量',market:'基准趋势'}[id]||rules[id][0];
+}
+function mixTitle(p){
+  if(p.method==='vote')return p.members.length+' 票中至少 '+p.threshold+' 票';
+  return editor.combination.methods[p.method];
+}
+function mixLine(p){
+  return mixTitle(p)+' · '+p.members.map(m=>memberName(m.rule,m.params)+(m.weight?' × '+m.weight:'')).join(' + ');
+}
 function groupName(id){
   const g=groups[id];
   if(!g)return label(id,true);
@@ -83,6 +110,7 @@ const ruleParams=(id,editing)=>editing?editor.get(id):data.meta.strategy_params[
 const scheduleText=p=>p.mode==='bars'?'每 '+p.interval+' 根':'自然月末';
 function label(id,editing=false){
   const p=ruleParams(id,editing), minute=editing?editor.period()!=='1Day':resultIntraday();
+  if(isCombo(id))return p.name;
   if(id==='ma200')return p.period+(minute?' 周期均线':' 日均线');
   if(id==='hold'&&p.allocation!==100)return '买入持有 '+p.allocation+'%';
   if(fixedWeight.includes(id)){
@@ -98,11 +126,18 @@ function label(id,editing=false){
   return rules[id][0];
 }
 function describeParams(id,p,minute){
+  if(isCombo(id))return mixLine(p)+'。'+p.members.map(m=>describeParams(m.rule,m.params,minute).replace('这条策略始终作为对照。','')).join(' ');
   const bars=p.mode==='bars', each=bars?'每隔 '+p.interval+' 根 K 线':'每个自然月末';
   const period=minute?'周期':'日';
   const trend=bars?'最近 '+p.samples+' 个采样收盘值的均线':p.samples+' 个月的月末均线';
   const volatility='用最近 '+p.vol_window+(bars?' 根 K 线':' 个交易日')+'的收益估算波动率，年化目标 '+p.target+'%，仓位上限 '+p.cap+'%。';
   switch(id){
+    case 'supertrend':return '以 '+p.period+' '+period+' ATR 的 '+p.multiplier+' 倍构建跟踪带。收盘上穿上轨时持有，下破下轨时退出。';
+    case 'adx':return '在 '+p.period+' '+period+' ADX 不低于 '+p.threshold+' 且正向指标高于负向指标时持有，否则空仓。';
+    case 'stochastic':return p.period+' '+period+' %K 从不高于 '+p.buy+' 的区域上穿 '+p.smooth+' 期 %D 时买入，从不低于 '+p.sell+' 的区域下穿时卖出。';
+    case 'cci':return '用 '+p.period+' '+period+' 典型价格计算 CCI。不高于 '+p.buy+' 时买入，不低于 '+p.sell+' 时退出。';
+    case 'mfi':return '用 '+p.period+' '+period+' 价格和成交量计算 MFI。不高于 '+p.buy+' 时买入，不低于 '+p.sell+' 时退出。';
+    case 'cmf':return '以收盘在高低区间的位置和成交量计算 '+p.period+' '+period+' CMF。高于 '+p.threshold+'% 时买入，低于 '+(p.threshold?-p.threshold:0)+'% 时退出。';
     case 'hold':return '用初始资金的 '+p.allocation+'% 买入整股并持续持有，其余资金留作现金。这条策略始终作为对照。';
     case 'w50':case 'w75':case 'w90':return each+'将股票仓位调至 '+p.weight+'%，剩余资产保留为现金。';
     case 'stage':return (bars?'从首根 K 线收盘起，':'从首个月末起，')+each+'释放 1/'+p.steps+' 的本金，共投入 '+p.steps+' 次。未用预算结转。';
@@ -192,6 +227,7 @@ function dirty() {
 }
 function displayRules(){
   if(!editor)return;
+  selected=editor.forPeriod(selected,'desk');
   $('ruleCount').textContent=selected.length;
   $('ruleList').innerHTML=selected.map(id=>{
     const ids=editor.variants(id);
@@ -199,7 +235,7 @@ function displayRules(){
     const detail=ids.map(k=>describe(k,true)).join(' ');
     return `<div class="rule" title="${detail}">${dot(ids[0])}<span class="rule-name">${name}</span>
       <button type="button" class="edit-rule${custom?' customized':''}" data-edit="${id}" aria-haspopup="dialog"
-        aria-label="设置${name}参数">${icon('sliders')}${custom?'已调整':'参数'}</button>
+        aria-label="设置${name}参数">${icon('sliders')}${isCombo(id)?'组合':custom?'已调整':'参数'}</button>
       ${id==='hold'?`<span class="lock" title="始终保留买入持有作为对照">${icon('lock')}</span>`:
       `<button type="button" class="icon-btn" aria-label="移除${name}" data-remove="${id}">${icon('x')}</button>`}</div>`;
   }).join('');
@@ -213,6 +249,7 @@ $('ruleList').onclick=e=>{
   selected=selected.filter(id=>id!==el.dataset.remove);
   displayRules();dirty();
 };
+$('mixDesk').onclick=$('mixLibrary').onclick=$('mixWatch').onclick=()=>editor.compose();
 function scenarioNote(){
   const desc=scenarioNotes[$('scenario').value];
   $('scenarioNote').textContent=intraday()?desc.replace('次日开盘','下一根 K 线开盘').replace('一个交易日','一根 K 线'):desc;
@@ -365,36 +402,50 @@ function library(open) {
   window.scrollTo(0,0);
 }
 function drawCards() {
-  const categories=['',...new Set(Object.values(rules).map(r=>r[2]))];
+  const categories=['','我的组合',...new Set(catalog.map(id=>rules[id][2]))];
   $('categories').innerHTML=categories.map(cat=>`<button data-cat="${cat}" class="${category===cat?'on':''}">${cat||'全部策略'}</button>`).join('');
   const q=$('search').value.toLowerCase().trim();
-  $('cards').innerHTML=catalog.filter(id=>{
+  $('cards').innerHTML=availableRules().filter(id=>{
     const g=groups[id];
     const aliases=g?.ids.flatMap(k=>[k,rules[k][0],label(k,true)])||[];
     const terms=[id,rules[id][0],label(id,true),g?.title,g?.terms,...aliases];
+    if(isCombo(id))terms.push(mixLine(editor.get(id)));
     return (!category||category===rules[id][2])&&terms.join(' ').toLowerCase().includes(q);
   }).map(id=>{
     const g=groups[id], title=g?.title||label(id,true);
+    if(isCombo(id)){
+      const p=editor.get(id);
+      return `<article class="recipe-card">
+        <button class="choice" data-key="${id}" aria-pressed="${draft.includes(id)}">
+          <span class="row">${dot(id)}<span class="rule-name">${title}</span><small>组合</small><span class="tick">${icon('check')}</span></span>
+          <span class="desc">${mixLine(p)}</span>
+        </button>
+        <div class="recipe-tools"><button class="link accent" data-change="${id}">${icon('sliders')}编辑组合</button>
+        <button class="link" data-delete="${id}" aria-label="删除组合${title}">删除</button></div></article>`;
+    }
     return `<button class="choice" data-key="${id}" aria-pressed="${draft.includes(id)}" ${id==='hold'?'aria-disabled="true"':''}>
       <span class="row">${dot(editor.variants(id)[0])}${title}<small>${rules[id][2]}</small><span class="tick">${icon(id==='hold'?'lock':'check')}</span></span>
       <span class="desc">${g?.description||describe(id,true)}</span></button>`;
-  }).join('')||'<p class="note">未找到匹配的策略，请试试其他名称或代码。</p>';
+  }).join('')||(category==='我的组合'&&!q?'<p class="empty-library">当前周期还没有组合。点击「新建组合」，把多条策略合成一套买卖信号。</p>':'<p class="note">未找到匹配的策略，请试试其他名称或代码。</p>');
   updateCount();
 }
 function updateCount(){
   $('selectedNum').textContent=draft.length;
-  $('allRules').textContent=draft.length===catalog.length?'仅保留基准':'全选 '+catalog.length+' 条';
-  $('libraryContext').textContent=timeframes[editor.period()]+' · '+catalog.length+' 条策略 · 在工作台设置参数和对比方案';
+  const count=availableRules().length;
+  $('allRules').textContent=draft.length===count?'仅保留基准':'全选 '+count+' 条';
+  $('libraryContext').textContent=timeframes[editor.period()]+' · '+catalog.length+' 组策略 · 多选可分别对比，新建组合可合并信号';
 }
 $('search').oninput=drawCards;
 $('categories').onclick=e=>{const b=e.target.closest('button');if(b){category=b.dataset.cat;drawCards();}};
 $('cards').onclick=e=>{
+  const action=e.target.closest('[data-change],[data-delete]');
+  if(action)return action.dataset.change?editor.compose(action.dataset.change):editor.removeCombo(action.dataset.delete);
   const el=e.target.closest('[data-key]');if(!el)return;
   const id=el.dataset.key;if(id==='hold')return;
   draft=draft.includes(id)?draft.filter(k=>k!==id):[...draft,id];
   el.setAttribute('aria-pressed',String(draft.includes(id)));updateCount();
 };
-$('allRules').onclick=()=>{draft=draft.length===catalog.length?['hold']:[...catalog]; drawCards();};
+$('allRules').onclick=()=>{draft=draft.length===availableRules().length?['hold']:[...catalog,...editor.combos()]; drawCards();};
 $('choose').onclick=$('libTab').onclick=()=>{if($('library').hidden)library(true);};
 $('cancel').onclick=()=>library(false);
 $('apply').onclick=()=>{selected=[...draft];displayRules();dirty();library(false);};
@@ -463,14 +514,31 @@ const fillCols=[
   ['rule','策略名称'],['day','成交日期'],['side','方向'],['shares','股数'],['price','成交价'],['fee','手续费'],['net','净现金流']
 ];
 const minuteFills=[fillCols[0],['signal','信号 K 线'],['day','成交时间'],...fillCols.slice(2)];
-const cols=()=>table==='summary'?summaryCols:(resultIntraday()?minuteFills:fillCols);
+function cols(){
+  if(table==='summary')return summaryCols;
+  const fills=resultIntraday()?minuteFills:fillCols;
+  if(!Object.keys(data.meta.combination_status||{}).length)return fills;
+  const fields=resultIntraday()?fills:[fills[0],['signal','信号日期'],...fills.slice(1)];
+  return [...fields,['basis','组合信号依据']];
+}
+function decisionText(f){
+  if(!f.member_targets)return '';
+  const p=data.meta.strategy_params[f.rule];
+  const weighted=p.method==='weighted';
+  const total=weighted?p.members.reduce((t,m)=>t+m.weight,0):1;
+  const votes=p.members.filter(m=>f.member_targets[m.rule]>0);
+  const parts=(weighted?p.members:votes).map(m=>memberName(m.rule,m.params)+
+    (weighted?' '+Number((f.member_targets[m.rule]*m.weight*100/total).toFixed(2))+'%':''));
+  const lead=weighted?'目标 '+Number((f.target*100).toFixed(2))+'%':votes.length+'/'+p.members.length+' 票持有';
+  return lead+(parts.length?' · '+parts.join('、'):'');
+}
 const perPage=12;
 function rowData(){
   let list;
   if(table==='summary')list=Object.entries(data.meta.results).map(([rule,obj])=>({rule,...obj}));
   else{
     const filter=$('fillFilter').value;
-    list=data.fills.filter(f=>!filter||f.rule===filter).map(f=>({...f,side:f.units>0?'买入':'卖出',shares:Math.abs(f.units)}));
+    list=data.fills.filter(f=>!filter||f.rule===filter).map(f=>({...f,side:f.units>0?'买入':'卖出',shares:Math.abs(f.units),basis:decisionText(f)}));
   }
   if(sortKey)list.sort((a,b)=>{
     const x=a[sortKey],y=b[sortKey];
@@ -493,6 +561,7 @@ function cellText(k,x){
 }
 function tableCell(k,v) {
   const text=cellText(k,v);
+  if(k==='basis')return `<td class="mix-basis">${v||'—'}</td>`;
   if(k==='rule')return `<td title="${describe(v)}">${dot(v)}${text}${v==='hold'&&table==='summary'?'<span class="tag">基准</span>':''}</td>`;
   let cls='';
   if(['ret','cagr','dd'].includes(k))cls=v>0?'positive':v<0?'negative':'';
@@ -509,7 +578,7 @@ function drawTable(){
     return `<th aria-sort="${sorted?(desc?'descending':'ascending'):'none'}"><button class="${sorted?'sorted':''}" data-sort="${key}">${text}${icon(sorted?(desc?'down':'up'):'sort')}</button></th>`;
   }).join('');
   const body=rows.map(row=>`<tr>${columns.map(([key])=>tableCell(key,row[key])).join('')}</tr>`).join('');
-  $('dataTable').innerHTML=`<thead><tr>${header}</tr></thead><tbody>${body||'<tr><td class="empty" colspan="7">所选区间内没有成交</td></tr>'}</tbody>`;
+  $('dataTable').innerHTML=`<thead><tr>${header}</tr></thead><tbody>${body||'<tr><td class="empty" colspan="'+columns.length+'">所选区间内没有成交</td></tr>'}</tbody>`;
   $('tableWrap').scrollTop=0;
   $('filterWrap').hidden=!paged;
   $('downloadTable').disabled=!rows.length;
@@ -552,6 +621,7 @@ $('downloadTable').onclick=()=>{
     header.push('策略参数');
     rows.forEach((r,i)=>{
       const p=data.meta.strategy_params[r.rule];
+      if(isCombo(r.rule)){lines[i].push(JSON.stringify(p));return;}
       const values=Object.entries(editor.schema[r.rule]).map(([key,s])=>{
         const unit=p.mode==='calendar'&&key==='vol_window'?'交易日':s.unit;
         return s.label+' '+p[key]+unit;
@@ -560,10 +630,10 @@ $('downloadTable').onclick=()=>{
       lines[i].push(values.join(' · '));
     });
   }
-  const csv=[header,...lines].map(cells=>cells.join(',')).join('\r\n');
+  const csv=[header,...lines].map(cells=>cells.map(x=>/[",\r\n]/.test(x)?'"'+String(x).replaceAll('"','""')+'"':x).join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8;'}));
   const a=document.createElement('a');
-  const periodic=Object.values(data.meta.strategy_params).some(p=>p.mode);
+  const periodic=components(data.meta.strategy_params).some(([,p])=>p.mode);
   const timing=!periodic?'':data.meta.strategy_mode==='mixed'?'-mixed':data.meta.rebalance_bars?'-every'+data.meta.rebalance_bars:'-calendar';
   a.href=url; a.download=`${data.meta.symbol}-${data.meta.timeframe||'1Day'}${timing}-${table}-${data.meta.end}.csv`;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
@@ -579,6 +649,20 @@ function displayResult(){
   $('symbolBadge').hidden=false;
   $('symbolBadge').textContent=q?(q.name===q.symbol?q.symbol:q.name+' · '+q.symbol):m.symbol+(m.demo?' · 合成行情':' · 本地 CSV');
   $('quoteInfo').hidden=!q;
+  const reports=Object.entries(m.combination_status||{});
+  $('mixResults').hidden=!reports.length;
+  $('mixResults').innerHTML=reports.map(([id,item])=>{
+    const p=m.strategy_params[id];
+    const parts=p.members.map(({rule,params,weight},i)=>{
+      const state=item.waiting.includes(rule)?'等待数据':Number((item.levels[i]*100).toFixed(2))+'%';
+      return memberName(rule,params)+(weight?' × '+weight:'')+'　'+state;
+    });
+    const status=item.waiting.length?'等待 '+item.waiting.map(k=>memberName(k,p.members.find(m=>m.rule===k).params)).join('、')+' 就绪':
+      '期末目标 '+Number((item.target*100).toFixed(2))+'%';
+    return `<details><summary>${dot(id)}<b>${p.name}</b> · ${mixTitle(p)}<span>${status}</span></summary>
+      <div>${parts.map(s=>'<span>'+s+'</span>').join('')}</div>
+      <p>${item.first_ready?'首次就绪于 '+item.first_ready+'。':'尚未全部就绪。'}以上为期末信号目标，实际仓位以成交为准。</p></details>`;
+  }).join('');
   if(q){
     $('quoteSource').textContent=q.provider+' · '+tf+(q.cached?' · 本地缓存':'')+(q.benchmark_name?' · 基准 '+q.benchmark_name:'');
     $('quoteSource').title='行情获取于 '+q.fetched+(q.payment_sources.length?'，支付日来源 '+q.payment_sources.join('、'):'');
@@ -595,7 +679,8 @@ function displayResult(){
   $('export').disabled=false;
   const files=[['report.zip','全部回测文件','ZIP'],['daily.csv',minute?'逐根 K 线账本':'每日账本','CSV'],['fills.csv','原始成交记录','CSV'],['cycles.csv','持仓周期明细','CSV'],['summary.json','汇总与参数','JSON']];
   if(minute)files.splice(1,0,['bars.csv','K 线行情与预热数据','CSV']);
-  if(minute&&m.strategy_params.market?.mode==="bars"&&m.benchmark)files.splice(2,0,['benchmark.csv','同周期基准序列','CSV']);
+  if(reports.length)files.splice(1,0,['decisions.csv','组合决策与成员仓位','CSV']);
+  if(minute&&hasMarket(m.strategy_params,'bars')&&m.benchmark)files.splice(2,0,['benchmark.csv','同周期基准序列','CSV']);
   $('exportMenu').innerHTML=files.map(([file,text,type],i)=>`<a href="/download/${data.id}/${file}" download>${icon(i===0?'download':'file')}${text}<span>${type}</span></a>`).join('');
   $('changed').hidden=true;
   drawChart();showTable('summary');
@@ -610,16 +695,16 @@ async function run(initial=false){
     error('请输入 1 到 1,000,000,000 之间的整数。');$('capital').focus();return;
   }
   const active=editor.expand(selected);
-  if(fileMode && active.includes('market') && !benchmark)return error('使用基准趋势策略时，请添加一份基准 CSV。');
+  const strategy_params=editor.selected(selected);
+  if(fileMode && hasMarket(strategy_params) && !benchmark)return error('使用基准趋势策略时，请添加一份基准 CSV。');
   dates.close();error();setBusy(true);
   $('loading').hidden=false;$('loading').textContent=online?'正在获取 '+ticker()+' 的'+timeframes[timeframe]+'行情并回测…':'正在计算回测结果…';
   $('run').lastElementChild.textContent='正在回测…';
   try{
     const args=online?{ticker:ticker(),timeframe,...(years===null?dates.get():(intraday()?{days:years}:{years}))}:
       {...dates.get(),prices:fileMode?prices:null,benchmark:fileMode?benchmark:null};
-    const strategy_params=editor.selected(selected);
     const result=await request('run',{capital,rules:active,scenario:$('scenario').value,...args,strategy_params});
-    if(active.some(id=>Object.entries(strategy_params[id]).some(([k,v])=>result.meta?.strategy_params?.[id]?.[k]!==v)))
+    if(!deepEqual(strategy_params,result.meta?.strategy_params))
       throw new Error('策略参数未正确生效，请重新启动网页版并刷新。');
     if(online){
       if(!result.meta.quote)throw new Error('服务版本过旧，请重新启动网页版。');
@@ -771,6 +856,8 @@ async function init(){
       if(intraday())years=['0','5','20','60'].includes(params.get('days'))?Number(params.get('days')):60;
     }
     const requested=params.get('rules');
+    const comboColors=['#006c67','#774cce','#bb426f','#ac721b'];
+    info.combination.ids.forEach((id,i)=>{rules[id]=['策略组合 '+(i+1),comboColors[i],'我的组合'];});
     if(requested==='all')selected=[...catalog];
     else if(requested){
       const ids=requested.split(',');

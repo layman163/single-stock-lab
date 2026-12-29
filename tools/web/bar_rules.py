@@ -63,7 +63,7 @@ def cadence(name, p, slots):
     )
 
 
-def calendar_signals(bars, name, p, anchored=False):
+def calendar_signals(bars, name, p, anchored=False, *, combo=False):
     """Return one state per daily bar, before trimming the warm-up prefix.
 
     The caller supplies benchmark bars for market, and funds the two legs of
@@ -97,6 +97,10 @@ def calendar_signals(bars, name, p, anchored=False):
             if len(levels) > steps:
                 states[i] = 1 if bar.tr > levels[-steps - 1] else -1
         elif len(returns) >= window:
+            # A legacy flat exit is harmless in an empty standalone book.
+            # Do not let it count as a ready vote before the trend is known.
+            if combo and name == "trendvol" and len(levels) < samples:
+                continue
             if name == "trendvol" and not above:
                 states[i] = -1
             else:

@@ -24,30 +24,7 @@ from minute_store import LABELS, PeriodError
 
 UTC = timezone.utc
 DB = Path(__file__).resolve().parents[2] / "private" / "monitor" / "watch.sqlite3"
-NAMES = dict(
-    hold="买入持有",
-    stage="分批投入",
-    core="核心持仓",
-    month="个股趋势",
-    market="基准趋势",
-    mom="周期动量",
-    vol="目标波动率",
-    trendvol="趋势控波",
-    cross="双均线",
-    macd="MACD",
-    channel="通道突破",
-    rsi="RSI",
-    band="布林带",
-    pullback="趋势回调",
-)
-
-
-def name_for(k, p):
-    if k in ("w50", "w75", "w90"):
-        return f"固定仓位 {p['weight']}%"
-    if k == "ma200":
-        return f"{p['period']} 周期均线"
-    return NAMES[k]
+name_for = monitor_signal.name_for
 
 
 def desktop(title, message):
@@ -480,7 +457,7 @@ class WatchService:
         else:
             job["check_at"] = due
         confirmed_ends = set()
-        if any(p.get("mode") == "calendar" for p in job["params"].values()):
+        if monitor_feed.use_monthly(job["params"]):
             confirmed_ends = {t for t, b in zip(rows["ends"], rows["bars"]) if b.month_end}
         fresh = []
         with self.lock:

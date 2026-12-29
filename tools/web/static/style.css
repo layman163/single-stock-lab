@@ -515,3 +515,43 @@ dialog::backdrop{background:#141e31a1;backdrop-filter:blur(3px)}
   #ruleForm #editorMessage{padding:8px 11px;line-height:1.55}
   #ruleForm #editorScope{margin-top:8px;line-height:1.45}
 }
+
+/* Strategy library and per-period combinations */
+.mix-new{display:flex;gap:6px;align-items:center;justify-content:center;margin-top:10px;width:100%;min-height:34px;border:1px dashed #a5cbc4;color:var(--accent);border-radius:8px;font-size:13px;font-weight:550}
+.mix-new:hover{background:var(--soft);border-color:var(--accent)}
+.lib-actions{display:flex;align-items:center;gap:12px;min-width:0}
+.lib-actions .primary{height:var(--control);gap:6px;padding:0 16px;flex:none}
+.lib-actions .search{max-width:260px;width:100%;flex:1 1 235px}
+.lib-tools #allRules{flex-shrink:0}
+#cards>.choice{align-content:start}
+.recipe-card{position:relative;display:grid;min-width:0}
+.recipe-card .choice{width:100%;min-width:0;padding-bottom:48px}
+.recipe-tools{display:flex;position:absolute;bottom:12px;left:20px;right:20px;justify-content:space-between}
+.recipe-tools button{gap:5px;font-size:12px}
+.recipe-tools [data-delete]:hover{color:#b93543}
+.empty-library{grid-column:1/-1;background:white;border-radius:12px;border:1px solid var(--line);padding:36px 16px;text-align:center;color:var(--muted)}
+#mixResults{margin-top:10px;background:#f4f9f9;border-radius:9px;color:#546479;font-size:12px;line-height:1.7}
+#mixResults details{padding:9px 14px}
+#mixResults details+details{border-top:1px solid var(--line)}
+#mixResults summary{cursor:pointer;overflow-wrap:anywhere}
+#mixResults summary span:last-child{float:right;font-weight:550;color:var(--dark)}
+#mixResults summary::after{display:block;content:"";clear:both}
+#mixResults b{font-weight:600;color:var(--ink)}
+#mixResults .dot{margin:0 7px 0 3px}
+#mixResults details>div{display:flex;gap:5px 18px;flex-wrap:wrap;margin:6px 0 3px}
+#mixResults p{color:var(--muted)}
+.mix-basis{min-width:175px;max-width:250px;white-space:normal;font-size:12px;line-height:1.55;text-align:left;padding-block:7px;color:var(--muted)}
+.graph.expanded #mixResults{max-height:20vh;overflow:auto}
+#watchOptions label>span:last-child{min-width:0;overflow-wrap:anywhere}
+@media(max-width:980px){
+  .lib-header{flex-wrap:wrap}
+  .lib-actions{width:100%}
+  .lib-actions .search{max-width:none}
+  .lib-actions .primary{height:38px;font-size:13px;padding:0 12px}
+  .lib-tools{flex-wrap:wrap}
+}
+@media(max-width:600px){
+  .recipe-card .choice{padding-bottom:42px}
+  .recipe-tools{left:15px;right:15px}
+  #mixResults summary span:last-child{float:none;display:block;margin-left:19px}
+}

@@ -28,7 +28,7 @@ class WatchBoard {
     $('watchChoose').onclick=()=>this.pick();
     $('watchOptions').onchange=()=>this.selection();
     $('watchAll').onclick=()=>{
-      const clear=this.checked().length===catalog.length;
+      const clear=this.checked().length===availableRules().length;
       for(const input of all('#watchOptions input'))input.checked=!clear;
       this.selection();
     };
@@ -90,6 +90,7 @@ class WatchBoard {
   }
   sync(){
     this.frame=source==='ticker'?timeframe:'1Day';
+    editor.mixSelection.set('watch','watch:'+this.frame);
     $('watchSymbols').value=source==='ticker'?ticker():'';
     this.ids=selected.filter(k=>k!=='hold');
     if(!this.ids.length)this.ids=['hold'];
@@ -115,19 +116,20 @@ class WatchBoard {
     $('watchZone').textContent='按'+(markets.length?markets.join('、'):'各交易所当地时间')+'的 K 线收盘时刻筛选。';
   }
   drawRules(){
+    this.ids=editor.forPeriod(this.ids,'watch');
     $('watchCount').textContent=this.ids.length;
-    $('watchInitialNote').hidden=!this.ids.some(id=>['hold','w75','stage','core','vol'].includes(id));
+    $('watchInitialNote').hidden=!this.ids.some(id=>['hold','w75','stage','core','vol'].includes(id)||(isCombo(id)&&editor.get(id).method==='weighted'));
     $('watchRules').innerHTML=this.ids.map(id=>{
       const variants=editor.variants(id), name=groupName(id);
       const custom=variants.length>1||variants[0]!==id||variants.some(k=>editor.customized(k));
       return `<div class="rule" title="${variants.map(k=>describe(k,true)).join(' ')}">${dot(variants[0])}<span class="rule-name">${name}</span>
-        <button type="button" class="edit-rule ${custom?'customized':''}" data-edit="${id}" aria-label="设置${name}提醒参数">${icon('sliders')}${custom?'已调整':'参数'}</button>
+        <button type="button" class="edit-rule ${custom?'customized':''}" data-edit="${id}" aria-label="设置${name}提醒参数">${icon('sliders')}${isCombo(id)?'组合':custom?'已调整':'参数'}</button>
         <button type="button" class="icon-btn" aria-label="移除${name}提醒" data-drop="${id}">${icon('x')}</button></div>`;
     }).join('')||'<p class="note">请选择至少一条提醒策略。</p>';
     $('watchCreate').disabled=this.busy||!this.ids.length;
   }
   pick(){
-    $('watchOptions').innerHTML=catalog.map(id=>
+    $('watchOptions').innerHTML=availableRules().map(id=>
       `<label title="${groups[id]?.description||describe(id,true)}"><input type="checkbox" value="${id}" ${this.ids.includes(id)?'checked':''}>${dot(editor.variants(id)[0])}<span>${groups[id]?.title||label(id,true)}</span></label>`).join('');
     this.selection();$('watchPicker').showModal();
   }
@@ -136,7 +138,7 @@ class WatchBoard {
     const n=this.checked().length;
     $('watchApply').disabled=!n;
     $('watchApply').textContent='确定（'+n+'）';
-    $('watchAll').textContent=n===catalog.length?'取消全选':'全选';
+    $('watchAll').textContent=n===availableRules().length?'取消全选':'全选';
   }
   error(text=''){
     $('watchError').textContent=text;$('watchError').hidden=!text;

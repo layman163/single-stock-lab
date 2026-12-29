@@ -19,14 +19,14 @@ from threading import BoundedSemaphore
 from stocklab import __version__
 from stocklab.demo import generate
 from stocklab.market import FIELDS, iso, read_market
-from stocklab.research import SCENARIOS, select_rules
-from stocklab.rules import RULES
+from stocklab.research import SCENARIOS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import marketdata
 import alpaca_local
 import keystore
 import intraday
+import combinations
 import minute_store
 import strategy_params
 import monitor_service
@@ -43,6 +43,8 @@ ASSETS = {
     "/watch.css": ("watch.css", "text/css"),
     "/app.js": ("app.js", "application/javascript"),
     "/parameters.js": ("parameters.js", "application/javascript"),
+    "/combinations.js": ("combinations.js", "application/javascript"),
+    "/combinations.css": ("combinations.css", "text/css"),
     "/chart.js": ("chart.js", "application/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
@@ -118,19 +120,9 @@ def settings(body):
     scenario = body.get("scenario", "base")
     if not isinstance(scenario, str) or scenario not in SCENARIOS:
         raise Invalid("请选择有效的交易情景。")
-    rules = body.get("rules", ["hold", "w75", "ma200", "vol"])
-    if rules == ["all"]:
-        rules = list(RULES)
-    if (
-        not isinstance(rules, list)
-        or not 1 <= len(rules) <= len(RULES)
-        or any(not isinstance(key, str) or key not in RULES for key in rules)
-        or len(set(rules)) != len(rules)
-    ):
-        raise Invalid("请至少选择一条内置策略，且不能重复。")
-
     try:
-        params = strategy_params.resolve(body, select_rules(rules))
+        rules = strategy_params.select_rules(body.get("rules", strategy_params.DEFAULT_RULES))
+        params = strategy_params.resolve(body, rules)
     except minute_store.PeriodError as exc:
         raise Invalid(str(exc)) from None
     return dict(capital=capital, scenario=scenario, strategy_params=params)
@@ -181,6 +173,7 @@ def read_result(folder, run_id):
                     leg=row["leg"],
                 )
             )
+    combinations.annotate_fills(folder, fills)
     fills.sort(key=lambda row: row["day"])
     return dict(meta=meta, dates=dates, curves=curves, id=run_id, fills=fills)
 
@@ -325,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
         if folder.is_symlink() or not folder.is_dir():
             raise FileNotFoundError
         files = {key: folder / key for key in REPORTS}
-        for extra in ("bars.csv", "benchmark.csv", "cycles.csv"):
+        for extra in ("bars.csv", "benchmark.csv", "cycles.csv", "decisions.csv"):
             if (folder / extra).is_file():
                 files[extra] = folder / extra
         if any(path.is_symlink() or not path.is_file() for path in files.values()):
@@ -365,6 +358,8 @@ class Handler(BaseHTTPRequestHandler):
                         tickers=True,
                         mac_keychain=sys.platform == "darwin",
                         strategy_schema=strategy_params.SCHEMA,
+                        combination=strategy_params.COMBINATION,
+                        parameter_order=strategy_params.PARAMETER_ORDER,
                         periodic_rules=sorted(strategy_params.PERIODIC),
                     )
                 )

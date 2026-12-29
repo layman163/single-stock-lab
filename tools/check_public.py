@@ -26,6 +26,8 @@ ROOT_FILES = {
     "tools/web/static/app.js",
     "tools/web/static/chart.js",
     "tools/web/static/parameters.js",
+    "tools/web/static/combinations.css",
+    "tools/web/static/combinations.js",
     "tools/web/static/watch.css",
     "tools/web/static/watch.js",
 }
@@ -87,7 +89,7 @@ def main():
                 file=sys.stderr,
             )
     if not issues:
-        print(f"Checked {len(records)-1} staged files. Manual review is still required.")
+        print(f"Checked {len(records) - 1} staged files. Manual review is still required.")
     return int(bool(issues))
 
 

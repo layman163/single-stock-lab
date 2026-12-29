@@ -9,6 +9,8 @@
   <script defer src="/chart.js"></script>
   <script defer src="/parameters.js"></script>
   <link rel="stylesheet" href="/watch.css">
+  <link rel="stylesheet" href="/combinations.css">
+  <script defer src="/combinations.js"></script>
   <script defer src="/watch.js"></script>
   <script defer src="/app.js"></script>
 </head>
@@ -124,6 +126,7 @@
               <button type="button" id="choose" class="link accent"><i data-icon="plus"></i>选择策略</button>
             </div>
             <div id="ruleList"></div>
+            <button type="button" id="mixDesk" class="mix-new" aria-haspopup="dialog"><i data-icon="mix"></i>新建组合</button>
           </section>
           <p id="error" role="alert" hidden></p>
           <button class="primary run" id="run" type="submit"><i data-icon="play"></i><span>运行回测</span></button>
@@ -154,6 +157,7 @@
           </div>
         </div>
         <div id="plot" aria-label="策略对比曲线"></div>
+        <div id="mixResults" hidden></div>
         <div id="quoteInfo" hidden>
           <div class="row"><span id="quoteSource"></span><span id="quoteClose"></span></div>
           <p id="quoteNotes" hidden></p>
@@ -179,7 +183,10 @@
   <section id="library" hidden>
     <div class="row lib-header">
       <div><h1>策略库</h1><p class="note" id="libraryContext">买入持有始终作为对照</p></div>
-      <div class="search control"><i data-icon="search"></i><input type="search" id="search" placeholder="搜索策略名称或代码" aria-label="搜索策略"></div>
+      <div class="lib-actions">
+        <div class="search control"><i data-icon="search"></i><input type="search" id="search" placeholder="搜索策略名称或代码" aria-label="搜索策略"></div>
+        <button class="primary" id="mixLibrary" type="button" aria-haspopup="dialog"><i data-icon="mix"></i>新建组合</button>
+      </div>
     </div>
     <div class="row lib-tools"><div id="categories"></div><button class="link accent" id="allRules">全选</button></div>
     <div id="cards"></div>
@@ -229,6 +236,7 @@
         <div class="watch-choices">
           <div class="row"><h3>提醒策略 <span class="count" id="watchCount"></span></h3><button type="button" id="watchChoose" class="link accent"><i data-icon="plus"></i>选择策略</button></div>
           <div id="watchRules"></div>
+          <button type="button" id="mixWatch" class="mix-new" aria-haspopup="dialog"><i data-icon="mix"></i>新建组合</button>
           <p class="note" id="watchInitialNote" hidden>仓位类策略从模拟空仓开始，首次检查可能提示建仓。</p>
         </div>
         <div class="watch-notify row" id="watchMac">
@@ -359,6 +367,10 @@
     <p>买入持有始终作为对照，可调整初始投入比例。核心持仓的长期部分独立分配资金，趋势部分使用它自己的均线。修改单独的买入持有或周期趋势策略不会影响核心持仓。</p>
     <p>「固定仓位」可切换 50%、75%、90% 三档，也可自定义比例。「趋势择时」可以跟踪个股或市场基准。「目标波动率」可选择是否启用趋势过滤。</p>
     <p>每组默认运行一种方案。切换方案可修改该方案的参数，勾选「同时对比」中的其他方案即可一起回测。已选方案会分别显示在曲线、表格和导出文件中。</p>
+    <h3>对比与组合</h3>
+    <p>多选策略会分别回测。点「新建组合」可将 2 至 6 条策略合成一个持仓、一条曲线和一套提醒。先试「量价投票」，再单独选中它的成员，就能在同一张图上对比。</p>
+    <p>全部满足、任一满足和投票表决根据成员是否建议持有来计票。没有新信号时保留上次判断，票数低于门槛就退出。仓位类策略可用于加权仓位，按相对权重求目标仓位的平均值。目标变化才调仓，统一计费。</p>
+    <p>回测从空仓开始，区间前数据只预热指标。各成员按自己的周期更新，全部就绪后才进行组合交易。按月末的成员可能要等到月末。监控先用历史方向初始化，避免补发旧信号。每个 K 线周期最多保存 4 个组合，组件参数独立保存在当前浏览器。移出列表不会删除组合，可在策略库中重新选择。</p>
     <h3>信号检查周期</h3>
     <p>定仓、分批投入、核心持仓、趋势、动量和控波类策略可分别设为「按 K 线根数」或「按自然月末」。分时默认每 21 根检查，日线默认按月末。按根数时，首根收盘先检查一次，之后每隔 1 至 252 根检查，跨日延续。信号满足条件才会产生交易。</p>
     <p>周期趋势比较当前收盘值与近期采样值的均线。动量回看期数乘以检查间隔就是所需的历史 K 线根数。按月末时使用月末采样，波动率使用日收益。按根数时波动率使用所选周期收益，按 252 个交易日及每个常规交易日的 K 线根数年化。仓位上限始终不超过 100%。</p>

@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import server
+from strategy_params import SCHEMA
 from stocklab.demo import generate
 from stocklab.market import FIELDS, read_market
 from stocklab.research import SCENARIOS, Study, summarize
@@ -65,8 +66,9 @@ class ParameterIntegrationTests(unittest.TestCase):
         meta = result["meta"]
         self.assertIs(meta["demo"], demo)
         self.assertEqual((meta["start"], meta["end"], meta["benchmark"]), (start, end, "INDEX"))
-        self.assertEqual(set(meta["strategy_params"]), set(RULES))
-        self.assertEqual(set(meta["results"]), set(RULES))
+        self.assertEqual(set(meta["strategy_params"]), set(SCHEMA))
+        self.assertEqual(set(meta["results"]), set(SCHEMA))
+        self.assertTrue(set(RULES).issubset(meta["results"]))
         self.assertEqual(result["dates"], [m.day for m in expected["hold"].path])
         index = {day: i for i, day in enumerate(result["dates"])}
         delay = SCENARIOS[scenario].extra_delay
