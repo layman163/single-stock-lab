@@ -39,6 +39,7 @@ def run(folder, output, settings):
     bars = bars[: dates[end] + 1]
     labels = [b.day for b in bars[dates[start] :]]
     params = settings["strategy_params"]
+    indicators = settings.get("indicators", "builtin")
     market = next((p for k, p in strategy_params.leaves(params) if k == "market"), None)
     if market:
         index = [b for b in index if b.day <= end]
@@ -48,7 +49,7 @@ def run(folder, output, settings):
             index = [(b.day, b.tr) for b in index]
     cfg = SCENARIOS[settings["scenario"]]
     capital = settings["capital"]
-    diagnostics, decisions = {}, []
+    diagnostics, decisions, chart = {}, [], {}
     books, results = intraday.compare(
         bars,
         dates[start],
@@ -62,6 +63,8 @@ def run(folder, output, settings):
         daily_mode=True,
         diagnostics=diagnostics,
         decisions=decisions,
+        chart=chart,
+        indicators=indicators,
     )
     hashes = {"prices": digest(prices)}
     if ref:
@@ -71,8 +74,8 @@ def run(folder, output, settings):
         demo=demo,
         symbol=symbol,
         exchange=None,
-        indicators="builtin",
-        libraries=library_versions(None, "builtin"),
+        indicators=indicators,
+        libraries=library_versions(None, indicators),
         calendar_checked=False,
         benchmark=ref,
         start=start,
@@ -94,6 +97,10 @@ def run(folder, output, settings):
     )
     save(output, meta, books, [], None)
     combinations.write_decisions(output, params, decisions)
+    # Keep the plot data in the temporary input directory, out of retained reports.
+    (folder / "chart.json").write_text(
+        json.dumps(chart, allow_nan=False, separators=(",", ":")), encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

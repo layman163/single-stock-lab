@@ -61,7 +61,8 @@ def _levels(raw, currency, events, pay, first, last):
     result = []
     level = Decimal(100)
     prior = previous = None
-    for stamp, _, _, _, close, _ in raw:
+    for row in raw:
+        stamp, close = row[0], row[4]
         day = stamp[:10]
         if not first <= day <= last:
             continue

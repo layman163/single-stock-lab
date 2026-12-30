@@ -423,7 +423,12 @@ def daily_benchmark(body):
 def prepare(body):
     symbol, currency = normalize(body["ticker"])
     end_limit = cutoff(currency)
-    name, rows, pay, provider, note, fetched, cached = history(symbol, currency, end_limit)
+    return from_history(body, symbol, currency, end_limit, history(symbol, currency, end_limit))
+
+
+def from_history(body, symbol, currency, end_limit, series):
+    """Use the same corporate actions, price checks and dates for local and online bars."""
+    name, rows, pay, provider, note, fetched, cached = series
     dates = [row[0] for row in rows]
     notes = [note] if note else []
     if (
@@ -489,8 +494,12 @@ def prepare(body):
         benchmark, _ = as_csv(index_id, refs, currency, {}, start, end, notes, True)
         quote["benchmark_name"] = title
         quote["benchmark_provider"] = benchmark_provider
+    activity = {}
+    if not intraday and provider in ("Alpaca SIP", "Alpaca IEX"):
+        activity = {r[0]: r[-1].get("activity") for r in rows[left : right + 1]}
     return (
-        dict(body, prices=prices, benchmark=benchmark, start=start, end=end, _factors=factors),
+        dict(body, prices=prices, benchmark=benchmark, start=start, end=end,
+             _factors=factors, _activity=activity),
         quote,
         dates,
     )

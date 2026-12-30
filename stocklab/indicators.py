@@ -106,14 +106,17 @@ class TALib:
         values[n:first_move] = 50.0
         return values
 
-    def macd_histogram(self):
-        return self.ta.MACD(self.prices, fastperiod=12, slowperiod=26, signalperiod=9)[2]
+    def macd_histogram(self, fast=12, slow=26, signal=9):
+        return self.ta.MACD(self.prices, fastperiod=fast, slowperiod=slow, signalperiod=signal)[2]
 
-    def channel(self):
-        return self.ta.MAX(self.prices, timeperiod=55), self.ta.MIN(self.prices, timeperiod=20)
+    def channel(self, entry=55, exit_=20):
+        return (
+            self.ta.MAX(self.prices, timeperiod=entry),
+            self.ta.MIN(self.prices, timeperiod=exit_),
+        )
 
-    def bands(self):
+    def bands(self, period=20, multiplier=2):
         _, middle, lower = self.ta.BBANDS(
-            self.prices, timeperiod=20, nbdevup=2, nbdevdn=2, matype=0
+            self.prices, timeperiod=period, nbdevup=multiplier, nbdevdn=multiplier, matype=0
         )
         return middle, lower

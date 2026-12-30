@@ -1,5 +1,6 @@
 """Check the Git index without printing matched values. Review the diff too."""
 
+import hashlib
 import re
 import subprocess
 import sys
@@ -30,11 +31,25 @@ ROOT_FILES = {
     "tools/web/static/style.css",
     "tools/web/static/app.js",
     "tools/web/static/chart.js",
+    "tools/web/static/signals.js",
+    "tools/web/static/features.js",
+    "tools/web/static/features.css",
+    "tools/web/static/vendor/echarts/LICENSE",
+    "tools/web/static/vendor/echarts/NOTICE",
+    "tools/web/static/vendor/echarts/licenses/LICENSE-d3",
+    "tools/web/static/vendor/simple-statistics/LICENSE",
     "tools/web/static/parameters.js",
     "tools/web/static/combinations.css",
     "tools/web/static/combinations.js",
     "tools/web/static/watch.css",
     "tools/web/static/watch.js",
+}
+# Exact upstream distributions only. Do not relax the size limit for other assets.
+VENDOR_SHA256 = {
+    "tools/web/static/vendor/echarts/echarts.min.js":
+        "b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0",
+    "tools/web/static/vendor/simple-statistics/simple-statistics.min.js":
+        "def2ecb8f7ab1e137d630ceb97ca1ecb6ce0543843e15a951965d8d166a69b24",
 }
 SOURCE_DIRS = {"stocklab", "examples", "tools", "tests"}
 PATTERNS = {
@@ -49,7 +64,7 @@ PATTERNS = {
 
 def allowed(name):
     p = PurePosixPath(name)
-    if name in ROOT_FILES:
+    if name in ROOT_FILES or name in VENDOR_SHA256:
         return True
     if any(x.startswith(".") for x in p.parts[1:]) or p.name.startswith(".env"):
         return False
@@ -63,7 +78,10 @@ def allowed(name):
 def findings(name, data):
     if not allowed(name):
         return ["unexpected file type or location"]
-    if len(data) > 250_000 or b"\x00" in data:
+    if name in VENDOR_SHA256:
+        if hashlib.sha256(data).hexdigest() != VENDOR_SHA256[name]:
+            return ["unexpected third-party distribution"]
+    elif len(data) > 250_000 or b"\x00" in data:
         return ["binary or oversized file"]
     try:
         content = data.decode("utf-8")

@@ -15,11 +15,13 @@ import math
 
 from stocklab import __version__
 from stocklab.artifacts import digest, save
+from stocklab.indicators import library_versions
 from stocklab.ledger import Ledger, afford, combine, quote as cost
 from stocklab.market import Bar, read_market
 from stocklab.research import SCENARIOS, summarize
 import combinations
 import extra_signals
+import signal_chart
 import strategy_params
 import technical
 import minute_store
@@ -44,7 +46,8 @@ def make_bars(rows, daily, factors):
     lookup = {b.day: b for b in daily}
     result = []
     tr = 100.0
-    for i, (stamp, op, high, low, close, volume) in enumerate(rows):
+    for i, row in enumerate(rows):
+        stamp, op, high, low, close, volume = row[:6]
         d = stamp[:10]
         source = lookup[d]
         first = not i or rows[i - 1][0][:10] != d
@@ -191,6 +194,8 @@ def compare(
     daily_mode=False,
     diagnostics=None,
     decisions=None,
+    chart=None,
+    indicators="builtin",
 ):
     """Run independent books. A core position always owns its own two legs."""
     tape = bars[offset:]
@@ -204,6 +209,7 @@ def compare(
 
     uses = Counter(stream_key(k, p, k != slot) for slot, k, p in strategy_params.components(params))
     cache = {}
+    rows = []
 
     def stream(slot, name, p):
         nested = slot != name
@@ -228,8 +234,15 @@ def compare(
             if clock:
                 states = clock.signals(name, [b.tr for b in history], start, labels, reference)
             else:
-                states = technical.signals(history, name, p)[start:]
+                states = technical.signals(
+                    history, name, p, indicators=indicators
+                )[start:]
                 ready = technical.needed(name, p) - 1 - start
+        if chart is not None and name in strategy_params.DIRECTIONAL:
+            # The stream cache deduplicates identical settings across combinations.
+            # Prefer the standalone label when it shares a member's parameters.
+            source = name if params.get(name) == p else slot
+            rows.append(signal_chart.row(source, name, p, states, ready))
         if uses[key]:
             cache[key] = states, ready
         return states, ready
@@ -265,6 +278,8 @@ def compare(
         book.fills = [f._replace(signal=labels[f.signal], day=labels[f.day]) for f in book.fills]
         book.path = [m._replace(day=stamp) for m, stamp in zip(book.path, labels, strict=True)]
         books[name] = book
+    if chart is not None:
+        chart.update(signal_chart.snapshot(bars[technical_start:], labels, rows, indicators))
     return books, results
 
 
@@ -282,8 +297,9 @@ def title(key, p, minute=True):
     return PERIOD_NAMES[key]
 
 
-def run(body, q, sessions, folder, output):
+def run(body, q, sessions, folder, output, *, chart=None):
     timeframe = body["timeframe"]
+    indicators = body.get("indicators", "builtin")
     minutes = minute_store.PERIODS[timeframe]
     start, end = body["start"], body["end"]
     capital = body.get("capital", 10000)
@@ -430,9 +446,14 @@ def run(body, q, sessions, folder, output):
         params=params,
         slots=per_day,
         history_for=history_for,
+        technical_start=normal_start,
         diagnostics=diagnostics,
         decisions=decisions,
+        chart=chart,
+        indicators=indicators,
     )
+    if chart is not None and provider in ("Alpaca SIP", "Alpaca IEX"):
+        chart["activity"] = [r[6] if len(r) > 6 else [None, None] for r in rows[offset:]]
     # Include exact OHLCV and action-adjusted input for audit and timestamp matching.
     save(output, {}, books, [], None)
     combinations.write_decisions(output, params, decisions)
@@ -513,7 +534,8 @@ def run(body, q, sessions, folder, output):
         },
         first_bar=labels[0],
         last_bar=labels[-1],
-        indicators="builtin",
+        indicators=indicators,
+        libraries=library_versions(None, indicators),
         inputs_sha256=hashes,
         execution="Timestamp = bar open. Decide at bar close, execute at next bar open plus extra_delay bars.",
         assumptions=asdict(cfg),

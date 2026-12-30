@@ -220,7 +220,9 @@ class Mobile(server.Handler):
             return self.accept_pairing()
         if not self.authorized():
             return self.respond({"error": "请刷新页面并重新配对。"}, 401)
-        if self.path.partition("?")[0] not in ("/api/run", "/api/validate", "/api/monitor"):
+        if self.path.partition("?")[0] not in (
+            "/api/run", "/api/validate", "/api/monitor", "/api/observations"
+        ):
             return self.respond({"error": "此操作仅限电脑端。"}, 403)
         super().do_POST()
 
@@ -260,6 +262,9 @@ def serve(interface, port):
         desktop = stack.enter_context(Listener(("127.0.0.1", port), Desktop))
         mobile = stack.enter_context(Listener((str(interface.ip), port), Mobile))
         pairing = Pairing(interface, port)
+        desktop.features = server.start_features()
+        if desktop.features:
+            stack.callback(desktop.features.close)
         monitor = server.monitor_service.WatchService()
         stack.callback(monitor.close)
         monitor.start()

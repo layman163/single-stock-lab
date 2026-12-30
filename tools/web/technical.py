@@ -3,7 +3,7 @@
 import math
 import statistics
 
-from stocklab.indicators import Builtin
+from stocklab.indicators import INDICATORS, Builtin, TALib
 from stocklab.rules import compare_mean, precise
 
 import extra_signals
@@ -46,15 +46,19 @@ def _macd(prices, p):
     return result
 
 
-def _channel(bars, prices, entry, exit_):
+def _channel(bars, prices, entry, exit_, bounds=None):
     result = []
     last_action = 0
     for i, x in enumerate(prices):
         if bars[i].split != 1 or bars[i].dividend:
             last_action = i
         # The current close is never part of either comparison window.
-        top = max(prices[i - entry : i]) if i >= entry else math.inf
-        bottom = min(prices[i - exit_ : i]) if i >= exit_ else -math.inf
+        if bounds is None:
+            top = max(prices[i - entry : i]) if i >= entry else math.inf
+            bottom = min(prices[i - exit_ : i]) if i >= exit_ else -math.inf
+        else:
+            top = bounds[0][i - 1] if i >= entry else math.inf
+            bottom = bounds[1][i - 1] if i >= exit_ else -math.inf
         if math.isclose(x, top, rel_tol=1e-11) or math.isclose(x, bottom, rel_tol=1e-11):
             start = max(0, i - max(entry, exit_))
             window = bars[start : i + 1]
@@ -70,21 +74,25 @@ def _channel(bars, prices, entry, exit_):
     return result
 
 
-def signals(bars, name, p):
+def signals(bars, name, p, *, indicators="builtin"):
     """Return one state per bar. The caller handles position sizing and fills."""
+    if indicators not in INDICATORS:
+        raise ValueError("Unknown indicator implementation")
     if name in extra_signals.NAMES:
         return extra_signals.signals(bars, name, p)
     ready = needed(name, p)
     if name == "hold":
         return [1] * len(bars)
     prices = [b.tr for b in bars]
+    use_talib = indicators == "talib"
+    calc = TALib(prices) if use_talib else Builtin(prices)
     if name == "channel":
         # An exit can be ready earlier than the first entry.
-        return _channel(bars, prices, p["entry"], p["exit"])
+        bounds = calc.channel(p["entry"], p["exit"]) if use_talib else None
+        return _channel(bars, prices, p["entry"], p["exit"], bounds)
     result = [0] * len(prices)
     if len(prices) < ready:
         return result
-    calc = Builtin(prices)
     indices = range(ready - 1, len(prices))
     if name == "ma200":
         mean = calc.sma(p["period"])
@@ -95,17 +103,23 @@ def signals(bars, name, p):
         for i in indices:
             result[i] = 1 if fast[i] > slow[i] else -1
     elif name == "macd":
-        return _macd(prices, p)
+        if not use_talib:
+            return _macd(prices, p)
+        hist = calc.macd_histogram(p["fast"], p["slow"], p["signal"])
+        for i in indices:
+            result[i] = 1 if hist[i] > 0 else -1
     elif name == "rsi":
         strength = calc.rsi(p["period"])
         for i in indices:
             result[i] = 1 if strength[i] <= p["buy"] else -1 if strength[i] >= p["sell"] else 0
     elif name == "band":
         n = p["period"]
-        mid = calc.sma(n)
+        mid, lower = calc.bands(n, p["multiplier"]) if use_talib else (calc.sma(n), None)
         for i in indices:
             if prices[i] >= mid[i]:
                 result[i] = -1
+            elif lower is not None:
+                result[i] = 1 if prices[i] <= lower[i] else 0
             else:
                 deviation = statistics.pstdev(prices[i + 1 - n : i + 1])
                 if prices[i] <= mid[i] - p["multiplier"] * deviation:

@@ -31,7 +31,7 @@ if not pathlib.Path(stocklab.__file__).resolve().samefile('stocklab/__init__.py'
 if version('single-stock-lab') != stocklab.__version__:
     sys.exit(1)
 if sys.argv[1] == 'web':
-    import exchange_calendars, pandas_market_calendars
+    import duckdb, exchange_calendars, pandas_market_calendars
 PY
     then
         return 0
