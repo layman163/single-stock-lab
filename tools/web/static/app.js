@@ -226,6 +226,7 @@ let selected=[...defaults], draft=[], category='', working=false, data=null, mod
 let source='ticker', sampleDates=[], prices=null, benchmark=null, imported=null, rangeInFile=null;
 let years=3, liveSessions=[], liveCode='', customRange=null;
 const ticker=()=>$('ticker').value.trim().toUpperCase();
+const randomTicker=()=>source==='ticker'&&ticker().startsWith('RANDMU');
 const moneySymbol={USD:'$', CNY:'¥', HKD:'HK$'};
 const resultUnit=()=>data?.meta?.quote?.currency||'USD';
 const resultMark=()=>moneySymbol[resultUnit()];
@@ -336,10 +337,10 @@ function markYears(){
     b.textContent=values[i]?values[i]+(intraday()?' 日':' 年'):'全部';
     b.setAttribute('aria-pressed',String(values[i]===years));
   });
-  all('[data-tf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tf===timeframe)));
+  all('[data-tf]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.tf===timeframe));b.disabled=randomTicker()&&b.dataset.tf!=='1Day';});
 }
 function changePeriod(next){
-  if(!Object.hasOwn(timeframes,next)||timeframe===next)return;
+  if(!Object.hasOwn(timeframes,next)||timeframe===next||randomTicker()&&next!=='1Day')return;
   const was=intraday();
   timeframe=next;
   if(intraday())$('offlineDaily').checked=false;
@@ -356,7 +357,10 @@ function inputCurrency(){
     if(/^(?:HK\.?\d{1,5}|\d{1,5}(?:\.HK)?)$/.test(text))unit='HKD';
     else if(/\d{6}/.test(text))unit='CNY';
   }
-  $('exchange').textContent=!text?'':({USD:'美股',CNY:'A 股',HKD:'港股'})[unit];
+  if(randomTicker())unit='USD';
+  $('offlineDaily').disabled=randomTicker();
+  if(randomTicker())$('offlineDaily').checked=false;
+  $('exchange').textContent=!text?'':randomTicker()?'随机日线':({USD:'美股',CNY:'A 股',HKD:'港股'})[unit];
   document.querySelector('.money span:first-child').textContent=moneySymbol[unit];
   document.querySelector('.money span:last-child').textContent=unit;
   all('[data-symbol]').forEach(b=>b.classList.toggle('active',b.dataset.symbol===text));
@@ -381,6 +385,7 @@ function usePeriod(){
 function setSource(kind) {
   if(source==='file'&&prices)rangeInFile=dates.get();
   source=kind;
+  if(randomTicker()){timeframe='1Day';years=0;customRange=null;}
   $('periodBox').hidden=source!=='ticker';
   displayRules();scenarioNote();markYears();
   $('fileBox').hidden=source!=='file';
@@ -399,6 +404,7 @@ all('[data-years]').forEach(b=>b.onclick=()=>{
   years=Number(b.dataset.years);customRange=null;usePeriod();dirty();
 });
 function tickerChanged(){
+  if(randomTicker()){timeframe='1Day';years=0;customRange=null;displayRules();scenarioNote();}
   if(ticker()!==liveCode&&years===null){years=intraday()?60:3;customRange=null;}
   inputCurrency();usePeriod();dirty();
 }
@@ -1346,7 +1352,7 @@ async function run(initial=false){
       inputCurrency();
     }
     data=result;last=stateKey();displayResult();
-    if(online)refreshAlpaca();
+    if(online&&!randomTicker())refreshAlpaca();
     if(!initial){
       notify('回测完成 · '+selected.length+' 条策略'+(active.length>selected.length?' · '+active.length+' 组方案':''));
       if(innerWidth<=900)$('results').scrollIntoView({behavior:'smooth',block:'start'});

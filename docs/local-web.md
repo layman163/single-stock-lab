@@ -112,3 +112,22 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tools/web/tests -v
 .venv/bin/python tools/check_public.py
 ```
+
+## 随机合成日线：RANDMUxDy
+
+在回测工作台「股票代码」直接输入 `RANDMU2D1`（快捷按钮也可选）。这是本地合成数据，不访问行情供应商。
+
+- `RANDMUxDy` 的 x 是最大日涨幅（%），y 是最大日跌幅（%）。例如 `RANDMU2D1` 表示每日收盘收益独立均匀抽取于 -1% 至 +2%，`RANDMU1.5D2.5` 表示 -2.5% 至 +1.5%，`RANDMU0D0` 是完全平坦序列。x 与 y 可以为 0，x 上限 100、y 必须小于 100；完整代码最长 15 位。
+- 数据首日价格为 100，之后按前日收盘乘以 (1+r_t) 复利变化。开盘等于前收盘，高低价取开收盘的较大与较小值；成交量固定 100000，没有拆股、股息或真实分时数据。
+- 网页使用固定种子 42、2021-01-04 至 2024-12-31 的周一至周五合成交易日（不排除真实节假日），默认全部区间。切换日期只改变回测区间，不重抽价格；选择子区间时价格不会重新从 100 开始。
+- 选择基准趋势策略时，使用同日历、独立种子 43、±1% 日波动的合成基准 RANDINDEX。随机行情中的量价信号不代表真实成交量；不能用于实时监控、分时回测或真实市场数据查询。
+- 极端单边参数可能使复利价格超出账本可安全处理的范围，此时明确报错而不截断涨跌幅。
+
+命令行可独立指定起止日与种子，用现有回测引擎继续研究：
+
+```sh
+python -m stocklab random RANDMU2D1 data/random --start 2021-01-04 --end 2024-12-31 --seed 42
+python -m stocklab run data/random/RANDMU2D1.csv --benchmark data/random/RANDINDEX.csv --rules hold ma200 market
+```
+
+同样的代号、起始日和种子生成相同历史前缀。此类无真实信息的随机过程适合做策略的空模型、趋势和风险响应测试，不能单独证明真实股票上的有效性。

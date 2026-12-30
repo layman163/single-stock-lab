@@ -10,6 +10,7 @@ import tempfile
 from . import __version__
 from .artifacts import digest, load_factory, save, source_files, source_key
 from .demo import generate
+from . import random_data
 from .audit import inspect_account
 from .diff import diff_experiments, diff_report
 from .archive import experiment_status, list_runs, load_json, verified_summary
@@ -291,6 +292,12 @@ def main(argv=None):
         "sample", help="write synthetic DEMO.csv and INDEX.csv into a new directory"
     )
     export.add_argument("directory", type=Path)
+    random_export = sub.add_parser("random", help="write fictional RANDMUxDy.csv and RANDINDEX.csv")
+    random_export.add_argument("symbol", help="percent bounds, e.g. RANDMU2D1")
+    random_export.add_argument("directory", type=Path)
+    random_export.add_argument("--start", default=random_data.DEFAULT_START)
+    random_export.add_argument("--end", default=random_data.DEFAULT_END)
+    random_export.add_argument("--seed", type=int, default=random_data.DEFAULT_SEED)
     sub.add_parser("rules", help="list the built-in rule IDs")
     data = sub.add_parser("data", help="inspect and freeze local prices").add_subparsers(
         required=True, dest="action"
@@ -422,6 +429,8 @@ def main(argv=None):
             print(" ".join(RULES))
         elif a.command == "sample":
             generate(a.directory)
+        elif a.command == "random":
+            random_data.export(a.directory, a.symbol, a.start, a.end, a.seed)
         else:
             if a.rules and "all" in a.rules and len(a.rules) > 1:
                 parser.error("use --rules all alone")

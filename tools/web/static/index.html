@@ -68,6 +68,7 @@
                 <button type="button" data-symbol="NVDA">NVDA</button>
                 <button type="button" data-symbol="600519">600519</button>
                 <button type="button" data-symbol="00700">00700</button>
+                <button type="button" data-symbol="RANDMU2D1" title="随机日线：每日 -1% 至 +2%">RANDMU2D1</button>
               </div>
               <label id="offlineLine" hidden><input type="checkbox" id="offlineDaily"> 仅读取本地日线</label>
             </div>
@@ -468,6 +469,7 @@
   <section>
     <h3>开始一次回测</h3>
     <p>输入股票代码，按回车或点击「运行回测」。支持美股（AAPL、BRK.B）、沪深 A 股（600519、000001.SZ）和港股（00700、0700.HK）。每条策略使用同样的初始资金，独立记账。</p>
+    <p>输入 RANDMU2D1 可本地生成初始价格 100、每日收益均匀随机分布在 -1% 至 +2% 之间的合成日线；支持小数比例、固定种子与全部区间。仅用于回测。</p>
     <p>日线默认回测近三年。选择「全部」可使用行情源提供的可用历史。首次运行后可按实际交易日自选起止日期。</p>
     <h3>K 线周期与成交</h3>
     <p>股票代码模式支持 1、5、15、30 分钟、1 小时和日线。分时默认取最近 60 个已收盘交易日，可选择单日。不同市场的可用历史长度不同。示例和 CSV 沿用日线。</p>

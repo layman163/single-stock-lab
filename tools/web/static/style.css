@@ -418,7 +418,7 @@ dialog::backdrop{background:#141e31a1;backdrop-filter:blur(3px)}
 .ticker-input input::placeholder{font-size:12px;font-weight:400;letter-spacing:0}
 #exchange{font-size:12px;color:var(--muted)}
 #quickSymbols,#years{display:flex;align-items:center;gap:5px}
-#quickSymbols{margin-top:7px;gap:6px}
+#quickSymbols{margin-top:7px;gap:6px;flex-wrap:wrap}
 #quickSymbols button,#years button{color:#607188;font-size:12px;font-weight:500;border-radius:5px;height:23px;padding:0 6px}
 #quickSymbols button{background:#f5f7fa;flex:1}
 #quickSymbols button:hover,#quickSymbols button.active,#years button[aria-pressed=true],#years button:hover{color:var(--dark);background:var(--soft)}

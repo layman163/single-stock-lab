@@ -18,7 +18,7 @@ FILES = {"market.csv"} | {
 
 
 def sources(quote):
-    if not quote or quote.get("offline"):
+    if not quote or quote.get("offline") or quote.get("synthetic"):
         return {}
     public = DATASETS.get(quote["currency"], {})
     if quote["currency"] == "USD" and quote["provider"] in ("Alpaca SIP", "Alpaca IEX"):

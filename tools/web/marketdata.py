@@ -17,6 +17,7 @@ import re
 import time
 
 from stocklab.market import FIELDS
+from stocklab import random_data
 import alpaca_local
 import bar_rules
 import strategy_params
@@ -54,6 +55,8 @@ def normalize(value):
     if not isinstance(value, str) or not value.strip() or len(value) > 20:
         raise QuoteError("请输入股票代码，例如 AAPL、600519 或 00700。")
     text = value.strip().upper()
+    if text.startswith(random_data.PREFIX):
+        raise QuoteError("RANDMUxDy 为合成日线，只能用于回测，不能用于实时监控或在线行情查询。")
     m = re.fullmatch(r"(?:(SH|SS|SZ|HK)\.?([0-9]{1,6})|([0-9]{1,6})(?:\.(SH|SS|SZ|HK))?)", text)
     if m:
         prefix, number, bare, suffix = m.groups()
@@ -420,7 +423,51 @@ def daily_benchmark(body):
     )
 
 
+def prepare_random(body):
+    symbol = body["ticker"].strip().upper()
+    try:
+        up, down = random_data.parse(symbol)
+    except ValueError as exc:
+        raise QuoteError("代号须为 RANDMUxDy（例如 RANDMU2D1），上涨 0–100%，下跌 0–小于100%，最长15位。") from exc
+    if body.get("timeframe", "1Day") != "1Day":
+        raise QuoteError("随机行情仅支持日线，不生成虚假的分时行情。")
+    try:
+        records = random_data.rows(symbol)
+    except ValueError as exc:
+        raise QuoteError("随机价格超出可回测范围，请缩小涨跌幅。") from exc
+    dates = [r[1] for r in records]
+    if body.get("start") or body.get("end"):
+        left = bisect_left(dates, date.fromisoformat(body["start"]).isoformat())
+        right = bisect_right(dates, date.fromisoformat(body["end"]).isoformat()) - 1
+    else:
+        years = body.get("years", 0)
+        if type(years) is not int or years not in (0, 1, 3, 5):
+            raise QuoteError("请选择近一年、三年、五年或全部区间。")
+        target = date.fromisoformat(dates[-1]).replace(year=int(dates[-1][:4]) - years)
+        left = bisect_left(dates, target.isoformat()) if years else 0
+        right = len(dates) - 1
+    if not 0 <= left < right < len(dates):
+        raise QuoteError("所选日期没有足够的合成行情。")
+    start, end = dates[left], dates[right]
+    quote = dict(symbol=symbol, name="随机合成行情", currency="USD", provider="RANDMU · 合成日线",
+                 synthetic=True, seed=random_data.DEFAULT_SEED, cached=False, latest=dates[-1],
+                 close=float(records[right][5]), fetched="固定种子生成", payment_sources=[],
+                 benchmark_name=None, notes=[
+                     f"初始价格100；每日收盘收益均匀分布于 -{down}% 至 +{up}%；种子42",
+                     "合成周一至周五日线，非真实行情；成交量固定，零股息及拆股",
+                 ])
+    benchmark = None
+    if daily_benchmark(body):
+        benchmark = random_data.text(random_data.rows("RANDMU1D1", seed=random_data.DEFAULT_SEED+1)[:right+1], "RANDINDEX")
+        quote.update(benchmark_name="独立合成基准 RANDINDEX（±1%）", benchmark_provider="RANDMU · 合成日线")
+    return dict(body, prices=random_data.text(records[:right+1]), benchmark=benchmark,
+                start=start, end=end, _factors={}, _activity={}), quote, dates
+
+
 def prepare(body):
+    ticker = body.get("ticker")
+    if isinstance(ticker, str) and ticker.strip().upper().startswith(random_data.PREFIX):
+        return prepare_random(body)
     symbol, currency = normalize(body["ticker"])
     end_limit = cutoff(currency)
     return from_history(body, symbol, currency, end_limit, history(symbol, currency, end_limit))
