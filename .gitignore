@@ -1,6 +1,7 @@
 # Local prices, snapshots, reports and accounts must stay private.
 data/
 private/
+.codex-attachments/
 runs/
 results/
 artifacts/
@@ -21,6 +22,7 @@ artifacts/
 *.pem
 *.key
 *.pfx
+*.dpapi
 credentials*
 secrets*
 .venv*/

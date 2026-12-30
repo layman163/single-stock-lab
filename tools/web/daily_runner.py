@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import combinations
 import intraday
+import market_view
 import strategy_params
 from stocklab import __version__
 from stocklab.artifacts import digest, save
@@ -94,6 +95,10 @@ def run(folder, output, settings):
     )
     save(output, meta, books, [], None)
     combinations.write_decisions(output, params, decisions)
+    # Inter-process handoff in the disposable input folder. Only market.csv
+    # is retained in the published report.
+    with (folder / "chart.json").open("x", encoding="utf-8") as stream:
+        json.dump(market_view.snapshot(bars[dates[start]:]), stream, allow_nan=False)
 
 
 if __name__ == "__main__":

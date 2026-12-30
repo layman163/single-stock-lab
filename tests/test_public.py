@@ -1,5 +1,5 @@
 import unittest
-from tools.check_public import findings
+from tools.check_public import ROOT, VENDOR_SHA256, findings
 
 
 class PublicationTests(unittest.TestCase):
@@ -49,3 +49,12 @@ class PublicationTests(unittest.TestCase):
 
     def test_regular_source(self):
         self.assertEqual(findings("stocklab/market.py", b"def sample(): pass\n"), [])
+
+    def test_chart_distributions_require_exact_upstream_bytes(self):
+        for name in VENDOR_SHA256:
+            with self.subTest(name=name):
+                data = (ROOT / name).read_bytes()
+                self.assertEqual(findings(name, data), [])
+                self.assertTrue(findings(name, data + b"\n"))
+        self.assertTrue(findings("tools/web/static/features.js", b" " * 250_001))
+        self.assertTrue(findings("tools/web/static/vendor/other.js", b"sample"))

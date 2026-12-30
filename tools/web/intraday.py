@@ -20,6 +20,7 @@ from stocklab.market import Bar, read_market
 from stocklab.research import SCENARIOS, summarize
 import combinations
 import extra_signals
+import market_view
 import strategy_params
 import technical
 import minute_store
@@ -44,7 +45,8 @@ def make_bars(rows, daily, factors):
     lookup = {b.day: b for b in daily}
     result = []
     tr = 100.0
-    for i, (stamp, op, high, low, close, volume) in enumerate(rows):
+    for i, row in enumerate(rows):
+        stamp, op, high, low, close, volume = row[:6]
         d = stamp[:10]
         source = lookup[d]
         first = not i or rows[i - 1][0][:10] != d
@@ -282,7 +284,7 @@ def title(key, p, minute=True):
     return PERIOD_NAMES[key]
 
 
-def run(body, q, sessions, folder, output):
+def run(body, q, sessions, folder, output, *, chart=None):
     timeframe = body["timeframe"]
     minutes = minute_store.PERIODS[timeframe]
     start, end = body["start"], body["end"]
@@ -433,6 +435,10 @@ def run(body, q, sessions, folder, output):
         diagnostics=diagnostics,
         decisions=decisions,
     )
+    if chart is not None:
+        chart.update(market_view.snapshot(tape))
+        if provider in ("Alpaca SIP", "Alpaca IEX"):
+            chart["activity"] = [r[6] if len(r) > 6 else [None, None] for r in rows[offset:]]
     # Include exact OHLCV and action-adjusted input for audit and timestamp matching.
     save(output, {}, books, [], None)
     combinations.write_decisions(output, params, decisions)

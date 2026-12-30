@@ -106,6 +106,23 @@ class AlpacaTests(unittest.TestCase):
             self.assertEqual(call.kwargs["headers"]["APCA-API-KEY-ID"], KEYS[0])
             self.assertEqual(call.kwargs["headers"]["APCA-API-SECRET-KEY"], KEYS[1])
 
+    def test_trade_count_and_vwap_survive_corporate_actions(self):
+        self.replies(
+            bars(
+                dict(bar(FIRST), n=0, vw=None),
+                dict(bar("2024-03-11"), n=109, vw=100.66),
+                dict(bar(LAST), n=90, vw=100.18),
+            ),
+            actions(
+                forward_splits=[dict(symbol="AAPL", old_rate=1, new_rate=2, ex_date="2024-03-11")],
+                cash_dividends=[dict(symbol="AAPL", ex_date=LAST, currency="USD", rate=0.2)],
+            ),
+        )
+        rows, _, _ = self.load()
+        self.assertEqual([r[-1]["activity"] for r in rows], [[0, None], [109, 100.66], [90, 100.18]])
+        self.assertIn("hgcgContent", rows[1][-1])
+        self.assertIn("FHcontent", rows[2][-1])
+
     def test_reverse_split_and_no_unrequested_feed_switch(self):
         self.replies(
             bars(),

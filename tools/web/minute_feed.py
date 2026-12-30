@@ -23,7 +23,7 @@ def _sessions(first, final):
     }
 
 
-def _read(symbol, first, final, credentials, feed, minutes):
+def _read(symbol, first, final, credentials, feed, minutes, include_activity):
     # Delay is elapsed time, even across a DST transition.
     now = alpaca._now().astimezone(timezone.utc)
     cutoff = sip_cutoff(now) if feed == "sip" else now
@@ -87,10 +87,20 @@ def _read(symbol, first, final, credentials, feed, minutes):
             if not low <= min(op, close) <= max(op, close) <= high or int(volume) != volume:
                 raise AlpacaError("data")
             label = slot.isoformat(sep=" ", timespec="minutes")[:16]
+            details = [alpaca.activity(item)] if include_activity else []
             # Some symbols have no eligible trades in a half-hour. Keep actual
             # observations in their own bins, without filling gaps or crossing days.
             if rows and label == rows[-1][0]:
-                _, initial, peak, trough, _, count = rows[-1]
+                _, initial, peak, trough, _, count = rows[-1][:6]
+                if include_activity:
+                    old_n, old_vw = rows[-1][6]
+                    n, vw = details[0]
+                    # Do not silently treat a missing constituent as zero.
+                    details[0] = [
+                        old_n + n if old_n is not None and n is not None else None,
+                        (old_vw * count + vw * int(volume)) / (count + int(volume))
+                        if old_vw is not None and vw is not None else None,
+                    ]
                 rows[-1] = (
                     label,
                     initial,
@@ -98,16 +108,17 @@ def _read(symbol, first, final, credentials, feed, minutes):
                     min(trough, low),
                     close,
                     count + int(volume),
+                    *details,
                 )
             else:
-                rows.append((label, op, high, low, close, int(volume)))
+                rows.append((label, op, high, low, close, int(volume), *details))
     if not rows:
         raise AlpacaError("empty")
     return rows
 
 
-def load(symbol, start, last, credentials, feed, minutes):
-    """Inclusive date range, yielding (NY interval open, O, H, L, C, volume)."""
+def load(symbol, start, last, credentials, feed, minutes, *, include_activity=False):
+    """Regular-session OHLCV with optional [trade count, VWAP] for the web table."""
     alpaca._check_credentials(credentials)
     if (
         not isinstance(symbol, str)
@@ -118,7 +129,10 @@ def load(symbol, start, last, credentials, feed, minutes):
     ):
         raise AlpacaError("data")
     try:
-        return _read(symbol, alpaca._date(start), alpaca._date(last), credentials, feed, minutes)
+        return _read(
+            symbol, alpaca._date(start), alpaca._date(last), credentials, feed, minutes,
+            include_activity,
+        )
     except AlpacaError:
         raise
     except (ArithmeticError, ValueError, TypeError, KeyError, AttributeError, RecursionError):

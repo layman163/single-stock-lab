@@ -10,6 +10,7 @@ from threading import RLock, Lock
 import alpaca_feed
 import barstore
 import keystore
+import paper_backup
 
 _ENV = (
     ("APCA_API_KEY_ID", "APCA_API_SECRET_KEY"),
@@ -82,6 +83,7 @@ def status():
             source=_source,
             state=_state,
             message=_message,
+            paper_backup=paper_backup.availability(),
         )
 
 
@@ -103,7 +105,14 @@ def configure(request):
             _credentials, _feed, _source = None, None, "none"
             _state, _message, _retry_at = "missing", "", 0.0
             return status()
-        if action == "connect":
+        if action == "backup":
+            paper_backup.save(*_keys(request.get("key_id"), request.get("secret")))
+            return status()
+        if action == "restore":
+            if _credentials:
+                raise SettingsError("请先断开现有连接，再从 OneDrive 连接。")
+            creds, persist = _keys(*paper_backup.load()), False
+        elif action == "connect":
             if _source == "environment":
                 raise SettingsError("请在启动环境中更新密钥。")
             creds = _keys(request.get("key_id"), request.get("secret"))
@@ -124,7 +133,7 @@ def configure(request):
             raise SettingsError(_problem(exc)) from None
         if persist and (action == "connect" or feed != _feed):
             keystore.write(*creds, feed)
-        if action == "connect":
+        if action in ("connect", "restore"):
             _source = "keychain" if persist else "session"
         _credentials, _feed = creds, feed
         _state, _message, _retry_at = "verified", "", 0.0
@@ -179,13 +188,16 @@ def history(symbol, last):
                 feed = alpaca_feed.validate(creds)
                 _report(creds, feed)
             saved = barstore.get(symbol, feed)
-            if _recent(saved, last):
+            # Pre-activity caches are still a valid offline fallback. Re-fetch
+            # the full series once instead of splicing new fields into old bars.
+            legacy = saved and "activity" not in saved["rows"][0][-1]
+            if not legacy and _recent(saved, last):
                 return _view(symbol, saved, feed, True), ""
             if paused:
                 warning = message
             else:
                 start = "2016-01-01"
-                if saved:
+                if saved and not legacy:
                     # Re-read only the tail to capture late distributions or corrections.
                     start = max(
                         start,
@@ -194,6 +206,8 @@ def history(symbol, last):
                 rows, pay, note = alpaca_feed.load(symbol, start, last, creds, feed=feed)
                 if len(rows) < 2 and not saved:
                     return None, _ERRORS["empty"]
+                for row in rows:
+                    row[-1].setdefault("activity", [None, None])
                 barstore.update(
                     symbol, feed, rows, pay, note, last, replace_from=start if saved else None
                 )

@@ -97,6 +97,28 @@ class PhoneTests(unittest.TestCase):
             headers={"X-StockLab-Control": self.access.control},
         )[0]
 
+    def test_feature_dashboard_assets_and_local_api(self):
+        from feature_lab import Library
+
+        root = self.enterContext(TemporaryDirectory())
+        self.desktop.features = Library(root)
+        status, _, page = self.request("/?view=features", listener=self.desktop)
+        self.assertEqual(status, 200)
+        for asset in ("/features.css", "/echarts.min.js", "/features.js"):
+            self.assertIn(asset.encode(), page)
+            status, _, body = self.request(asset, listener=self.desktop)
+            self.assertEqual(status, 200)
+            self.assertTrue(body)
+        self.assertLess(page.index(b"/echarts.min.js"), page.index(b"/features.js"))
+        payload = {"action": "status", "symbol": "AAA"}
+        headers = {"X-StockLab-Features": "1"}
+        path = "/api/features"
+        self.assertEqual(self.request(path, listener=self.desktop, body=payload)[0], 403)
+        status, _, body = self.request(path, listener=self.desktop, body=payload, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["symbol"], "AAA")
+        self.assertEqual(self.request(path, cookie=self.login(), body=payload, headers=headers)[0], 403)
+
     def test_default_dashboard_does_not_enable_phone_pairing(self):
         with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as default:
             thread = Thread(target=default.serve_forever, args=(0.02,), daemon=True)
@@ -133,7 +155,7 @@ class PhoneTests(unittest.TestCase):
             self.assertEqual(self.request(path)[0], 401)
             status, _, body = self.request(path, method="HEAD")
             self.assertEqual((status, body), (401, b""))
-        for path in ("/api/run", "/api/validate", "/api/monitor"):
+        for path in ("/api/run", "/api/validate", "/api/monitor", "/api/observations"):
             self.assertEqual(self.request(path, body={})[0], 401)
         self.monitor.action.assert_not_called()
         self.monitor.snapshot.assert_not_called()
@@ -201,6 +223,14 @@ class PhoneTests(unittest.TestCase):
         self.assertEqual(status, 200)
         run = json.loads(data)
         self.assertIn("hold", run["meta"]["results"])
+        request = {"id": run["id"], "dataset": "short"}
+        self.assertEqual(self.request("/api/observations", body=request, cookie=cookie)[0], 400)
+        self.assertEqual(self.request(
+            "/api/observations", body=request, cookie=cookie, headers={"Origin": "http://localhost"}
+        )[0], 403)
+        market = f"/download/{run['id']}/market.csv"
+        self.assertEqual(self.request(market)[0], 401)
+        self.assertIn(b"trade_count,vwap", self.request(market, cookie=cookie)[2])
         path = f"/download/{run['id']}/report.zip"
         self.assertEqual(self.request(path)[0], 401)
         self.assertTrue(self.request(path, cookie=cookie)[2].startswith(b"PK"))

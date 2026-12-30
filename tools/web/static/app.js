@@ -279,7 +279,7 @@ function setBusy(value) {
   for(const id of ['fields','reset','libTab','alpacaButton']) $(id).disabled=value;
 }
 function stateKey() {
-  return JSON.stringify([source,source==='ticker'?ticker():null,intraday()?timeframe:'1Day',editor?.selected(selected),cap(),$('scenario').value,dates.get(),selected]);
+  return JSON.stringify([source,$('offlineDaily').checked,source==='ticker'?ticker():null,intraday()?timeframe:'1Day',editor?.selected(selected),cap(),$('scenario').value,dates.get(),selected]);
 }
 function dirty() {
   error();
@@ -338,6 +338,7 @@ function changePeriod(next){
   if(!Object.hasOwn(timeframes,next)||timeframe===next)return;
   const was=intraday();
   timeframe=next;
+  if(intraday())$('offlineDaily').checked=false;
   if(was!==intraday()&&(years!==null||customRange?.start===customRange?.end)){
     years=intraday()?60:3;customRange=null;
   }
@@ -915,7 +916,8 @@ function drawChart() {
     id, label:label(id), color:rules[id][1], values
   }));
   dispose?.();
-  dispose=window.drawLabChart($('plot'),{dates:data.dates,series,mode,initial:data.meta.initial_base,unit:resultMark(),timezone:resultZone()});
+  dispose=window.drawLabChart($('plot'),{dates:data.dates,series,mode,initial:data.meta.initial_base,
+    unit:resultMark(),timezone:resultZone(),market:data.chart});
 }
 $('legend').onclick=e=>{
   const b=e.target.closest('[data-series]'); if(!b)return;
@@ -982,6 +984,150 @@ function decisionText(f){
   return lead+(parts.length?' · '+parts.join('、'):'');
 }
 const perPage=12;
+// Observations stay bound to the last completed run, even if a new ticker
+// has been typed or another request finishes after this view is replaced.
+let marketKind='market', marketSets=new Map();
+const marketNumber=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:8});
+function setupMarket(){
+  marketKind='market';
+  marketSets=new Map();
+  const {chart,dates,meta}=data;
+  const ready=chart?.volumes?.length===dates.length;
+  document.querySelector('[data-table="market"]').hidden=!ready;
+  $('marketKinds').replaceChildren();
+  if(!ready)return;
+  const names={market:'K 线行情',...data.market_sources};
+  for(const [kind,name] of Object.entries(names)){
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.kind=kind;
+    button.textContent=name;
+    button.setAttribute('aria-pressed',String(kind===marketKind));
+    $('marketKinds').append(button);
+  }
+  const source=meta.quote?.provider||(meta.demo?'合成行情':'本地 CSV');
+  const columns=[['stamp',resultIntraday()?'当地时间':'交易日'],['volume','成交量（股）']];
+  let note='价格单位 '+resultUnit()+'，仅展示回测区间。';
+  if(chart.activity){
+    columns.push(['trade_count','市场成交笔数'],['vwap','VWAP']);
+    const counts=chart.activity.reduce((n,pair)=>n+(pair[0]!=null),0);
+    const averages=chart.activity.reduce((n,pair)=>n+(pair[1]!=null),0);
+    note+='成交笔数'+(counts===averages?'与 VWAP ':'')+'覆盖 '+fmt.format(counts)+' / '+fmt.format(dates.length)+' 根。';
+    if(counts!==averages)note+='VWAP 覆盖 '+fmt.format(averages)+' 根。';
+    if(meta.minutes===60)note+='小时 VWAP 按半小时成交量加权。';
+  }else if(meta.quote?.currency==='USD'){
+    note+='当前来源未提供成交笔数和 VWAP。';
+  }
+  columns.push(['open','开盘'],['high','最高'],['low','最低'],['close','收盘'],
+    ['split','拆股倍数'],['dividend','每股分红']);
+  marketSets.set('market',{columns,source,note,count:dates.length,at(index){
+    const i=dates.length-1-index;
+    const [o,c,l,h]=chart.candles[i];
+    return [dates[i],chart.volumes[i],...(chart.activity?.[i]||[]),o,h,l,c,...(chart.actions[i]||[1,0])];
+  }});
+}
+function marketFile(kind){
+  return '/download/'+data.id+'/'+kind+'.csv';
+}
+async function selectMarket(kind,retry=false){
+  const run=data, sets=marketSets;
+  marketKind=kind;page=0;sortKey=null;
+  $('tableWrap').scrollLeft=0;
+  if(sets.has(kind)&&!retry)return drawTable();
+  sets.set(kind,{loading:true});
+  drawTable();
+  try{
+    const item=await request('observations',{id:run.id,dataset:kind});
+    if(run!==data)return;
+    sets.set(kind,{...item,count:item.rows.length,at:i=>item.rows[i]});
+    if(item.rows.length){
+      const link=document.createElement('a');
+      link.href=marketFile(kind);link.download='';
+      link.innerHTML=icon('file');
+      link.append(document.createTextNode(data.market_sources[kind]));
+      const ext=document.createElement('span');
+      ext.textContent='CSV';link.append(ext);
+      $('exportMenu').append(link);
+    }
+  }catch(err){
+    sets.set(kind,{error:err.message});
+  }
+  if(run===data&&table==='market'&&marketKind===kind)drawTable();
+}
+$('marketKinds').onclick=e=>{
+  const b=e.target.closest('[data-kind]');
+  if(b)selectMarket(b.dataset.kind);
+};
+$('marketRetry').onclick=()=>selectMarket(marketKind,true);
+$('marketConnect').onclick=()=>openAlpaca();
+function drawMarketTable(){
+  const item=marketSets.get(marketKind);
+  const count=item?.count||0, name=data.market_sources[marketKind];
+  const bars=marketKind==='market';
+  $('filterWrap').hidden=true;
+  $('marketRetry').hidden=!item?.error;
+  $('marketConnect').hidden=!(bars&&localSettings&&data.meta.quote?.currency==='USD'&&!data.chart.activity);
+  for(const button of $('marketKinds').children){
+    button.setAttribute('aria-pressed',String(button.dataset.kind===marketKind));
+  }
+  const first=count&&!bars?item.rows[count-1][0].slice(0,10):'';
+  const last=count&&!bars?item.rows[0][0].slice(0,10):'';
+  const range=first?(first===last?first:first+' 至 '+last)+'。':'';
+  $('marketInfo').textContent=item?.loading?'正在获取'+name+'，可先查看其他表格…':
+    item?.error||[item.source,range+item.note].join(' · ');
+  $('marketInfo').title=item.fetched?'获取于 '+new Date(item.fetched).toLocaleString('zh-CN'):'';
+  $('downloadTable').disabled=!count;
+  $('pager').hidden=!count;
+  $('tableWrap').setAttribute('aria-busy',String(!!item?.loading));
+  $('tableWrap').scrollTop=0;
+  const el=$('dataTable');
+  el.replaceChildren();
+  if(!count){
+    if(!item.loading&&!item.error){
+      const td=el.createTBody().insertRow().insertCell();
+      td.className='empty';
+      td.textContent='所选区间内没有适用记录';
+    }
+    return;
+  }
+  const header=el.createTHead().insertRow();
+  const orderKey=sortKey||item.columns[0][0];
+  const descending=sortKey?desc:true;
+  for(const [key,text] of item.columns){
+    const th=document.createElement('th'), button=document.createElement('button');
+    const sorted=orderKey===key;
+    th.scope='col';
+    th.setAttribute('aria-sort',sorted?(descending?'descending':'ascending'):'none');
+    button.dataset.sort=key;button.type='button';
+    button.classList.toggle('sorted',sorted);
+    button.textContent=text;
+    button.insertAdjacentHTML('beforeend',icon(sorted?(descending?'down':'up'):'sort'));
+    th.append(button);header.append(th);
+  }
+  // A million-bar minute run should cost only a page of DOM and rows
+  // until the user explicitly requests a non-chronological sort.
+  const col=item.columns.findIndex(([key])=>key===orderKey);
+  if(col>0&&(item.orderKey!==orderKey||item.desc!==desc)){
+    const values=Array.from({length:count},(_,i)=>item.at(i)[col]);
+    item.order=Array.from(values.keys()).sort((i,j)=>{
+      const a=values[i],b=values[j];
+      if(a==null||b==null)return Number(a==null)-Number(b==null);
+      return (desc?-1:1)*(typeof a==='string'?a.localeCompare(b):a-b);
+    });
+    item.orderKey=orderKey;item.desc=desc;
+  }
+  const body=el.createTBody();
+  for(let n=page*perPage;n<Math.min(count,(page+1)*perPage);n++){
+    const idx=col>0?item.order[n]:descending?n:count-1-n;
+    const tr=body.insertRow();
+    for(const value of item.at(idx)){
+      const td=tr.insertCell();
+      td.textContent=value==null?'—':typeof value==='number'?marketNumber.format(value):value;
+      if(value!=null)td.title=String(value);
+    }
+  }
+  drawPager(count,bars?'根 K 线':'条记录');
+}
 function rowData(){
   let list;
   if(table==='summary')list=Object.entries(data.meta.results).map(([rule,obj])=>({rule,...obj}));
@@ -1019,6 +1165,10 @@ function tableCell(k,v) {
 }
 function drawTable(){
   if(!data)return;
+  $('marketTools').hidden=table!=='market';
+  $('tableWrap').classList.toggle('market-view',table==='market');
+  if(table==='market')return drawMarketTable();
+  $('tableWrap').removeAttribute('aria-busy');
   const columns=cols(), list=rowData(), paged=table==='fills';
   const rows=paged?list.slice(page*perPage,(page+1)*perPage):list;
   const header=columns.map(([key,text])=>{
@@ -1032,10 +1182,14 @@ function drawTable(){
   $('filterWrap').hidden=!paged;
   $('downloadTable').disabled=!rows.length;
   $('pager').hidden=!paged||!list.length;
-  if(paged){
-    const pages=Math.ceil(list.length/perPage);
-    $('pager').innerHTML=`<span>共 ${fmt.format(list.length)} 笔成交</span><div><button class="icon-btn" data-step="-1" aria-label="上一页" ${page===0?'disabled':''}>${icon('left')}</button>${page+1} / ${pages}<button class="icon-btn" data-step="1" aria-label="下一页" ${page+1>=pages?'disabled':''}>${icon('right')}</button></div>`;
-  }
+  if(paged)drawPager(list.length,'笔成交');
+}
+function drawPager(count,unit){
+  const pages=Math.ceil(count/perPage);
+  $('pager').innerHTML='<span>共 '+fmt.format(count)+' '+unit+'</span><div>'+
+    '<button class="icon-btn" data-step="-1" aria-label="上一页" '+(page===0?'disabled':'')+'>'+icon('left')+'</button>'+
+    (page+1)+' / '+pages+'<button class="icon-btn" data-step="1" aria-label="下一页" '+
+    (page+1>=pages?'disabled':'')+'>'+icon('right')+'</button></div>';
 }
 $('pager').onclick=e=>{
   const b=e.target.closest('[data-step]');if(!b||b.disabled)return;
@@ -1043,7 +1197,8 @@ $('pager').onclick=e=>{
 };
 $('dataTable').onclick=e=>{
   const b=e.target.closest('[data-sort]'); if(!b)return;
-  desc=sortKey===b.dataset.sort?!desc:true;
+  const defaultKey=table==='market'?marketSets.get(marketKind).columns[0][0]:null;
+  desc=sortKey===b.dataset.sort?!desc:!!sortKey||defaultKey!==b.dataset.sort;
   sortKey=b.dataset.sort; page=0;drawTable();
 };
 function showTable(key){
@@ -1058,6 +1213,12 @@ function showTable(key){
 all('[data-table]').forEach(b=>b.onclick=()=>showTable(b.dataset.table));
 $('fillFilter').onchange=()=>{page=0;drawTable();};
 $('downloadTable').onclick=()=>{
+  if(table==='market'){
+    const link=document.createElement('a');
+    link.href=marketFile(marketKind);link.download='';
+    document.body.append(link);link.click();link.remove();
+    return;
+  }
   const columns=cols(), rows=rowData();
   const header=columns.map(([k,v])=>v+(['terminal_base','price','fee','net'].includes(k)?' ('+resultUnit()+')':''));
   const lines=rows.map(r=>columns.map(([k])=>{
@@ -1090,6 +1251,7 @@ $('downloadTable').onclick=()=>{
 
 function displayResult(){
   const m=data.meta;
+  setupMarket();
   const q=m.quote;
   const keys=Object.keys(m.results);
   const minute=resultIntraday(), tf=timeframes[m.timeframe]||'日线';
@@ -1128,11 +1290,12 @@ function displayResult(){
   $('export').disabled=false;
   const files=[['report.zip','全部回测文件','ZIP'],['daily.csv',minute?'逐根 K 线账本':'每日账本','CSV'],['fills.csv','原始成交记录','CSV'],['cycles.csv','持仓周期明细','CSV'],['summary.json','汇总与参数','JSON']];
   if(minute)files.splice(1,0,['bars.csv','K 线行情与预热数据','CSV']);
+  if(data.chart?.volumes)files.splice(1,0,['market.csv','区间市场数据','CSV']);
   if(reports.length)files.splice(1,0,['decisions.csv','组合决策与成员仓位','CSV']);
   if(minute&&hasMarket(m.strategy_params,'bars')&&m.benchmark)files.splice(2,0,['benchmark.csv','同周期基准序列','CSV']);
   $('exportMenu').innerHTML=files.map(([file,text,type],i)=>`<a href="/download/${data.id}/${file}" download>${icon(i===0?'download':'file')}${text}<span>${type}</span></a>`).join('');
   $('changed').hidden=true;
-  drawChart();showTable('summary');
+  drawChart();showTable(table==='market'&&marketSets.has('market')?'market':'summary');
 }
 async function run(initial=false){
   if(working)return;
@@ -1152,6 +1315,7 @@ async function run(initial=false){
   try{
     const args=online?{ticker:ticker(),timeframe,...(years===null?dates.get():(intraday()?{days:years}:{years}))}:
       {...dates.get(),prices:fileMode?prices:null,benchmark:fileMode?benchmark:null};
+    if(online&&$('offlineDaily').checked)args.offline=true;
     const result=await request('run',{capital,rules:active,scenario:$('scenario').value,...args,strategy_params});
     if(!deepEqual(strategy_params,result.meta?.strategy_params))
       throw new Error('策略参数未正确生效，请重新启动网页版并刷新。');
@@ -1200,6 +1364,8 @@ function renderAlpaca(info) {
     '连接后，美股优先使用 Alpaca 的已收盘日线。未连接时仍可使用原行情源。';
   $('alpacaSaved').hidden=!info.configured;
   $('alpacaForm').hidden=info.configured;
+  $('paperSave').hidden=info.paper_backup!=='available';
+  $('paperBackup').hidden=info.configured||info.paper_backup!=='saved';
   $('alpacaConfirm').hidden=true;
   $('alpacaCancel').textContent=info.configured?'取消更换':'暂不连接';
   $('alpacaChange').hidden=$('alpacaRemove').hidden=info.source==='environment';
@@ -1256,14 +1422,15 @@ async function changeAlpaca(action){
   if(!localSettings||checking)return;
   checking=true;
   const body={action};
-  if(action==='connect'){
+  if(action==='connect'||action==='backup'){
     body.key_id=$('alpacaId').value.trim();
     body.secret=$('alpacaSecret').value.trim();
     body.remember=$('alpacaRemember').checked;
   }
   const controls=all('#alpacaPanel button,#alpacaPanel input');
   controls.forEach(el=>el.disabled=true);
-  alpacaNotice(action==='disconnect'?'正在断开连接…':'正在验证历史日线和公司行动接口…');
+  alpacaNotice(action==='disconnect'?'正在断开连接…':action==='backup'?
+    '正在加密并校验备份…':'正在验证历史日线和公司行动接口…');
   let updated=false;
   try{
     const result=await request('alpaca',body);
@@ -1279,12 +1446,15 @@ async function changeAlpaca(action){
   if(!updated)return;
   $('alpacaForm').reset();
   renderAlpaca(profile);
+  if(action==='backup'){alpacaNotice('已加密保存到 OneDrive/key 并通过解密校验。可点「从 OneDrive 连接」加载。');return;}
   if(action==='test'){alpacaNotice('日线和公司行动接口验证通过。');return;}
   closeAlpaca();
   notify(action==='disconnect'?'已断开 Alpaca，恢复原行情源':'Alpaca '+profile.feed.toUpperCase()+' 已连接');
   if(!working&&!editor?.watch&&source==='ticker'&&$('exchange').textContent==='美股'&&ticker())await run(true);
 }
 $('alpacaForm').onsubmit=e=>{e.preventDefault();changeAlpaca('connect');};
+$('alpacaBackup').onclick=()=>{if($('alpacaForm').reportValidity())changeAlpaca('backup');};
+$('alpacaRestore').onclick=()=>changeAlpaca('restore');
 $('alpacaTest').onclick=()=>changeAlpaca('test');
 $('alpacaForget').onclick=()=>changeAlpaca('disconnect');
 // Existing bookmarks for the retired view open the editable presets.
@@ -1317,6 +1487,14 @@ async function init(){
       timeframe=params.get('timeframe');
       if(intraday())years=['0','5','20','60'].includes(params.get('days'))?Number(params.get('days')):60;
     }
+    if(info.features&&localSettings){
+      $('featuresTab').hidden=$('offlineLine').hidden=false;
+      $('offlineDaily').checked=!intraday()&&params.get('offline')==='1';
+      $('offlineDaily').onchange=()=>{
+        if($('offlineDaily').checked&&intraday())changePeriod('1Day');
+        displayRules();dirty();
+      };
+    }
     const requested=params.get('rules');
     const comboColors=['#006c67','#774cce','#bb426f','#ac721b','#226aa6','#a14b31','#733998','#bc3e72','#127650','#937021'];
     info.combination.ids.forEach((id,i)=>{rules[id]=['策略组合 '+(i+1),comboColors[i],'我的组合'];});
@@ -1326,15 +1504,24 @@ async function init(){
       if(ids.every(id=>Object.hasOwn(rules,id)))selected=[...new Set(['hold',...ids.map(family)])];
     }
     editor=new StrategyEditor(info,params);
-    setSource('ticker');
-    watchUI=new WatchBoard();
+    setSource(params.get('source')==='demo'?'demo':'ticker');
+    if(info.monitoring===false){
+      $('watchTab').title='监控由原工作台运行';
+    }else watchUI=new WatchBoard();
     setBusy(false);
-    if(location.hash==='#monitor')watchUI.open();
+    if(params.get('view')==='features'&&!$('featuresTab').hidden){
+      $('loading').textContent='选择策略和行情后，点击「运行回测」查看结果';
+      $('featuresTab').click();
+    }else if(location.hash==='#monitor'&&watchUI)watchUI.open();
     else if(['#library','#combos'].includes(location.hash)){
       $('loading').textContent='选好策略和行情后，点击「运行回测」查看结果';
       library(true,location.hash==='#combos'?'我的组合':'');
     }else await run(true);
     if(location.hash==='#alpaca')openAlpaca();
+    else if(params.get('view')==='market'&&marketSets.has('market')){
+      showTable('market');
+      document.querySelector('.panel.data').scrollIntoView({block:'start'});
+    }
   }catch(err){
     setBusy(!editor);error(err.message);$('loading').textContent='请刷新页面重试';
   }

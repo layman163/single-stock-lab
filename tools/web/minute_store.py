@@ -26,7 +26,8 @@ class PeriodError(ValueError):
 
 def _validated(rows, permitted):
     previous = ""
-    for stamp, op, high, low, close, vol in rows:
+    for row in rows:
+        stamp, op, high, low, close, vol = row[:6]
         if (
             stamp <= previous
             or stamp[:10] not in permitted
@@ -49,7 +50,9 @@ def _fetch_us(symbol, start, last, minutes, feed):
     if paused:
         raise PeriodError("Alpaca 请求暂时受限，请稍后再试。")
     try:
-        return minute_feed.load(symbol, start, last, credentials, feed, minutes)
+        return minute_feed.load(
+            symbol, start, last, credentials, feed, minutes, include_activity=True
+        )
     except alpaca_feed.AlpacaError as exc:
         alpaca_local._report(credentials, feed, exc)
         if exc.kind == "empty":
@@ -76,15 +79,44 @@ def load(symbol, currency, days, timeframe, daily_provider):
                WHERE symbol=? AND feed=? AND minutes=? AND day BETWEEN ? AND ? ORDER BY day""",
             (*key, days[0], days[-1]),
         ):
-            rows = [(r[0], *map(Decimal, r[1:5]), r[5]) for r in json.loads(prices)]
+            rows = [(r[0], *map(Decimal, r[1:5]), *r[5:]) for r in json.loads(prices)]
             found[day] = (provider, note, fetched, rows)
         missing = [day for day in days if day not in found]
+        # Fetch required prices before attempting optional legacy enrichment:
+        # a transient failure of the latter must not prevent a valid backtest.
+        if us and missing:
+            new_rows = _fetch_us(
+                symbol, missing[0], missing[-1], minutes, daily_provider.split()[-1].lower()
+            )
+            _validated(new_rows, set(days))
+        # A pre-upgrade cache contains six fields. Keep it if the one-time
+        # refresh is unavailable. A missing optional observation is not zero.
+        legacy = us and [d for d in days if d in found and len(found[d][3][0]) == 6]
+        if legacy:
+            try:
+                enriched = _fetch_us(
+                    symbol, legacy[0], legacy[-1], minutes, daily_provider.split()[-1].lower()
+                )
+                _validated(enriched, set(days))
+            except PeriodError:
+                enriched = []
+            # A new quote must match the original price and volume exactly.
+            # Do not revise cached prices while adding observational columns.
+            extras = {r[:6]: r[6] for r in enriched if len(r) == 7}
+            for day in legacy:
+                old = found[day][3]
+                if not extras or not any(r in extras for r in old):
+                    continue
+                upgraded = [(*r, extras.get(r, [None, None])) for r in old]
+                found[day] = (*found[day][:3], upgraded)
+                db.execute(
+                    "UPDATE intraday SET prices=? WHERE symbol=? AND feed=? AND minutes=? AND day=?",
+                    (json.dumps(upgraded, default=str, separators=(",", ":")), *key, day),
+                )
         fresh = False
         if missing:
             if us:
-                rows = _fetch_us(
-                    symbol, missing[0], missing[-1], minutes, daily_provider.split()[-1].lower()
-                )
+                rows = new_rows
                 provider, note = daily_provider, ""
             else:
                 try:
@@ -98,9 +130,11 @@ def load(symbol, currency, days, timeframe, daily_provider):
                         else "此市场的分钟行情暂不可用，请稍后重试。"
                     )
                     raise PeriodError(msg) from None
-            _validated(rows, set(days))
+                _validated(rows, set(days))
             fetched = datetime.now().astimezone().isoformat(timespec="seconds")
             for day, items in groupby(rows, key=lambda x: x[0][:10]):
+                if us and day in found:
+                    continue
                 bars = list(items)
                 db.execute(
                     "INSERT OR REPLACE INTO intraday VALUES(?,?,?,?,?,?,?,?)",

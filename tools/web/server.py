@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import find_spec
 from pathlib import Path
 from threading import BoundedSemaphore
 
@@ -23,6 +24,7 @@ from stocklab.research import SCENARIOS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import marketdata
+import market_view
 import alpaca_local
 import keystore
 import intraday
@@ -46,6 +48,9 @@ ASSETS = {
     "/combinations.js": ("combinations.js", "application/javascript"),
     "/combinations.css": ("combinations.css", "text/css"),
     "/chart.js": ("chart.js", "application/javascript"),
+    "/echarts.min.js": ("vendor/echarts/echarts.min.js", "application/javascript"),
+    "/features.js": ("features.js", "application/javascript"),
+    "/features.css": ("features.css", "text/css"),
     "/style.css": ("style.css", "text/css"),
 }
 REPORTS = {"daily.csv": "text/csv", "fills.csv": "text/csv", "summary.json": "application/json"}
@@ -53,6 +58,7 @@ RUN_ID = r"[0-9]{8}-[0-9]{6}-[0-9a-f]{24}"
 MAX_BODY = 16 * 1024 * 1024
 MAX_FILE = 5 * 1024 * 1024
 SLOTS = BoundedSemaphore(2)
+OBSERVATION_SLOTS = BoundedSemaphore(3)
 
 
 class Invalid(ValueError):
@@ -178,7 +184,12 @@ def read_result(folder, run_id):
     return dict(meta=meta, dates=dates, curves=curves, id=run_id, fills=fills)
 
 
-def run(body):
+def run(body, *, library=None):
+    if body.get("offline") and (
+        library is None or not body.get("ticker") or body.get("timeframe", "1Day") != "1Day"
+        or marketdata.daily_benchmark(body)
+    ):
+        raise Invalid("本地快照仅支持单只股票日线，请取消需要基准的策略。")
     # Validate before fetching quotes. Publish a complete report atomically.
     quote = None
     config = settings(body)
@@ -191,7 +202,12 @@ def run(body):
         if body.get("prices") is not None or body.get("benchmark") is not None:
             raise Invalid("不能同时提交股票代码与 CSV。")
         try:
-            body, quote, sessions = marketdata.load(body)
+            if body.get("offline"):
+                from feature_lab.jobs import offline
+                body, quote, sessions = offline(library.store, body)
+                quote["offline"] = True
+            else:
+                body, quote, sessions = marketdata.load(body)
         except marketdata.QuoteError as exc:
             raise Invalid(str(exc)) from exc
     RUNS.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -200,8 +216,9 @@ def run(body):
         output = Path(staging) / "result"
         write_inputs(body, Path(inputs), config)
         if minute_mode:
+            chart = {}
             try:
-                raw_meta = intraday.run(body, quote, sessions, Path(inputs), output)
+                raw_meta = intraday.run(body, quote, sessions, Path(inputs), output, chart=chart)
             except minute_store.PeriodError as exc:
                 raise Invalid(str(exc)) from None
             except (ValueError, ArithmeticError, RuntimeError) as exc:
@@ -223,7 +240,9 @@ def run(body):
             if proc.returncode:
                 detail = proc.stderr.partition("stocklab: error: ")[2].strip()
                 raise Invalid(explain(detail))
+            chart = json.loads((Path(inputs) / "chart.json").read_text(encoding="utf-8"))
         result = read_result(output, run_id)
+        result["chart"] = chart
         result["meta"].update(timeframe=timeframe, bar_count=len(result["dates"]))
         result["meta"].setdefault("session_count", len(result["dates"]))
         if quote is not None:
@@ -251,12 +270,43 @@ def run(body):
                         if key.endswith("_usd"):
                             obj[key[:-3] + meta["currency"].lower()] = obj.pop(key)
             result["sessions"] = sessions
+        market_view.attach(output, result, body)
         (output / "summary.json").write_text(
             json.dumps(result["meta"], ensure_ascii=False, indent=2, allow_nan=False),
             encoding="utf-8",
         )
         output.rename(RUNS / run_id)
         return result
+
+
+def observations(body):
+    """Bind the optional public lookup to the already completed ticker run."""
+    import public_data
+
+    run_id, dataset = body.get("id"), body.get("dataset")
+    if (
+        not isinstance(run_id, str) or not re.fullmatch(RUN_ID, run_id)
+        or not isinstance(dataset, str) or set(body) != {"id", "dataset"}
+    ):
+        raise Invalid("请从已完成的回测中选择市场数据。")
+    folder = RUNS / run_id
+    path = folder / "summary.json"
+    if folder.is_symlink() or path.is_symlink() or not path.is_file():
+        raise Invalid("未找到本次回测，请重新运行。")
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    q = meta.get("quote")
+    if (
+        not q or meta.get("demo") or q["symbol"] != meta["symbol"]
+        or dataset not in market_view.sources(q)
+        or marketdata.normalize(q["symbol"]) != (q["symbol"], q["currency"])
+    ):
+        raise Invalid("此回测没有对应的在线数据。")
+    try:
+        return public_data.load(
+            folder, dataset, q, iso(meta["start"]), iso(meta["end"])
+        )
+    except public_data.Unavailable as exc:
+        raise Invalid(str(exc)) from None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -316,7 +366,7 @@ class Handler(BaseHTTPRequestHandler):
         if folder.is_symlink() or not folder.is_dir():
             raise FileNotFoundError
         files = {key: folder / key for key in REPORTS}
-        for extra in ("bars.csv", "benchmark.csv", "cycles.csv", "decisions.csv"):
+        for extra in ("bars.csv", "benchmark.csv", "cycles.csv", "decisions.csv", *sorted(market_view.FILES)):
             if (folder / extra).is_file():
                 files[extra] = folder / extra
         if any(path.is_symlink() or not path.is_file() for path in files.values()):
@@ -354,6 +404,8 @@ class Handler(BaseHTTPRequestHandler):
                         app="single-stock-lab",
                         version=__version__,
                         tickers=True,
+                        features=getattr(self.server, "features", None) is not None,
+                        monitoring=getattr(self.server, "monitor", None) is not None,
                         mac_keychain=sys.platform == "darwin",
                         strategy_schema=strategy_params.SCHEMA,
                         combination=strategy_params.COMBINATION,
@@ -362,6 +414,8 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 )
             if path == "/api/monitor":
+                if getattr(self.server, "monitor", None) is None:
+                    return self.respond({"error": "本次仅运行回测工作台。"}, 404)
                 if self.headers.get("X-StockLab-Monitor") != "1":
                     return self.respond({"error": "请从本机工作台访问监控。"}, 403)
                 return self.respond(self.server.monitor.snapshot())
@@ -392,8 +446,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.respond({"error": "仅允许本机同源访问。"}, 403)
         path = self.path.partition("?")[0]
-        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor"):
+        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor", "/api/observations", "/api/features"):
             return self.respond({"error": "接口不存在。"}, 404)
+        if path == "/api/features" and (
+            self.headers.get("Origin") != "http://" + self.headers["Host"]
+            or self.headers.get("X-StockLab-Features") != "1" or self.path != path
+        ):
+            return self.respond({"error": "请从本机工作台管理特征库。"}, 403)
+        if path == "/api/observations" and (
+            self.headers.get("Origin") != "http://" + self.headers["Host"] or self.path != path
+        ):
+            return self.respond({"error": "请从回测工作台获取市场数据。"}, 403)
         if path == "/api/monitor" and (
             self.headers.get("Origin") != "http://" + self.headers["Host"]
             or self.headers.get("X-StockLab-Monitor") != "1"
@@ -416,15 +479,34 @@ class Handler(BaseHTTPRequestHandler):
         ):
             return self.respond({"error": "请提供有效的请求长度。"}, 400)
         size = int(sizes[0])
-        if size > {"/api/alpaca": 4096, "/api/monitor": 65536}.get(path, MAX_BODY):
+        if size > {"/api/alpaca": 4096, "/api/monitor": 65536, "/api/observations": 512,
+                   "/api/features": 1024}.get(path, MAX_BODY):
             return self.respond({"error": "请求超过 16 MiB，请缩小 CSV 文件。"}, 413)
-        if not SLOTS.acquire(blocking=False):
+        slots = OBSERVATION_SLOTS if path in ("/api/observations","/api/features") else SLOTS
+        if not slots.acquire(blocking=False):
+            if path == "/api/observations":
+                return self.respond({"error": "已有多项市场数据在加载，请稍后重试。"}, 429)
             return self.respond({"error": "已有回测运行中，请稍后重试。"}, 429)
         try:
             obj = json.loads(self.rfile.read(size).decode("utf-8"))
             if not isinstance(obj, dict):
                 raise Invalid("请提供有效的参数。")
+            library = getattr(self.server, "features", None)
+            if path == "/api/features":
+                if library is None:
+                    return self.respond({"error": "本次未启用特征库。"}, 404)
+                try:
+                    result = library.action(obj)
+                except (ValueError, TypeError, KeyError):
+                    raise Invalid("请检查股票代码和所选数据表。") from None
+                if isinstance(result, bytes):
+                    return self.send_bytes(result, "text/csv; charset=utf-8", name=obj["table"]+".csv")
+                return self.respond(result)
+            if path == "/api/observations":
+                return self.respond(observations(obj))
             if path == "/api/monitor":
+                if getattr(self.server, "monitor", None) is None:
+                    return self.respond({"error": "本次仅运行回测工作台。"}, 404)
                 try:
                     self.respond(self.server.monitor.action(obj))
                 except minute_store.PeriodError as exc:
@@ -438,7 +520,12 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     obj.clear()
                 return
-            self.respond(run(obj) if path == "/api/run" else validate(obj))
+            if path == "/api/run":
+                result = run(obj, library=library)
+                if library and obj.get("ticker") and not obj.get("offline"):
+                    library.enqueue(obj["ticker"])
+                return self.respond(result)
+            self.respond(validate(obj))
         except Invalid as exc:
             self.respond({"error": str(exc)}, 400)
         except (ValueError, RecursionError):
@@ -450,20 +537,41 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.respond({"error": "无法处理本地文件，请检查目录权限与磁盘空间。"}, 500)
         finally:
-            SLOTS.release()
+            slots.release()
+
+
+def start_features():
+    if not find_spec("duckdb"):
+        print("特征库缺少 DuckDB，请更新 web 依赖。", flush=True)
+        return None
+    from feature_lab import Library
+    return Library().start()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Single Stock Lab · 本机网页版")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--restore-paper", action="store_true",
+                        help="仅本次启动时从已有加密备份连接 Alpaca 行情")
+    parser.add_argument("--backtest-only", action="store_true", help="仅运行回测，不启动监控任务")
     options = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", options.port), Handler) as server:
-        server.monitor = monitor_service.WatchService()
-        server.monitor.start()
+        if options.restore_paper and not alpaca_local.status()["configured"]:
+            try:
+                alpaca_local.configure({"action": "restore"})
+            except (alpaca_local.SettingsError, keystore.KeyStoreError):
+                print("Alpaca 未连接，仍可使用本地快照。", flush=True)
+        server.features = start_features()
+        server.monitor = None if options.backtest_only else monitor_service.WatchService()
+        if server.monitor:
+            server.monitor.start()
         print(f"Single Stock Lab · http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
-            server.monitor.close()
+            if server.features:
+                server.features.close()
+            if server.monitor:
+                server.monitor.close()

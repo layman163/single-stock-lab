@@ -132,6 +132,18 @@ def _number(value):
     return d
 
 
+def activity(item):
+    """Optional observation fields. A bad/missing field must not drop a price bar."""
+    count = item.get("n")
+    if type(count) is not int or not 0 <= count < 2**53:
+        count = None
+    try:
+        average = float(_number(item.get("vw")))
+    except (AlpacaError, ArithmeticError, ValueError, TypeError):
+        average = None
+    return [count, average]
+
+
 def _now():
     return datetime.now(_NY)
 
@@ -179,7 +191,10 @@ def _bars(symbol, first, last, credentials, feed, now):
                 or (rows and rows[-1][0] >= day.isoformat())
             ):
                 raise AlpacaError("data")
-            rows.append((day.isoformat(), op, high, low, close, int(volume), {}))
+            # The per-day metadata is already stored losslessly in the local cache.
+            # Only corporate action fields are passed into the accounting engine.
+            fields = {"activity": activity(item)} if "n" in item or "vw" in item else {}
+            rows.append((day.isoformat(), op, high, low, close, int(volume), fields))
     if len(rows) < 2:
         raise AlpacaError("empty")
     return rows

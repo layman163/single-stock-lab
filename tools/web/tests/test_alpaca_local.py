@@ -91,6 +91,20 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(market.history(*args[:2], "2025-02-03", args[2])[3], "original")
         self.remote.assert_not_called()
 
+    def test_old_daily_cache_refreshes_once_and_keeps_activity(self):
+        self.connect()
+        end = "2025-02-03"
+        old, pay, note = self.provider("AAPL", "2025-01-02", end, SAMPLE, "sip")
+        barstore.update("AAPL", "sip", old, pay, note, end)
+        enriched = [(*row[:-1], {"activity": [123, 10.5]}) for row in old]
+        self.remote.side_effect = None
+        self.remote.return_value = (enriched, pay, note)
+        for _ in range(2):
+            _, rows, *_ = market.history("AAPL", "USD", end)
+            self.assertEqual(rows, enriched)
+        self.remote.assert_called_once()
+        self.assertEqual(self.remote.call_args.args[1], "2016-01-01")
+
     def test_auth_failure_does_not_replace_working_key(self):
         self.connect(True)
         keystore.write.assert_called_once_with(*SAMPLE, "sip")

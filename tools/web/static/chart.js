@@ -163,7 +163,7 @@
     }
   }
 
-  window.drawLabChart = function (root, { dates, series, mode, initial, unit = "$", timezone = "" }) {
+  window.drawLabChart = function (root, { dates, series, mode, initial, unit = "$", timezone = "", market }) {
     root.replaceChildren();
     if (!dates.length || !series.length) {
       const empty = element("div", root, {
@@ -222,6 +222,11 @@
     const dateText = element("span", heading, { fontWeight: "600" });
     const metric = element("span", heading, { color: "#acb8cc", fontSize: "11px" });
     metric.textContent = title;
+    const activity = element("div", tip, {
+      color: "#c0e8df", lineHeight: "16px", marginBottom: "6px", whiteSpace: "normal"
+    });
+    activity.hidden = !market?.volumes;
+    const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 8 });
     const body = element("div", tip, {
       display: "grid", gridAutoFlow: "column", columnGap: "16px"
     });
@@ -266,6 +271,15 @@
       dateText.textContent = day.slice(0, 4) + "年" + Number(day.slice(5, 7)) + "月"
                              + Number(day.slice(8, 10)) + "日" + time;
       const readout = [dateText.textContent];
+      if (market?.volumes) {
+        const [count, vwap] = market.activity?.[index] || [];
+        activity.textContent = [
+          "成交量 " + number.format(market.volumes[index]),
+          count != null ? number.format(count) + " 笔" : "",
+          vwap != null ? "VWAP " + number.format(vwap) : ""
+        ].filter(Boolean).join(" · ");
+        readout.push(activity.textContent);
+      }
       lines.forEach(({ values, color, label }, i) => {
         const value = values[index];
         dot(active, px, y(value), color, 4);
@@ -363,11 +377,12 @@
       }
       for (const { values, color } of lines) dot(ctx, x(end), y(values[end]), color, 3.7);
 
-      const columns = lines.length * 22 + 50 > height ? 2 : 1;
+      const overhead = 50 + (activity.hidden ? 0 : width < 350 ? 38 : 22);
+      const columns = lines.length * 22 + overhead > height ? 2 : 1;
       const rows = Math.ceil(lines.length / columns);
       const dense = columns > 1 && width < 420;
       body.style.gridTemplateRows = 'repeat(' + rows + ', ' +
-        Math.max(15, Math.min(23, Math.floor((height - 48) / rows))) + 'px)';
+        Math.max(15, Math.min(23, Math.floor((height - overhead) / rows))) + 'px)';
       body.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';
       body.style.columnGap = dense ? "8px" : "16px";
       tip.style.fontSize = dense ? "10px" : "12px";
