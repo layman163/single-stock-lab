@@ -55,7 +55,7 @@ class MarketViewTests(unittest.TestCase):
         return server.run(self.request)
 
     def same_books(self, a, b):
-        for key in ("candles", "volumes", "actions"):
+        for key in ("candles", "volumes", "actions", "rows"):
             self.assertEqual(a["chart"][key], b["chart"][key])
         self.assertEqual(a["curves"], b["curves"])
         self.assertEqual(a["fills"], b["fills"])

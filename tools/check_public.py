@@ -31,11 +31,13 @@ ROOT_FILES = {
     "tools/web/static/style.css",
     "tools/web/static/app.js",
     "tools/web/static/chart.js",
+    "tools/web/static/signals.js",
     "tools/web/static/features.js",
     "tools/web/static/features.css",
     "tools/web/static/vendor/echarts/LICENSE",
     "tools/web/static/vendor/echarts/NOTICE",
     "tools/web/static/vendor/echarts/licenses/LICENSE-d3",
+    "tools/web/static/vendor/simple-statistics/LICENSE",
     "tools/web/static/parameters.js",
     "tools/web/static/combinations.css",
     "tools/web/static/combinations.js",
@@ -46,6 +48,8 @@ ROOT_FILES = {
 VENDOR_SHA256 = {
     "tools/web/static/vendor/echarts/echarts.min.js":
         "b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0",
+    "tools/web/static/vendor/simple-statistics/simple-statistics.min.js":
+        "def2ecb8f7ab1e137d630ceb97ca1ecb6ce0543843e15a951965d8d166a69b24",
 }
 SOURCE_DIRS = {"stocklab", "examples", "tools", "tests"}
 PATTERNS = {

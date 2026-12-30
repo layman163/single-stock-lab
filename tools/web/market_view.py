@@ -26,19 +26,6 @@ def sources(quote):
     return public
 
 
-def snapshot(tape):
-    """View of the same visible bars used by the ledger, with no warm-up rows."""
-    return dict(
-        candles=[[bar.op, bar.close, bar.low, bar.high] for bar in tape],
-        volumes=[bar.volume for bar in tape],
-        actions={
-            str(i): [bar.split, bar.dividend]
-            for i, bar in enumerate(tape)
-            if bar.split != 1 or bar.dividend
-        },
-    )
-
-
 def _clean(pair, factor):
     if not isinstance(pair, (list, tuple)) or len(pair) != 2:
         return [None, None]

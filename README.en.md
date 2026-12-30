@@ -12,6 +12,8 @@ Run `python -m pip install -e ".[web]"` in a dedicated Python 3.11+ environment,
 
 The Chinese-language dashboard adds online quotes, intraday comparisons, per-strategy settings, and local simulated trade alerts. The dashboard includes 24 rules in 20 groups. [Saved combinations](docs/web-strategies.md) support unanimous, any-member, threshold and weighted decisions. It never places orders. The CLI remains usable offline. See the [local setup and data guide](docs/local-web.md) for provider coverage, credential storage, and monitoring limitations.
 
+After starting the dashboard, open the [synthetic candlestick example](http://127.0.0.1:8765/?source=demo&view=signals&rules=ma200,macd,rsi,band,cmf) to compare synchronized bar-close signals. The selected range controls pairwise correlation. The app bundles ECharts and simple-statistics locally. Install `.[web,research]` to enable TA-Lib for seven technical rules in web backtests. Alerts continue to use the built-in calculations.
+
 The [market data tab](docs/local-web.md#市场数据与导出) exports the bars in the selected interval and optional market disclosures to CSV. Alpaca adds trade counts, VWAP, and end-of-session trade and quote samples. These observations do not change order decisions. On Windows, you can explicitly save a Paper Trading key pair to OneDrive using current-user DPAPI encryption and reconnect from that backup.
 
 The [local feature library](docs/feature-library.md) stores scheduled updates in Parquet for offline daily backtests and CSV export. US overnight, pre-market and after-hours bars are available separately, subject to data entitlements.

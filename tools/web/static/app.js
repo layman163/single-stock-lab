@@ -279,7 +279,7 @@ function setBusy(value) {
   for(const id of ['fields','reset','libTab','alpacaButton']) $(id).disabled=value;
 }
 function stateKey() {
-  return JSON.stringify([source,$('offlineDaily').checked,source==='ticker'?ticker():null,intraday()?timeframe:'1Day',editor?.selected(selected),cap(),$('scenario').value,dates.get(),selected]);
+  return JSON.stringify([source,$('offlineDaily').checked,source==='ticker'?ticker():null,intraday()?timeframe:'1Day',editor?.selected(selected),cap(),$('scenario').value,$('indicators').value,dates.get(),selected]);
 }
 function dirty() {
   error();
@@ -319,6 +319,10 @@ function scenarioNote(){
 }
 $('scenario').onchange=()=>{
   scenarioNote();
+  dirty();
+};
+$('indicators').onchange=()=>{
+  $('indicatorNote').hidden=$('indicators').value!=='talib';
   dirty();
 };
 $('capital').onfocus=()=>{ $('capital').value=$('capital').value.replaceAll(',',''); $('capital').select(); };
@@ -443,6 +447,7 @@ $('drop').ondrop=e=>{
 };
 $('reset').onclick=()=>{
   selected=[...defaults]; $('capital').value='10,000'; $('scenario').value='base';
+  $('indicators').value='builtin'; $('indicators').onchange();
   $('scenario').onchange(); prices=imported=rangeInFile=null;
   $('fileLabel').textContent='选择或拖入行情 CSV';
   if(benchmark)clearBench();
@@ -910,14 +915,22 @@ $('csvHelp').onclick=()=>guide(true);
 $('closeGuide').onclick=()=>$('guide').close();
 $('guide').addEventListener('click',e=>{if(e.target===$('guide'))$('guide').close();});
 
+let signalState;
 function drawChart() {
   if(!data)return;
+  dispose?.();
+  const signals=mode==='signals';
+  $('chartTitle').textContent=signals?'价格与信号':'策略表现';
+  $('plot').hidden=$('legend').hidden=signals;
+  $('signalPanel').hidden=$('signalKey').hidden=!signals;
+  if(signals){
+    dispose=window.drawSignalChart(data,signalState,resultMark(),resultZone());
+    return;
+  }
   const series=Object.entries(data.curves).filter(([id])=>!hidden.has(id)).map(([id,values])=>({
     id, label:label(id), color:rules[id][1], values
   }));
-  dispose?.();
-  dispose=window.drawLabChart($('plot'),{dates:data.dates,series,mode,initial:data.meta.initial_base,
-    unit:resultMark(),timezone:resultZone(),market:data.chart});
+  dispose=window.drawLabChart($('plot'),{dates:data.dates,series,mode,initial:data.meta.initial_base,unit:resultMark(),timezone:resultZone()});
 }
 $('legend').onclick=e=>{
   const b=e.target.closest('[data-series]'); if(!b)return;
@@ -1252,6 +1265,7 @@ $('downloadTable').onclick=()=>{
 function displayResult(){
   const m=data.meta;
   setupMarket();
+  signalState={hidden:new Set()};
   const q=m.quote;
   const keys=Object.keys(m.results);
   const minute=resultIntraday(), tf=timeframes[m.timeframe]||'日线';
@@ -1283,7 +1297,8 @@ function displayResult(){
   }
   const note=m.scenario==='base'?'':`<span>${$('scenario').selectedOptions[0].textContent}</span>`;
   const nBars=minute?`<span>${fmt.format(m.bar_count)} 根 K 线</span>`:'';
-  $('subline').innerHTML=`<span>${m.start===m.end?m.start:m.start+' 至 '+m.end}</span><span>${fmt.format(m.session_count||data.dates.length)} 个交易日</span>${nBars}<span class="initial">初始资金 ${resultMark()}${fmt.format(m.initial_base)}</span>${note}`;
+  const engine=m.indicators==='talib'?'<span title="适用技术策略使用 TA-Lib 计算">TA-Lib</span>':'';
+  $('subline').innerHTML=`<span>${m.start===m.end?m.start:m.start+' 至 '+m.end}</span><span>${fmt.format(m.session_count||data.dates.length)} 个交易日</span>${nBars}<span class="initial">初始资金 ${resultMark()}${fmt.format(m.initial_base)}</span>${engine}${note}`;
   hidden.clear();
   $('legend').innerHTML=keys.map(id=>`<button data-series="${id}" aria-pressed="true" title="显示或隐藏${label(id)}">${dot(id)}${label(id)}</button>`).join('');
   $('fillFilter').innerHTML='<option value="">全部策略</option>'+keys.map(id=>`<option value="${id}">${label(id)}</option>`).join('');
@@ -1316,7 +1331,10 @@ async function run(initial=false){
     const args=online?{ticker:ticker(),timeframe,...(years===null?dates.get():(intraday()?{days:years}:{years}))}:
       {...dates.get(),prices:fileMode?prices:null,benchmark:fileMode?benchmark:null};
     if(online&&$('offlineDaily').checked)args.offline=true;
-    const result=await request('run',{capital,rules:active,scenario:$('scenario').value,...args,strategy_params});
+    const indicators=$('indicators').value;
+    const result=await request('run',{capital,rules:active,scenario:$('scenario').value,indicators,...args,strategy_params});
+    if(!result.chart||result.meta?.indicators!==indicators)
+      throw new Error('图表或指标版本不一致，请重启网页版并刷新。');
     if(!deepEqual(strategy_params,result.meta?.strategy_params))
       throw new Error('策略参数未正确生效，请重新启动网页版并刷新。');
     if(online){
@@ -1495,6 +1513,12 @@ async function init(){
         displayRules();dirty();
       };
     }
+    if(info.talib){
+      const option=$('indicators').querySelector('[value="talib"]');
+      option.disabled=false;
+      option.textContent='TA-Lib';
+    }
+    if(params.get('view')==='signals')document.querySelector('[data-mode="signals"]').click();
     const requested=params.get('rules');
     const comboColors=['#006c67','#774cce','#bb426f','#ac721b','#226aa6','#a14b31','#733998','#bc3e72','#127650','#937021'];
     info.combination.ids.forEach((id,i)=>{rules[id]=['策略组合 '+(i+1),comboColors[i],'我的组合'];});

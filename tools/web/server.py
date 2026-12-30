@@ -19,6 +19,7 @@ from threading import BoundedSemaphore
 
 from stocklab import __version__
 from stocklab.demo import generate
+from stocklab.indicators import INDICATORS, talib_modules
 from stocklab.market import FIELDS, iso, read_market
 from stocklab.research import SCENARIOS
 
@@ -48,9 +49,14 @@ ASSETS = {
     "/combinations.js": ("combinations.js", "application/javascript"),
     "/combinations.css": ("combinations.css", "text/css"),
     "/chart.js": ("chart.js", "application/javascript"),
-    "/echarts.min.js": ("vendor/echarts/echarts.min.js", "application/javascript"),
+    "/signals.js": ("signals.js", "application/javascript"),
     "/features.js": ("features.js", "application/javascript"),
     "/features.css": ("features.css", "text/css"),
+    "/echarts.min.js": ("vendor/echarts/echarts.min.js", "application/javascript"),
+    "/simple-statistics.min.js": (
+        "vendor/simple-statistics/simple-statistics.min.js",
+        "application/javascript",
+    ),
     "/style.css": ("style.css", "text/css"),
 }
 REPORTS = {"daily.csv": "text/csv", "fills.csv": "text/csv", "summary.json": "application/json"}
@@ -131,7 +137,15 @@ def settings(body):
         params = strategy_params.resolve(body, rules)
     except minute_store.PeriodError as exc:
         raise Invalid(str(exc)) from None
-    return dict(capital=capital, scenario=scenario, strategy_params=params)
+    indicators = body.get("indicators", "builtin")
+    if indicators not in INDICATORS:
+        raise Invalid("请选择内置或 TA-Lib 指标。")
+    if indicators == "talib":
+        try:
+            talib_modules()
+        except (RuntimeError, ValueError) as exc:
+            raise Invalid("TA-Lib 不可用，请安装 research 依赖并重启服务，或改用内置指标。") from exc
+    return dict(capital=capital, scenario=scenario, strategy_params=params, indicators=indicators)
 
 
 def write_inputs(body, folder, config):
@@ -407,6 +421,7 @@ class Handler(BaseHTTPRequestHandler):
                         features=getattr(self.server, "features", None) is not None,
                         monitoring=getattr(self.server, "monitor", None) is not None,
                         mac_keychain=sys.platform == "darwin",
+                        talib=find_spec("talib") is not None and find_spec("numpy") is not None,
                         strategy_schema=strategy_params.SCHEMA,
                         combination=strategy_params.COMBINATION,
                         parameter_order=strategy_params.PARAMETER_ORDER,

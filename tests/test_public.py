@@ -56,5 +56,6 @@ class PublicationTests(unittest.TestCase):
                 data = (ROOT / name).read_bytes()
                 self.assertEqual(findings(name, data), [])
                 self.assertTrue(findings(name, data + b"\n"))
-        self.assertTrue(findings("tools/web/static/features.js", b" " * 250_001))
+        for file in ("features.js", "signals.js"):
+            self.assertTrue(findings("tools/web/static/" + file, b" " * 250_001))
         self.assertTrue(findings("tools/web/static/vendor/other.js", b"sample"))

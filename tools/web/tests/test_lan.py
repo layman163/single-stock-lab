@@ -104,12 +104,15 @@ class PhoneTests(unittest.TestCase):
         self.desktop.features = Library(root)
         status, _, page = self.request("/?view=features", listener=self.desktop)
         self.assertEqual(status, 200)
-        for asset in ("/features.css", "/echarts.min.js", "/features.js"):
+        scripts = ["/echarts.min.js", "/simple-statistics.min.js", "/chart.js", "/signals.js",
+                   "/features.js", "/app.js"]
+        for asset in ["/features.css", *scripts]:
             self.assertIn(asset.encode(), page)
             status, _, body = self.request(asset, listener=self.desktop)
             self.assertEqual(status, 200)
             self.assertTrue(body)
-        self.assertLess(page.index(b"/echarts.min.js"), page.index(b"/features.js"))
+        positions = [page.index(asset.encode()) for asset in scripts]
+        self.assertEqual(positions, sorted(positions))
         payload = {"action": "status", "symbol": "AAA"}
         headers = {"X-StockLab-Features": "1"}
         path = "/api/features"

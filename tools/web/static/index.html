@@ -6,14 +6,16 @@
   <meta name="theme-color" content="#f5f7fa">
   <title>Single Stock Lab · 单股策略回测</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/echarts.min.js"></script>
+  <script defer src="/simple-statistics.min.js"></script>
   <script defer src="/chart.js"></script>
+  <script defer src="/signals.js"></script>
   <script defer src="/parameters.js"></script>
   <link rel="stylesheet" href="/watch.css">
   <link rel="stylesheet" href="/combinations.css">
   <script defer src="/combinations.js"></script>
   <script defer src="/watch.js"></script>
   <link rel="stylesheet" href="/features.css">
-  <script defer src="/echarts.min.js"></script>
   <script defer src="/features.js"></script>
   <script defer src="/app.js"></script>
 </head>
@@ -124,6 +126,16 @@
             </div>
           </div>
           <p id="scenarioNote" class="note">单边费率 0.05% · 次日开盘成交</p>
+          <div id="indicatorChoice" class="row">
+            <label for="indicators">回测指标计算</label>
+            <div class="select">
+              <select id="indicators" class="control" aria-describedby="indicatorNote">
+                <option value="builtin">内置</option>
+                <option value="talib" disabled>TA-Lib（未安装）</option>
+              </select><i data-icon="down"></i>
+            </div>
+          </div>
+          <p id="indicatorNote" class="note" hidden>均线、双均线、MACD、RSI、通道、布林带、趋势回调用 TA-Lib。其余规则和行情监控仍用内置算法。</p>
           </div>
           <section class="rules">
             <div class="row">
@@ -142,7 +154,7 @@
       <section class="panel graph" id="graph">
         <div class="row chart-head">
           <div>
-            <div class="title-line"><h1>策略表现</h1><span id="symbolBadge" class="badge" hidden></span><span id="timeBadge" class="badge" hidden></span><span id="changed" hidden>参数待运行</span></div>
+            <div class="title-line"><h1 id="chartTitle">策略表现</h1><span id="symbolBadge" class="badge" hidden></span><span id="timeBadge" class="badge" hidden></span><span id="changed" hidden>参数待运行</span></div>
             <div class="subline" id="subline"></div>
           </div>
           <div class="export-holder">
@@ -152,16 +164,70 @@
         </div>
         <div class="chart-toolbar row">
           <div id="legend" aria-label="点击策略名称显示或隐藏曲线"></div>
+          <div id="signalKey" hidden>
+            <span><i class="buy-scale"></i>买入</span><span><i class="sell-scale"></i>卖出</span>
+            <span><i class="flat"></i>无信号</span><span><i class="missing"></i>未判断</span>
+          </div>
           <div class="chart-tools">
-            <div id="metric" class="segment" aria-label="曲线指标">
+            <div id="metric" class="segment" role="group" aria-label="图表类型">
               <button data-mode="return" aria-pressed="true">收益率</button>
               <button data-mode="equity" aria-pressed="false">权益</button>
               <button data-mode="drawdown" aria-pressed="false">回撤</button>
+              <button data-mode="signals" aria-pressed="false">K 线信号</button>
             </div>
             <button id="expand" class="icon-btn" title="放大图表" aria-label="放大图表"><i data-icon="expand"></i></button>
           </div>
         </div>
         <div id="plot" aria-label="策略对比曲线"></div>
+        <div id="signalPanel" hidden>
+          <div id="barInfo">
+            <strong id="barDate"></strong>
+            <span>开 <b id="barOpen"></b></span><span>高 <b id="barHigh"></b></span>
+            <span>低 <b id="barLow"></b></span><span>收 <b id="barClose"></b></span>
+            <span id="barActivity" hidden></span>
+            <span id="barEvent"></span>
+            <span id="barVotes"><b class="vote-buy"></b><b class="vote-sell"></b></span>
+          </div>
+          <div id="signalCanvas">
+            <div id="signalPlot" aria-describedby="intensityNote"></div>
+            <div id="bandLabels"></div>
+          </div>
+          <div class="signal-settings">
+            <div id="signalRange" role="group" aria-label="查看最近的 K 线">
+              <span>最近</span>
+              <button data-bars="30">30 根</button><button data-bars="60">60 根</button>
+              <button data-bars="120">120 根</button><button data-bars="0">全部</button>
+            </div>
+            <span id="signalWindow"></span>
+            <details id="bandFilter">
+              <summary>显示指标 <span></span><i data-icon="down"></i></summary>
+              <div class="popover"></div>
+            </details>
+          </div>
+          <p id="intensityNote">色带显示收盘信号，近 5 根内同向次数越多，颜色越深。空白表示预热或未到检查时间。<span id="referenceNote">参考指标使用默认参数，不参与回测。</span></p>
+          <div id="correlation">
+            <div class="pair-input">
+              <select id="pairMeasure" aria-label="区间相关性的计算方式">
+                <option value="direction">方向相关性</option>
+                <option value="strength">强度相关性</option>
+              </select>
+              <select id="compareA" aria-label="第一个对比指标"></select>
+              <span>与</span>
+              <select id="compareB" aria-label="第二个对比指标"></select>
+            </div>
+            <output id="pairStats" aria-live="polite"></output>
+            <button type="button" id="toggleMatrix" aria-controls="matrixPanel" aria-expanded="false">相关矩阵<i data-icon="down"></i></button>
+          </div>
+          <div id="matrixPanel" hidden>
+            <div class="matrix-key">
+              <span>点击数值切换对比指标</span>
+              <span>−1 负相关</span><i aria-hidden="true"></i><span>+1 正相关</span>
+            </div>
+            <div class="matrix-scroll">
+              <table id="matrixTable" aria-label="可见区间内各指标两两之间的皮尔逊相关系数"></table>
+            </div>
+          </div>
+        </div>
         <div id="mixResults" hidden></div>
         <div id="quoteInfo" hidden>
           <div class="row"><span id="quoteSource"></span><span id="quoteClose"></span></div>
@@ -437,6 +503,11 @@
     <h3>查看结果</h3>
     <p>在「市场数据」查看本次回测区间的 K 线、成交量及行情源提供的成交笔数和 VWAP。股票代码模式可按需点选公开披露数据，按各自的统计日或公告日列示。所有补充字段仅供查看，不参与策略。下载 CSV 会导出当前数据集的全部记录，全部回测文件包含已获取的表格。</p>
     <p>点击图例可隐藏或恢复曲线。收益率按初始资金计算，权益为每日账户总价值，回撤相对于此前的最高收盘权益计算。回测不足 365 天时，年化收益和夏普比率显示为「—」。</p>
+    <p>「K 线信号」上方是回测行情，绿涨红跌，下方每行是一个方向指标，绿买红卖。移到任一列、轻触或用左右键可逐根对照。数字表示含本根在内最近 5 根的同向次数，仅描述信号持续性。无信号时维持原判断。收盘信号与实际成交时间可能不同。</p>
+    <p>拖动底部选区或选择最近的根数，比较两行在可见区间内的皮尔逊相关系数。方向模式买入记 +1，卖出记 −1。强度模式再乘以近 5 根的同向次数。两种模式下无信号记 0，未判断的时间跳过。同向和反向只统计两者都给出买卖方向的 K 线。有效样本少于 3 根或任一序列恒定时显示「—」。</p>
+    <p>方向指标来自所选策略与组合成员，相同指标和参数只列一行。若不足两行，图中会补充默认 MACD 或 RSI 作为参考。仓位管理和控波策略请看权益和成交记录。</p>
+    <p>展开「相关矩阵」可以同时比较已显示的各行。蓝色表示正相关，橙色表示负相关。点击任一数值可查看相应的共同样本和同向、反向次数。切换方向或强度、改变时间范围、筛选指标后，矩阵会同步更新。</p>
+    <p>可安装项目的 research 依赖并重启服务，在「回测指标计算」中选择 TA-Lib。它用于 7 种技术策略和对应的组合成员。MACD 初始化与临界值可能影响交易。监控仍使用内置算法。</p>
     <p>切换到「成交记录」可按策略筛选交易。表格 CSV 按交易币种导出。原始账本和成交流水以该币种的百分之一记账，成交单价仍按原币显示。</p>
     <h3 id="csvSection" tabindex="-1">导入本地 CSV</h3>
     <p>使用 UTF-8 编码，每份文件只包含一只股票，交易日升序排列。请使用未复权美元价格，拆股和分红另列。请保留下列字段及顺序。</p>
