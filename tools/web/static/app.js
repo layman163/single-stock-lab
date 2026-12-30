@@ -70,6 +70,8 @@ const intraday=()=>source==='ticker' && timeframe!=='1Day';
 const resultIntraday=()=>!!data?.meta?.minutes;
 const resultZone=()=>({USD:'美东时间',CNY:'北京时间',HKD:'香港时间'})[resultUnit()];
 let editor,watchUI;
+let studioSignals=null;
+const pythonCategory='我的 Python';
 const fixedWeight=['w50','w75','w90'];
 // The library groups related engine rules. Reports keep the exact variant IDs.
 const groups={
@@ -255,7 +257,7 @@ function error(message='') {
 }
 function status(ok) {
   $('status').className=ok?'up':'down';
-  $('status').lastElementChild.textContent=ok?'本地运行':'连接已断开';
+  $('status').lastElementChild.textContent=ok?($('status').dataset.label||'本地运行'):'连接已断开';
 }
 async function request(path,params) {
   let response;
@@ -473,7 +475,7 @@ function library(open,filter='') {
   }
   if(open){
     draft=[...selected];category=filter;$('search').value='';drawCards();
-  }else if(['#library','#combos'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
+  }else if(['#library','#combos','#python'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
   window.scrollTo(0,0);
 }
 // Examples are experiments the reader can try, separate from their saved settings.
@@ -777,6 +779,8 @@ function strategyCard(id){
     </button>
     <div class="strategy-tools">
       ${actions}
+      ${studioSignals&&Object.hasOwn(studioSignals,id)&&!editor.watch&&editor.period()==='1Day'?
+        '<a class="link accent as-python" data-rule="'+id+'" href="/studio?signal='+id+'">用 Python 改写</a>':''}
       <button type="button" class="link accent" data-usage="${id}" aria-haspopup="dialog" aria-label="查看${title}的用法示例">用法示例${icon('right')}</button>
     </div></article>`;
 }
@@ -864,10 +868,76 @@ function showUsage(id){
 
 $('closeStrategy').onclick=()=>$('strategyGuide').close();
 $('strategyGuide').onclick=e=>{if(e.target===$('strategyGuide'))$('strategyGuide').close();};
+function studioLink({signal,saved,blank}={}){
+  const params=new URLSearchParams({cash:String(cap()),source:source==='file'?'csv':source});
+  if(source==='ticker'&&ticker())params.set('ticker',ticker());
+  if(source==='ticker'&&!intraday()){
+    if(years!==null)params.set('years',String(years));
+    else if(customRange){
+      params.set('start',customRange.start);params.set('end',customRange.end);
+    }
+  }
+  if(blank)params.set('new','1');
+  if(signal){
+    params.set('signal',signal);
+    if(['cost','combined'].includes($('scenario').value))params.set('fee','0.25');
+    if($('indicators').value==='talib')params.set('indicators','talib');
+  }
+  // Keep local identifiers and custom values in the browser, never in HTTP logs.
+  const fragment=saved?{saved}:signal?{settings:JSON.stringify(editor.get(signal))}:null;
+  return '/studio?'+params+(fragment?'#'+new URLSearchParams(fragment):'');
+}
+function drawPythonCards(q){
+  const cards=$('cards');cards.replaceChildren();
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem('stocklab.studio.v1')||'[]');}catch{}
+  if(!Array.isArray(saved)){
+    cards.textContent='无法读取本浏览器的策略库。请检查网站存储权限。';return;
+  }
+  const valid=saved.filter(x=>x?.versions?.[0]&&['strategy','indicator'].includes(x.kind)&&typeof x.name==='string');
+  const count=valid.filter(x=>x.kind==='strategy').length;
+  $('libraryContext').textContent=count+' 个 Python 策略 · '+(valid.length-count)+' 个自定义指标';
+  for(const item of valid){
+    const v=item.versions[0],isRule=item.kind==='strategy';
+    const label=isRule?'Python 策略':'自定义指标';
+    if(![item.name,v.entry,label].join(' ').toLowerCase().includes(q))continue;
+    const card=document.createElement('a');
+    card.className='strategy-card python-card';card.href=studioLink({saved:item.id});
+    const add=(parent,tag,text,cls='')=>{
+      const child=document.createElement(tag);
+      child.textContent=text;child.className=cls;parent.append(child);return child;
+    };
+    const row=add(card,'div','','row');
+    add(row,'small',label);add(row,'small','v'+v.version);
+    add(card,'strong',item.name);
+    const source=v.setup?.source;
+    const market=source==='demo'?'合成示例':source==='csv'?'CSV':v.setup?.ticker;
+    const detail=isRule?[v.entry,market,Object.keys(v.params||{}).length+' 个参数'].filter(Boolean).join(' · '):'from stocklab.custom import '+item.name;
+    add(card,'code',detail);
+    const footer=add(card,'div','','row');
+    add(footer,'small',new Date(v.date).toLocaleDateString('zh-CN'));
+    add(footer,'span',isRule?'打开策略 →':'查看指标 →','accent');
+    cards.append(card);
+  }
+  if(!cards.children.length){
+    const note=document.createElement('p');note.className='empty-library';
+    note.textContent=q?'没有匹配的 Python 策略或指标。':'打开一个示例或粘贴代码，点击「保存到我的库」，即可在这里查看。';
+    cards.append(note);
+  }
+}
+window.addEventListener('storage',e=>{
+  if(e.key==='stocklab.studio.v1'&&category===pythonCategory&&!$('library').hidden)drawCards();
+});
 function drawCards() {
   const categories=['','我的组合',...new Set(catalog.map(id=>rules[id][2]))];
+  if(studioSignals&&!editor.watch)categories.splice(2,0,pythonCategory);
+  if(category===pythonCategory&&!categories.includes(category))category='';
   $('categories').innerHTML=categories.map(cat=>`<button data-cat="${cat}" class="${category===cat?'on':''}">${cat||'全部策略'}</button>`).join('');
   const q=$('search').value.toLowerCase().trim();
+  const python=category===pythonCategory;
+  $('library').classList.toggle('python-library',python);
+  $('pythonHint').hidden=!python;
+  if(python)return drawPythonCards(q);
   $('cards').innerHTML=availableRules().filter(id=>{
     const g=groups[id];
     const aliases=g?.ids.flatMap(k=>[k,rules[k][0],label(k,true)])||[];
@@ -897,6 +967,10 @@ function updateCount(){
 $('search').oninput=drawCards;
 $('categories').onclick=e=>{const b=e.target.closest('button');if(b){category=b.dataset.cat;drawCards();}};
 $('cards').onclick=e=>{
+  const signal=e.target.closest('[data-rule].as-python');
+  if(signal){
+    signal.href=studioLink({signal:signal.dataset.rule});return;
+  }
   const usage=e.target.closest('[data-usage]');
   if(usage)return showUsage(usage.dataset.usage);
   const action=e.target.closest('[data-change],[data-delete]');
@@ -1488,6 +1562,7 @@ function normalizeLibraryLink(){
 window.addEventListener('hashchange',()=>{
   normalizeLibraryLink();
   if(location.hash==='#alpaca'&&!working)openAlpaca();
+  else if(location.hash==='#python'&&editor&&!working&&studioSignals)library(true,pythonCategory);
   else if(location.hash==='#combos'&&editor&&!working){
     if($('library').hidden)library(true,'我的组合');
     else {category='我的组合';$('search').value='';drawCards();}
@@ -1502,6 +1577,20 @@ async function init(){
     if(!info.mac_keychain){
       $('alpacaRemember').defaultChecked=$('alpacaRemember').checked=false;
       $('alpacaRemember').closest('label').hidden=true;
+    }
+    if(!localSettings&&info.historical_feed){
+      $('status').dataset.label='Alpaca · '+info.historical_feed.toUpperCase()+' 历史';
+      $('status').title='美股历史日线权限已验证，实际数据来源见回测结果。';
+      status(true);
+    }
+    if(info.studio){
+      studioSignals=info.studio_signals||{};
+      for(const link of all('.studio-link')){
+        link.hidden=false;
+        link.addEventListener('click',()=>{
+          link.href=studioLink({blank:link.dataset.new});
+        });
+      }
     }
     sampleDates=sample.dates;
     const params=new URLSearchParams(location.search);
@@ -1543,9 +1632,9 @@ async function init(){
       $('loading').textContent='选择策略和行情后，点击「运行回测」查看结果';
       $('featuresTab').click();
     }else if(location.hash==='#monitor'&&watchUI)watchUI.open();
-    else if(['#library','#combos'].includes(location.hash)){
+    else if(['#library','#combos','#python'].includes(location.hash)){
       $('loading').textContent='选好策略和行情后，点击「运行回测」查看结果';
-      library(true,location.hash==='#combos'?'我的组合':'');
+      library(true,location.hash==='#combos'?'我的组合':location.hash==='#python'?pythonCategory:'');
     }else await run(true);
     if(location.hash==='#alpaca')openAlpaca();
     else if(params.get('view')==='market'&&marketSets.has('market')){

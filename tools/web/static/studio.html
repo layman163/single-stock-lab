@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>策略编辑器 · Single Stock Lab</title>
+  <link rel="stylesheet" href="/editor/codemirror.css">
+  <link rel="stylesheet" href="/editor/show-hint.css">
+  <link rel="stylesheet" href="/studio.css">
+  <script defer src="/editor/codemirror.js"></script>
+  <script defer src="/editor/python.js"></script>
+  <script defer src="/editor/show-hint.js"></script>
+  <script defer src="/echarts.min.js"></script>
+  <script defer src="/studio.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="/">
+    <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#087f72"/>
+      <path d="M9 25.5v-7m6 7V13m6 12.5V17m6 8.5V8.7" stroke="white" stroke-width="3.3" stroke-linecap="round"/>
+    </svg>Single Stock Lab
+  </a>
+  <nav aria-label="主导航"><a href="/">回测工作台</a><a href="/#library">策略库</a><a href="/studio" aria-current="page">策略编辑器</a><a href="/#monitor">行情监控</a></nav>
+  <button class="subtle" id="docs"><i data-i="book"></i>使用指南</button>
+</div></header>
+<main class="wrap">
+  <div class="title row">
+    <div class="heading"><h1>策略编辑器</h1><span class="chip">Backtrader</span></div>
+    <div class="row actions">
+      <button id="new" class="button"><i data-i="plus"></i>新建</button>
+      <button id="save" class="button green"><i data-i="save"></i>保存到我的库</button>
+    </div>
+  </div>
+  <div class="layout">
+    <aside class="card shelf">
+      <div class="row section-head"><h2><i data-i="layers"></i>我的库</h2><button id="manage" class="subtle" title="管理已保存的策略和指标">管理</button></div>
+      <div id="saved"></div>
+      <div class="group-title">策略示例</div>
+      <div id="samples"></div>
+      <div class="group-title">指标与风控</div>
+      <div id="helpers"></div>
+      <div class="aside-note">策略与版本仅保存在当前浏览器。请勿在代码中填写密钥。<br><a href="/#python">在策略库中查看 →</a></div>
+    </aside>
+    <section class="card code" aria-label="Python 代码">
+      <div class="row codebar">
+        <div class="row filename"><i data-i="code"></i><span id="file">strategy.py</span><span id="unsaved" title="未保存的更改" hidden>●</span></div>
+        <div class="row tools">
+          <button id="paste" title="从剪贴板替换代码"><i data-i="paste"></i>粘贴</button>
+          <button id="copy" title="复制代码"><i data-i="copy"></i>复制</button>
+          <button id="expand" title="展开编辑器" aria-label="展开编辑器"><i data-i="expand"></i></button>
+        </div>
+      </div>
+      <div id="pad"><textarea id="sourceCode" spellcheck="false" aria-label="策略源码"></textarea></div>
+      <div class="row foot"><span id="cursor">行 1，列 1</span><span>Python · UTF-8</span><span class="keys">Ctrl + 空格 补全</span></div>
+      <div id="check" class="row"><div id="parse" role="status">正在识别策略…</div><button id="inspect">重新识别</button></div>
+    </section>
+    <section class="card config">
+      <div class="row section-head"><h2><i data-i="sliders"></i>回测设置</h2><span id="feed" class="chip gray">日线</span></div>
+      <form id="config">
+        <fieldset id="inputs">
+        <label>行情来源<select id="source"><option value="ticker">股票代码</option><option value="demo">合成示例</option><option value="csv">导入 CSV</option></select></label>
+        <div id="tickerRow"><label>股票代码<input id="ticker" value="AAPL" maxlength="20" required autocomplete="off" placeholder="AAPL / 600519 / 00700"></label></div>
+        <div id="csvRow" hidden><label>行情文件<input type="file" accept=".csv,text/csv" id="csv"></label><a class="minor" href="/sample/DEMO.csv" download>下载 CSV 模板</a></div>
+        <div><span class="label">回测区间</span><div id="range" class="segment" role="group" aria-label="回测区间">
+          <button type="button" data-years="1">1 年</button><button type="button" data-years="3">3 年</button><button type="button" data-years="5">5 年</button><button type="button" data-years="0">全部</button><button type="button" data-years="-1">自选</button>
+        </div></div>
+        <div class="pair" hidden id="dates"><label>起始日期<input id="start" type="date"></label><label>结束日期<input id="end" type="date"></label></div>
+        <label>初始资金<input id="cash" type="number" value="100000" min="1" max="1000000000" required></label>
+        <div class="pair">
+          <label>单边费率 (%)<input id="fee" type="number" value="0.05" step="any" min="0" max="10" required></label>
+          <label title="未明确指定买卖数量时使用此数值">默认股数<input id="stake" type="number" value="1" min="1" max="1000000000" required></label>
+        </div>
+        <div class="separator"></div>
+        <label>策略类<select id="entry" required></select></label>
+        <div id="parameters"></div>
+        </fieldset>
+        <div id="error" role="alert" hidden></div>
+        <button id="run" type="submit" class="primary" disabled><i data-i="play"></i><span>运行回测</span><kbd>Ctrl ↵</kbd></button>
+      </form>
+    </section>
+  </div>
+  <section id="results" class="card" aria-label="回测结果">
+    <div class="row result-head"><div><h2><i data-i="chart"></i>回测结果</h2><div class="small" id="context"></div></div>
+      <div class="row" id="exports" hidden><button id="pin" class="button">固定对比</button><button class="button" id="export"><i data-i="download"></i>导出记录</button></div>
+    </div>
+    <div class="placeholder" id="empty"><i data-i="chart"></i><p>粘贴策略或选择示例，运行后查看收益曲线和成交记录。</p></div>
+    <div id="report" hidden>
+      <div id="warn" hidden></div>
+      <div id="metrics"></div>
+      <div id="views" class="segment" role="group" aria-label="图表类型">
+        <button data-view="return">收益率</button><button data-view="equity">权益</button><button data-view="drawdown">回撤</button><button data-view="candles">K 线买卖点</button>
+      </div>
+      <div id="chart" aria-label="历史回测图表"></div>
+      <div class="row"><h3>成交记录 <span id="count" class="chip"></span></h3><div id="pager" class="row"><button class="button" id="prev">上一页</button><span id="page"></span><button class="button" id="next">下一页</button></div></div>
+      <div class="scroll"><table><thead><tr><th>交易日</th><th>方向</th><th>数量</th><th>成交价</th><th>成交额</th><th>手续费</th><th>订单类型</th></tr></thead><tbody id="trades"></tbody></table></div>
+    </div>
+  </section>
+  <footer>Backtrader 1.9.78.123 · 独立日线模拟 · 默认市价单在下一根开盘成交 · 只计算价格收益，不连接券商</footer>
+</main>
+<dialog id="modal"><div class="row"><h2 id="modalTitle"></h2><button id="dismiss" class="icon" aria-label="关闭"><i data-i="x"></i></button></div><div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -31,6 +31,7 @@
     <nav aria-label="主导航">
       <button id="deskTab" class="nav-btn active" aria-current="page">回测工作台</button>
       <button id="libTab" class="nav-btn">策略库</button>
+      <a href="/studio" class="nav-btn studio-link" hidden>策略编辑器</a>
       <button id="featuresTab" class="nav-btn" aria-haspopup="dialog" hidden>特征库</button>
       <button id="watchTab" class="nav-btn" disabled>行情监控<span id="watchBadge" hidden></span></button>
     </nav>
@@ -266,11 +267,13 @@
       <div><h1>策略库</h1><p class="note" id="libraryContext">买入持有始终作为对照</p></div>
       <div class="lib-actions">
         <div class="search control"><i data-icon="search"></i><input type="search" id="search" placeholder="搜索名称、代码或用途" aria-label="搜索策略"></div>
+        <a href="/studio?new=1" data-new="1" class="link accent studio-link" hidden>编写 Python 策略</a>
         <button class="primary" id="mixLibrary" type="button" aria-haspopup="dialog"><i data-icon="mix"></i>新建组合</button>
       </div>
     </div>
     <div class="row lib-tools"><div id="categories"></div><button class="link accent" id="allRules">全选</button></div>
     <p class="lib-hint"><i data-icon="book"></i><span>点「用法示例」看具体数字。勾选后点「应用到工作台」可改参数。多选会分开回测，想合在一起买卖可点「新建组合」。</span></p>
+    <p class="lib-hint" id="pythonHint" hidden><i data-icon="book"></i><span>点击卡片可在编辑器中打开代码。策略使用 Backtrader 单独回测，指标可以在其他策略中引用。代码和版本仅保存在本浏览器。</span></p>
     <div id="cards"></div>
     <div class="lib-footer row">
       <span>已选 <strong id="selectedNum"></strong> 条策略</span>

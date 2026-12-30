@@ -74,6 +74,12 @@ def _init():
         _state, _message = "error", str(exc)
 
 
+def verified_feed():
+    """Safe for read-only clients. Avoid keychain access and account metadata."""
+    with _PROFILE_LOCK:
+        return _feed if _state == "verified" and _feed in _FEEDS else None
+
+
 def status():
     with _PROFILE_LOCK:
         _init()

@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 曲线、K 线、信号色带 | [Apache ECharts](https://echarts.apache.org/en/feature.html) 的折线、蜡烛图、热力图和联动缩放 | 每列与同一交易所时间的收盘判断对齐，屏幕宽度只影响显示 |
 | 区间相关性 | [simple-statistics 的 sampleCorrelation](https://simple-statistics.github.io/docs/#samplecorrelation) | 项目决定[方向、强度和缺失值的定义](web-strategies.md#色带与相关性)，库计算相关系数 |
+| [策略编辑器](strategy-editor.md) | [Backtrader](https://www.backtrader.com/docu/) 原生策略、指标和撮合 | 从区间首根预热，市价单通常下根开盘执行，收盘计算权益，只计算价格收益 |
 | 技术指标 | 可选 [TA-Lib](https://ta-lib.org/functions/) 和 [Python 接口](https://github.com/TA-Lib/ta-lib-python) | 复用均线、MACD、RSI、布林带及区间极值，保留阈值、前一窗口和预热规则 |
 | 交易时间 | [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/) 与 [exchange_calendars](https://github.com/gerrymanoim/exchange_calendars) | 日历可检查交易时段和休市日。单只股票缺失的 K 线仍需结合停牌与供应商覆盖判断 |
 | 组合、成交与账本 | 项目规则及逐笔账本，命令行另有 [LumiBot 复核](lumibot.md) | 固定信号，核对成交时间、整股数量、手续费、可用现金、交收、拆股、股息应收和到账日 |
@@ -35,9 +36,10 @@
 
 ## 随库文件
 
-前端离线加载随仓库提供的发行文件。升级时核对上游发行包、许可证和文件摘要，并同步更新 [发布检查](../tools/check_public.py) 中的 SHA-256。只有两份摘要匹配的脚本适用第三方发行文件检查。
+前端离线加载随仓库提供的发行文件。升级时核对上游发行包、许可证和文件摘要，并同步更新 [发布检查](../tools/check_public.py) 中的 SHA-256。第三方发行文件必须与已核对的上游版本逐字节一致。
 
 | 上游包 | 文件 | 许可与声明 |
 | --- | --- | --- |
 | [echarts 6.1.0](https://www.npmjs.com/package/echarts/v/6.1.0) | `dist/echarts.min.js` | [Apache-2.0](../tools/web/static/vendor/echarts/LICENSE)、[NOTICE](../tools/web/static/vendor/echarts/NOTICE)、[D3](../tools/web/static/vendor/echarts/licenses/LICENSE-d3) |
 | [simple-statistics 7.8.7](https://www.npmjs.com/package/simple-statistics/v/7.8.7) | `dist/simple-statistics.min.js` | [ISC](../tools/web/static/vendor/simple-statistics/LICENSE) |
+| [CodeMirror 5.65.20](https://www.npmjs.com/package/codemirror/v/5.65.20) | 核心、Python 高亮、show-hint 和样式 | [MIT](../tools/web/static/vendor/codemirror/LICENSE) |

@@ -23,6 +23,9 @@ ROOT_FILES = {
     "启动单股回测.command",
     "tools/prepare_local.zsh",
     "tools/web/static/index.html",
+    "tools/web/static/studio.html",
+    "tools/web/static/studio.css",
+    "tools/web/static/studio.js",
     "tools/web/static/pair.html",
     "tools/web/static/pair.css",
     "tools/web/static/pair.js",
@@ -46,6 +49,18 @@ ROOT_FILES = {
 }
 # Exact upstream distributions only. Do not relax the size limit for other assets.
 VENDOR_SHA256 = {
+    "tools/web/static/vendor/codemirror/LICENSE":
+        "168a4becc968f5001e2ee2e0291b6e4daabafc1894a11ade1e11d56e96096e07",
+    "tools/web/static/vendor/codemirror/codemirror.css":
+        "eb494ea972d2661ef86f7f6ac656dd6786d721e49c9c1b46e1eb967e4b6f9bf3",
+    "tools/web/static/vendor/codemirror/codemirror.js":
+        "8e8b5e3cc4be7530a9b6b624bce95ff966cd667283005a103739fe37d3bdd97c",
+    "tools/web/static/vendor/codemirror/python.js":
+        "19a59ca387addb04e95002c9adbe2b8c231427ce49369ac537107e3088a6947c",
+    "tools/web/static/vendor/codemirror/show-hint.css":
+        "9058c1c14fcdae199b490bb6214f36a216b9ce84d7df2084830ebb6a60337651",
+    "tools/web/static/vendor/codemirror/show-hint.js":
+        "6d940e45a07c13abd1e872802ba20f91f809d4b583afcd58a8058e25c7f0cfce",
     "tools/web/static/vendor/echarts/echarts.min.js":
         "b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0",
     "tools/web/static/vendor/simple-statistics/simple-statistics.min.js":
@@ -81,6 +96,11 @@ def findings(name, data):
     if name in VENDOR_SHA256:
         if hashlib.sha256(data).hexdigest() != VENDOR_SHA256[name]:
             return ["unexpected third-party distribution"]
+        # These exact upstream bytes contain a copyright email or the
+        # syntax highlighter's "token: function(...)" callback.
+        if name in ("tools/web/static/vendor/codemirror/LICENSE",
+                    "tools/web/static/vendor/codemirror/python.js"):
+            return []
     elif len(data) > 250_000 or b"\x00" in data:
         return ["binary or oversized file"]
     try:

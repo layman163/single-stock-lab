@@ -43,6 +43,7 @@ def actions(token=None, **items):
 
 class AlpacaTests(unittest.TestCase):
     def setUp(self):
+        self.proxies = self.enterContext(patch.object(feed, "getproxies", return_value={}))
         self.factory = self.enterContext(patch.object(feed, "HTTPSConnection"))
         self.con = self.factory.return_value
         self.clock = self.enterContext(patch.object(feed, "_now"))
@@ -62,6 +63,13 @@ class AlpacaTests(unittest.TestCase):
 
     def load(self, **options):
         return feed.load("AAPL", FIRST, LAST, KEYS, **options)
+
+    def test_market_data_tunnel(self):
+        self.proxies.return_value = {"https": "http://proxy.example:8080"}
+        with patch.object(feed, "proxy_bypass", return_value=False):
+            self.assertIs(feed._connection(), self.con)
+        self.factory.assert_called_once_with("proxy.example", 8080, timeout=10)
+        self.con.set_tunnel.assert_called_once_with("data.alpaca.markets", 443)
 
     def test_paginated_raw_history_and_dividends(self):
         dividend = dict(

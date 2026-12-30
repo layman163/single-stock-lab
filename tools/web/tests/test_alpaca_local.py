@@ -67,6 +67,13 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(result["state"], "verified")
         self.assertTrue(all(k not in json.dumps(result) for k in SAMPLE))
 
+    def test_read_only_feed_reflects_verified_sessions(self):
+        self.assertIsNone(local.verified_feed())
+        self.connect()
+        self.assertEqual(local.verified_feed(), "sip")
+        local.configure({"action": "disconnect"})
+        self.assertIsNone(local.verified_feed())
+
     def test_first_download_cache_and_increment(self):
         self.connect()
         first = market.history("AAPL", "USD", "2025-02-03")

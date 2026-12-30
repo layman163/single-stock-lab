@@ -34,6 +34,7 @@ import minute_store
 import strategy_params
 import monitor_service
 import technical
+import studio
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -41,6 +42,14 @@ STATIC = HERE / "static"
 RUNS = PROJECT / "runs" / "web"
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/studio": ("studio.html", "text/html"),
+    "/studio.js": ("studio.js", "application/javascript"),
+    "/studio.css": ("studio.css", "text/css"),
+    **{
+        "/editor/" + name: ("vendor/codemirror/" + name,
+                            "text/css" if name.endswith(".css") else "application/javascript")
+        for name in ("codemirror.css", "codemirror.js", "python.js", "show-hint.js", "show-hint.css")
+    },
     "/index.html": ("index.html", "text/html"),
     "/watch.js": ("watch.js", "application/javascript"),
     "/watch.css": ("watch.css", "text/css"),
@@ -369,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
         # Browser API requests and result downloads must stay local.
         if len(self.headers.get_all("Host", [])) != 1 or host not in hosts:
             return False
-        if self.command in ("GET", "HEAD") and self.path.partition("?")[0] in ("/", "/index.html"):
+        if self.command in ("GET", "HEAD") and self.path.partition("?")[0] in ("/", "/index.html", "/studio"):
             return True
         return (not origin or origin == [f"http://{host}"]) and self.headers.get(
             "Sec-Fetch-Site"
@@ -418,6 +427,9 @@ class Handler(BaseHTTPRequestHandler):
                         app="single-stock-lab",
                         version=__version__,
                         tickers=True,
+                        historical_feed=alpaca_local.verified_feed() if not hasattr(self.server, "pairing") else None,
+                        studio_signals=intraday.PERIOD_NAMES,
+                        studio=studio.available() and not hasattr(self.server, "pairing"),
                         features=getattr(self.server, "features", None) is not None,
                         monitoring=getattr(self.server, "monitor", None) is not None,
                         mac_keychain=sys.platform == "darwin",
@@ -461,8 +473,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.respond({"error": "仅允许本机同源访问。"}, 403)
         path = self.path.partition("?")[0]
-        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor", "/api/observations", "/api/features"):
+        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor", "/api/observations", "/api/features", "/api/studio"):
             return self.respond({"error": "接口不存在。"}, 404)
+        if path == "/api/studio" and (
+            self.path != path
+            or self.headers.get_all("Origin") != ["http://" + self.headers["Host"]]
+            or self.headers.get_all("X-StockLab-Studio") != ["1"]
+        ):
+            return self.respond({"error": "请从策略编辑器提交代码。"}, 403)
         if path == "/api/features" and (
             self.headers.get("Origin") != "http://" + self.headers["Host"]
             or self.headers.get("X-StockLab-Features") != "1" or self.path != path
@@ -507,6 +525,13 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(obj, dict):
                 raise Invalid("请提供有效的参数。")
             library = getattr(self.server, "features", None)
+            if path == "/api/studio":
+                try:
+                    return self.respond(studio.handle(obj))
+                except (studio.StudioError, marketdata.QuoteError) as exc:
+                    raise Invalid(str(exc)) from None
+                except (TypeError, ArithmeticError, ValueError, KeyError):
+                    raise Invalid("请检查代码、行情和参数格式。") from None
             if path == "/api/features":
                 if library is None:
                     return self.respond({"error": "本次未启用特征库。"}, 404)

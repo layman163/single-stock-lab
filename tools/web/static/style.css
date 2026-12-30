@@ -758,3 +758,24 @@ dialog::backdrop{background:#141e31a1;backdrop-filter:blur(3px)}
   #downloadTable{font-size:11px;gap:3px}
   #downloadTable .ico{width:13px}
 }
+
+.header-row nav a.nav-btn {display:inline-flex;align-items:center;white-space:nowrap}
+@media(max-width:1200px){.header-row:has(.studio-link:not([hidden])){gap:16px}.header-row nav:has(.studio-link:not([hidden])){gap:16px}}
+@media(max-width:1080px){.header-row:has(.studio-link:not([hidden])) #status,.header-row:has(.studio-link:not([hidden])) .vline{display:none}}
+@media(max-width:960px){.header-row:has(.studio-link:not([hidden])){gap:0}.header-row nav:has(.studio-link:not([hidden])){max-width:100%;overflow-x:auto;gap:16px}.lib-actions:has(.studio-link:not([hidden])){flex-wrap:wrap}}
+
+/* A Python strategy has its own broker simulation and cannot be picked as a ledger rule. */
+.python-library :is(.lib-footer,#allRules,#mixLibrary,.lib-hint:not(#pythonHint)){display:none}
+#library .as-python{margin-left:auto;white-space:nowrap}
+#library .as-python+[data-usage]{margin-left:0}
+.strategy-tools:has(.as-python){gap:10px;flex-wrap:wrap}
+.python-card{background:#fff;padding:18px 20px;gap:10px;color:var(--ink);overflow-wrap:anywhere}
+.lib-actions .studio-link{white-space:nowrap}
+.python-card:hover{text-decoration:none}
+.python-card:hover{border-color:var(--accent);box-shadow:0 2px 10px #2254430c}
+.python-card .row{justify-content:space-between;color:var(--muted);font-size:13px}
+.python-card small{font-size:12px}
+.python-card strong{font-size:17px}
+.python-card code{font-size:13px;color:#526174;line-height:1.55;flex:1}
+.python-card .row:last-child{margin-top:6px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:1080px){.strategy-tools:has(.as-python)>span{display:none}#library .as-python{margin-left:0}#library .as-python+[data-usage]{margin-left:auto}}

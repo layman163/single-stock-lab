@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.py text eol=lf
 *.md text eol=lf
+
+# Preserve the exact bytes of the checksum-pinned upstream stylesheet.
+tools/web/static/vendor/codemirror/codemirror.css whitespace=-blank-at-eol

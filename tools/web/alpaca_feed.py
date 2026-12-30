@@ -5,7 +5,8 @@ from decimal import Decimal
 from http.client import HTTPException, HTTPSConnection
 import json
 import re
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
+from urllib.request import getproxies, proxy_bypass
 from zoneinfo import ZoneInfo
 
 from market_timing import sip_cutoff
@@ -72,6 +73,20 @@ def _status_error(status, raw, sip):
     return AlpacaError("data" if status in (400, 422) else "unavailable")
 
 
+def _connection():
+    host = "data.alpaca.markets"
+    proxy = getproxies().get("https")
+    if not proxy or proxy_bypass(host):
+        return HTTPSConnection(host, timeout=10)
+    # Only CONNECT goes to the proxy. Send credentials inside the verified TLS tunnel.
+    url = urlsplit(proxy)
+    if url.scheme != "http" or not url.hostname or url.username is not None:
+        raise AlpacaError("unavailable")
+    conn = HTTPSConnection(url.hostname, url.port or 80, timeout=10)
+    conn.set_tunnel(host, 443)
+    return conn
+
+
 def _get(path, params, credentials):
     # HTTPSConnection verifies TLS and never follows redirects. Keys stay in headers.
     headers = {
@@ -80,7 +95,7 @@ def _get(path, params, credentials):
         "APCA-API-SECRET-KEY": credentials[1],
     }
     try:
-        connection = HTTPSConnection("data.alpaca.markets", timeout=10)
+        connection = _connection()
         try:
             connection.request("GET", path + "?" + urlencode(params), headers=headers)
             with connection.getresponse() as response:

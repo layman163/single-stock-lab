@@ -6,6 +6,8 @@ Compare long-only strategies on one stock at a time. Every run starts each rule 
 
 ## Optional local dashboard
 
+On Linux, the optional [strategy editor](docs/strategy-editor.md) runs pasted Backtrader strategies on historical daily bars. Install `.[web,studio]`, Bubblewrap and libseccomp in a private Linux environment with unprivileged user namespaces. The editor uses an isolated process and reports price returns without cash dividends. Your saved strategy versions stay in your browser.
+
 For [phone access on a trusted LAN](docs/local-web.md#手机访问), use the separate LAN launcher with your computer's private IPv4 address and subnet prefix. Scan the QR code on the computer or enter the eight-digit pairing code. The default launcher still binds only to loopback.
 
 Run `python -m pip install -e ".[web]"` in a dedicated Python 3.11+ environment, then `python -I tools/web/server.py`. Open [127.0.0.1:8765](http://127.0.0.1:8765/). On macOS, the two launchers in the checkout root set up the local environment for you.
