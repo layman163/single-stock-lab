@@ -10,6 +10,8 @@ window.addEventListener('hashchange', clearPairingHash);
 const all = selector => Array.from(document.querySelectorAll(selector));
 const icons = {
   mix:'M5 4v3c0 5 7 2 7 8m7-11v3c0 5-7 2-7 8v5m-4-4 4 4 4-4M3 4h4m10 0h4',
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+  code:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
   bell:'M18 9a6 6 0 1 0-12 0c0 6-2.7 6.3-2.7 8h17.4C20.7 15.3 18 15 18 9ZM10 20.5a2.5 2.5 0 0 0 4 0',
   book:'M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14',
   sliders:'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
@@ -479,7 +481,7 @@ function library(open,filter='') {
   window.scrollTo(0,0);
 }
 // Examples are experiments the reader can try, separate from their saved settings.
-// Plain-language summaries belong on cards. Indicator definitions and
+// The library shows a short summary. Indicator definitions and
 // worked examples use the active variant, including edited thresholds.
 function indicatorText(id,p){
   switch(id){
@@ -744,44 +746,25 @@ function activePlans(id){
     return {key,p,...ruleSteps(key,p,editor.period()!=='1Day')};
   });
 }
-function strategyCard(id){
+function strategyRow(id){
   const combo=isCombo(id), title=groups[id]?.title||label(id,true);
-  const kind=combo?(classicFor(id)?'经典组合':'组合'):rules[id][2];
-  const plans=combo?[]:activePlans(id);
-  const first=plans[0];
-  let overview,caption;
-  if(combo){
-    const p=editor.get(id);
-    const summary=p.members.map(m=>memberName(m.rule,m.params)+(m.weight?'（管 '+shareText(memberShare(p,m))+'）':'')).join('、');
-    const how=p.method==='weighted'?'目标比例变了才加仓或减仓':p.method==='vote'?
-      `有 ${p.threshold} 票或更多就持股，不足 ${p.threshold} 票就卖出`:p.method==='any'?'有一条支持就持股，全部不支持才卖出':'全部支持才持股，有一条不支持就卖出';
-    overview=stepList([['规则',summary],['买卖',how]]);
-  }else if(plans.length>1){
-    overview=stepList(plans.map(({key,p,when})=>{
-      if(id==='w75')return [p.weight+'%',when+'调回这个比例'];
-      if(id==='month')return [memberName(key,p),when+'检查，均线取 '+p.samples+' 期'];
-      return [key==='vol'?'不过滤':'趋势过滤',when+'检查，年化目标 '+p.target+'%'];
-    }));
-    caption=`对比 ${plans.length} 个方案`;
-  }else{
-    overview=stepList(first.rows);
-    caption=first.history?`买入至少需 ${first.history} 根 K 线`:first.when;
-  }
-  const actions=combo?
-    `<button type="button" class="link" data-change="${id}">${icon('sliders')}编辑组合</button>
-     <button type="button" class="link" data-delete="${id}" aria-label="删除组合${title}">删除</button>`:
-    `<span>${caption}</span>`;
-  return `<article class="strategy-card">
-    <button type="button" class="choice" data-key="${id}" aria-pressed="${draft.includes(id)}" ${id==='hold'?'aria-disabled="true"':''}>
-      <span class="row">${dot(first?.key||id)}<span class="choice-title">${title}</span><small>${kind}</small><span class="tick">${icon(id==='hold'?'lock':'check')}</span></span>
-      <span class="desc">${usageFor(id).goal}</span>
-      ${overview}
+  const kind=combo?(classicFor(id)?'经典组合':'我的组合'):rules[id][2];
+  const summary=combo?mixLine(editor.get(id)):usageFor(id).goal;
+  const canRewrite=studioSignals&&Object.hasOwn(studioSignals,id)&&!editor.watch&&editor.period()==='1Day';
+  return `<article class="strategy-row">
+    <button type="button" class="library-fields choice" data-key="${id}" aria-pressed="${draft.includes(id)}" ${id==='hold'?'aria-disabled="true"':''}>
+      <span class="choice-name">
+        <span class="tick">${icon(id==='hold'?'lock':'check')}</span>
+        ${dot(editor.variants(id)[0])}<span class="choice-title" title="${title}">${title}</span>
+      </span>
+      <span class="library-kind">${kind}</span>
+      <span class="library-summary" title="${summary}">${summary}</span>
     </button>
     <div class="strategy-tools">
-      ${actions}
-      ${studioSignals&&Object.hasOwn(studioSignals,id)&&!editor.watch&&editor.period()==='1Day'?
-        '<a class="link accent as-python" data-rule="'+id+'" href="/studio?signal='+id+'">用 Python 改写</a>':''}
-      <button type="button" class="link accent" data-usage="${id}" aria-haspopup="dialog" aria-label="查看${title}的用法示例">用法示例${icon('right')}</button>
+      ${combo?`<button type="button" class="link" data-change="${id}" aria-label="编辑组合${title}" title="编辑组合">${icon('sliders')}<span>编辑组合</span></button>
+        <button type="button" class="link" data-delete="${id}" aria-label="删除组合${title}" title="删除组合">${icon('trash')}</button>`:''}
+      ${canRewrite?`<a class="link as-python" data-rule="${id}" href="/studio?signal=${id}" aria-label="用 Python 改写${title}" title="用 Python 改写">${icon('code')}<span>用 Python 改写</span></a>`:''}
+      <button type="button" class="link accent" data-usage="${id}" aria-haspopup="dialog" aria-label="查看${title}的用法示例" title="用法示例"><span>用法示例</span>${icon('right')}</button>
     </div></article>`;
 }
 function planSummary({key,p,when,rows}){
@@ -887,42 +870,42 @@ function studioLink({signal,saved,blank}={}){
   const fragment=saved?{saved}:signal?{settings:JSON.stringify(editor.get(signal))}:null;
   return '/studio?'+params+(fragment?'#'+new URLSearchParams(fragment):'');
 }
-function drawPythonCards(q){
+function drawPythonRows(q){
   const cards=$('cards');cards.replaceChildren();
   let saved;
   try{saved=JSON.parse(localStorage.getItem('stocklab.studio.v1')||'[]');}catch{}
+  const add=(parent,cls,text)=>{
+    const child=document.createElement('span');
+    child.className=cls;child.textContent=text;parent.append(child);return child;
+  };
   if(!Array.isArray(saved)){
-    cards.textContent='无法读取本浏览器的策略库。请检查网站存储权限。';return;
+    $('libraryContext').textContent='';
+    add(cards,'empty-library','无法读取本浏览器的策略库。请检查网站存储权限。');return;
   }
   const valid=saved.filter(x=>x?.versions?.[0]&&['strategy','indicator'].includes(x.kind)&&typeof x.name==='string');
-  const count=valid.filter(x=>x.kind==='strategy').length;
-  $('libraryContext').textContent=count+' 个 Python 策略 · '+(valid.length-count)+' 个自定义指标';
   for(const item of valid){
     const v=item.versions[0],isRule=item.kind==='strategy';
     const label=isRule?'Python 策略':'自定义指标';
     if(![item.name,v.entry,label].join(' ').toLowerCase().includes(q))continue;
-    const card=document.createElement('a');
-    card.className='strategy-card python-card';card.href=studioLink({saved:item.id});
-    const add=(parent,tag,text,cls='')=>{
-      const child=document.createElement(tag);
-      child.textContent=text;child.className=cls;parent.append(child);return child;
-    };
-    const row=add(card,'div','','row');
-    add(row,'small',label);add(row,'small','v'+v.version);
-    add(card,'strong',item.name);
+    const row=document.createElement('a');
+    row.className='strategy-row python-row';row.href=studioLink({saved:item.id});
+    const fields=add(row,'library-fields','');
+    const name=add(fields,'choice-name','');
+    name.innerHTML=icon('code');
+    add(name,'choice-title',item.name).title=item.name;
+    add(fields,'library-kind',label);
     const source=v.setup?.source;
     const market=source==='demo'?'合成示例':source==='csv'?'CSV':v.setup?.ticker;
     const detail=isRule?[v.entry,market,Object.keys(v.params||{}).length+' 个参数'].filter(Boolean).join(' · '):'from stocklab.custom import '+item.name;
-    add(card,'code',detail);
-    const footer=add(card,'div','','row');
-    add(footer,'small',new Date(v.date).toLocaleDateString('zh-CN'));
-    add(footer,'span',isRule?'打开策略 →':'查看指标 →','accent');
-    cards.append(card);
+    const summary=['v'+v.version,new Date(v.date).toLocaleDateString('zh-CN'),detail].join(' · ');
+    add(fields,'library-summary',summary).title=summary;
+    add(row,'python-open',isRule?'打开策略 →':'查看指标 →');
+    cards.append(row);
   }
+  const count=valid.filter(x=>x.kind==='strategy').length;
+  $('libraryContext').textContent=q?'找到 '+cards.childElementCount+' 条':count+' 个策略 · '+(valid.length-count)+' 个指标';
   if(!cards.children.length){
-    const note=document.createElement('p');note.className='empty-library';
-    note.textContent=q?'没有匹配的 Python 策略或指标。':'打开一个示例或粘贴代码，点击「保存到我的库」，即可在这里查看。';
-    cards.append(note);
+    add(cards,'empty-library',q?'没有匹配的 Python 策略或指标。':'打开一个示例或粘贴代码，点击「保存到我的库」，即可在这里查看。');
   }
 }
 window.addEventListener('storage',e=>{
@@ -932,37 +915,56 @@ function drawCards() {
   const categories=['','我的组合',...new Set(catalog.map(id=>rules[id][2]))];
   if(studioSignals&&!editor.watch)categories.splice(2,0,pythonCategory);
   if(category===pythonCategory&&!categories.includes(category))category='';
-  $('categories').innerHTML=categories.map(cat=>`<button data-cat="${cat}" class="${category===cat?'on':''}">${cat||'全部策略'}</button>`).join('');
+  $('categories').innerHTML=categories.map(cat=>`<button data-cat="${cat}" aria-pressed="${category===cat}">${cat||'全部策略'}</button>`).join('');
   const q=$('search').value.toLowerCase().trim();
   const python=category===pythonCategory;
   $('library').classList.toggle('python-library',python);
   $('pythonHint').hidden=!python;
-  if(python)return drawPythonCards(q);
-  $('cards').innerHTML=availableRules().filter(id=>{
-    const g=groups[id];
-    const aliases=g?.ids.flatMap(k=>[k,rules[k][0],label(k,true)])||[];
-    const terms=[id,rules[id][0],label(id,true),g?.title,g?.terms,usageFor(id).goal,...aliases];
-    for(const key of editor.variants(id))terms.push(describe(key,true));
+  $('nameHeading').textContent=python?'名称':'策略名称';
+  $('summaryHeading').textContent=python?'版本与详情':'规则摘要';
+  if(python)return drawPythonRows(q);
+
+  const exact=[],names=[],related=[];
+  for(const id of availableRules()){
+    if(category&&category!==rules[id][2])continue;
+    if(!q||id===q){exact.push(id);continue;}
+    const group=groups[id];
+    const aliases=group?.ids.flatMap(k=>[k,rules[k][0],label(k,true)])||[];
+    const titles=[id,rules[id][0],label(id,true),group?.title,...aliases].filter(Boolean).map(t=>t.toLowerCase());
+    if(titles.includes(q)){exact.push(id);continue;}
+    if(titles.some(t=>t.includes(q))){names.push(id);continue;}
+    const terms=[group?.terms,usageFor(id).goal,...editor.variants(id).map(key=>describe(key,true))];
     if(isCombo(id))terms.push(mixLine(editor.get(id)),classicFor(id)?'经典组合':'');
-    return (!category||category===rules[id][2])&&terms.join(' ').toLowerCase().includes(q);
-  }).map(strategyCard).join('')||(category==='我的组合'&&!q?'<p class="empty-library">当前周期还没有组合。点击「新建组合」，把多条策略合成一套买卖信号。</p>':'<p class="note">未找到匹配的策略，请试试其他名称、代码或用途。</p>');
+    if(terms.join(' ').toLowerCase().includes(q))related.push(id);
+  }
+  const rows=[...exact,...names,...related];
+  const empty=category==='我的组合'&&!q?'当前周期还没有组合。点击「新建组合」，把多条策略合成一套买卖信号。':
+    '未找到匹配的策略，请试试其他名称、代码或用途。';
+  $('cards').innerHTML=rows.map(strategyRow).join('')||`<p class="empty-library">${empty}</p>`;
+  const context=q||category?'共 '+rows.length+' 条':catalog.length+' 组策略 · '+editor.combos().length+' 个组合';
+  $('libraryContext').textContent=timeframes[editor.period()]+' · '+context;
   updateCount();
-}
-function comparisonIds(){
-  if(category==='我的组合')return ['hold',...all('#cards [data-key]').map(b=>b.dataset.key)];
-  return [...catalog,...editor.combos()];
-}
-function onlySelection(ids){
-  return draft.length===ids.length&&ids.every(id=>draft.includes(id));
 }
 function updateCount(){
   $('selectedNum').textContent=draft.length;
-  const ids=comparisonIds(),combos=category==='我的组合';
-  $('allRules').hidden=ids.length<2;
-  $('allRules').textContent=onlySelection(ids)?'仅保留基准':combos?'只选这 '+(ids.length-1)+' 个组合':'全选 '+ids.length+' 条';
-  const context=combos?editor.combos().length+' / '+editor.combination.ids.length+' 个组合 · 买入持有始终作为对照':
-    catalog.length+' 组单项策略 · 收盘后判断，按所选情景模拟成交';
-  $('libraryContext').textContent=timeframes[editor.period()]+' · '+context;
+  const button=$('allRules');
+  const visible=all('#cards [data-key]').map(b=>b.dataset.key).filter(id=>id!=='hold');
+  button.hidden=!visible.length;
+  // Preserve the dedicated combination-only comparison and the original full catalog order.
+  if(category==='我的组合'||(!category&&!$('search').value.trim())){
+    const combos=category==='我的组合';
+    const ids=combos?['hold',...visible]:[...catalog,...editor.combos()];
+    const complete=draft.length===ids.length&&ids.every(id=>draft.includes(id));
+    button.textContent=complete?'仅保留基准':combos?'只选这 '+visible.length+' 个组合':'全选 '+ids.length+' 条';
+    button.onclick=()=>{draft=complete?['hold']:ids;drawCards();};
+  }else{
+    const complete=visible.every(id=>draft.includes(id));
+    button.textContent=(complete?'取消选择 ':'全选 ')+visible.length+' 条';
+    button.onclick=()=>{
+      draft=complete?draft.filter(id=>!visible.includes(id)):[...new Set([...draft,...visible])];
+      drawCards();
+    };
+  }
 }
 $('search').oninput=drawCards;
 $('categories').onclick=e=>{const b=e.target.closest('button');if(b){category=b.dataset.cat;drawCards();}};
@@ -980,7 +982,6 @@ $('cards').onclick=e=>{
   draft=draft.includes(id)?draft.filter(k=>k!==id):[...draft,id];
   el.setAttribute('aria-pressed',String(draft.includes(id)));updateCount();
 };
-$('allRules').onclick=()=>{const ids=comparisonIds();draft=onlySelection(ids)?['hold']:ids;drawCards();};
 $('choose').onclick=$('libTab').onclick=()=>{if($('library').hidden)library(true);};
 $('cancel').onclick=()=>library(false);
 $('apply').onclick=()=>{selected=[...draft];displayRules();dirty();library(false);};

@@ -264,7 +264,7 @@
   </div>
   <section id="library" hidden>
     <div class="row lib-header">
-      <div><h1>策略库</h1><p class="note" id="libraryContext">买入持有始终作为对照</p></div>
+      <div class="lib-title"><h1>策略库</h1><p class="note" id="libraryContext" aria-live="polite"></p></div>
       <div class="lib-actions">
         <div class="search control"><i data-icon="search"></i><input type="search" id="search" placeholder="搜索名称、代码或用途" aria-label="搜索策略"></div>
         <a href="/studio?new=1" data-new="1" class="link accent studio-link" hidden>编写 Python 策略</a>
@@ -272,9 +272,15 @@
       </div>
     </div>
     <div class="row lib-tools"><div id="categories"></div><button class="link accent" id="allRules">全选</button></div>
-    <p class="lib-hint"><i data-icon="book"></i><span>点「用法示例」看具体数字。勾选后点「应用到工作台」可改参数。多选会分开回测，想合在一起买卖可点「新建组合」。</span></p>
-    <p class="lib-hint" id="pythonHint" hidden><i data-icon="book"></i><span>点击卡片可在编辑器中打开代码。策略使用 Backtrader 单独回测，指标可以在其他策略中引用。代码和版本仅保存在本浏览器。</span></p>
-    <div id="cards"></div>
+    <p class="lib-hint"><i data-icon="book"></i><span>点「用法示例」查看买卖规则。多选可分别回测，合并信号请点「新建组合」。</span></p>
+    <p class="lib-hint" id="pythonHint" hidden><i data-icon="book"></i><span>点击名称打开编辑器。Python 策略单独回测，指标可在策略中引用。代码和版本仅保存在本浏览器。</span></p>
+    <div class="strategy-list">
+      <div class="library-head" aria-hidden="true">
+        <div class="library-fields"><span id="nameHeading">策略名称</span><span class="library-kind">分类</span><span class="library-summary" id="summaryHeading">规则摘要</span></div>
+        <span>操作</span>
+      </div>
+      <div id="cards"></div>
+    </div>
     <div class="lib-footer row">
       <span>已选 <strong id="selectedNum"></strong> 条策略</span>
       <div><button id="cancel" class="control">取消</button><button id="apply" class="primary">应用到工作台</button></div>
@@ -479,7 +485,7 @@
     <p>均线、MACD、RSI 等技术指标每根 K 线收盘判断一次。5 分钟模式的 200 周期均线使用最近 200 根 5 分钟线。买入持有仍只建仓一次。持仓可以隔夜，卖出资金按交易日交收。</p>
     <h3>怎样读懂策略说明</h3>
     <p>「仓位」是股票市值占账户总值的比例。例如账户一共 10,000，其中股票值 8,000，仓位就是 80%。空仓指没有股票，满仓指尽量把钱都用来持股。</p>
-    <p>均线是最近一段时间的平均价格。信号表示策略希望怎么操作，是否成交要看下一次开盘、仓位和可用现金。点策略卡片下方的「用法示例」，可以按当前参数查看买卖过程。</p>
+    <p>均线是最近一段时间的平均价格。信号表示策略希望怎么操作，是否成交要看下一次开盘、仓位和可用现金。点策略右侧的「用法示例」，可以按当前参数查看买卖过程。</p>
     <h3>单独调整策略参数</h3>
     <p>在「回测策略」里点击对应行的「参数」。每条策略按 K 线周期分别保存在当前浏览器中。「恢复默认」只重填当前表单，点击「保存参数」后生效。保存后请重新运行回测，原图表和导出文件会保留上一次运行的参数，直至新结果生成。</p>
     <p>买入持有始终作为对照，可调整初始投入比例。核心持仓的长期部分独立分配资金，趋势部分使用它自己的均线。修改单独的买入持有或周期趋势策略不会影响核心持仓。</p>
