@@ -377,7 +377,7 @@ let ossCatalog=null;
 const ossUsable=r=>r.status==='validated'||r.status==='no_trades';
 async function ossData(){
   if(ossCatalog)return ossCatalog;
-  const r=await fetch('/opensource-strategies.json?v=oss-optimized-20261231',{redirect:'error'});
+  const r=await fetch('/opensource-strategies.json?v=oss-shards-1',{redirect:'error'});
   if(!r.ok)throw Error('开源目录读取失败。');
   const data=await r.json();
   if(data.schema!==1||!Array.isArray(data.entries))throw Error('开源目录格式不正确。');
@@ -413,7 +413,7 @@ async function openOss(){
     if(!$('modal').open||$('modalTitle').textContent!=='开源策略目录')return;
     b.replaceChildren();
     const n=data.summary;
-    b.append(el('p',n.total+' 条来源记录 · '+(n.validated+n.noTrades)+' 条通过隔离回测 · '+n.excluded+' 条未兼容。各条保留原许可证和出处。'));
+    b.append(el('p',n.total+' 条来源记录 · '+data.rules.total+' 组可运行规则（按代码去重，含 '+data.rules.noTrades+' 组无成交） · '+n.excluded+' 条未兼容。各条保留原许可证和出处。'));
     const search=el('input');search.placeholder='搜索名称、策略类、出处、兼容性';search.setAttribute('aria-label','搜索开源策略');
     const actions=el('div',null,'row');actions.append(button('批量导入可运行策略',()=>importOss(data),'primary'));
     const results=el('div');
@@ -424,7 +424,7 @@ async function openOss(){
         line.append(el('strong',row.title),el('p',row.framework+' · '+row.reason,'small'));
         const links=el('div',null,'row');
         if(ossUsable(row))links.append(button('打开策略',()=>loadOss(row)));
-        if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu)\/blob\/[a-f0-9]{40}\//.test(row.sourceUrl)){
+        if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies)\/blob\/[a-f0-9]{40}\//.test(row.sourceUrl)){
           const source=el('a','原始源码 ↗');source.href=row.sourceUrl;source.target='_blank';source.rel='noopener noreferrer';links.append(source);
         }
         line.append(links);results.append(line);

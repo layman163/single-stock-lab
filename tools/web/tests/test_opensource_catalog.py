@@ -43,7 +43,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertNotIn("lookahead_bias", r["path"])
                 self.assertTrue(r["reason"])
                 self.assertTrue(r["note"])
-                self.assertIn(r["license"], {"GPL-3.0-only", "GPL-3.0-or-later", "Apache-2.0", "MIT"})
+                self.assertIn(r["license"], {"GPL-3.0-only", "GPL-3.0-or-later", "Apache-2.0", "MIT", "MPL-2.0"})
                 matches = [s for s in DATA["sources"] if
                            r["sourceUrl"] == s["repository"] + "/blob/" + s["commit"] + "/" + r["path"]]
                 self.assertEqual(len(matches), 1)
@@ -60,6 +60,42 @@ class CatalogTests(unittest.TestCase):
                 self.assertGreater(r["bars"], 0)
                 self.assertIsInstance(r["params"], dict)
         self.assertGreaterEqual(counts["validated"], 100)
+
+    def test_duplicate_sources_keep_ids_but_share_rule(self):
+        entries = {r["id"]: r for r in DATA["entries"]}
+        a, b = (entries[k] for k in ("b64ec597530c8ecb", "61ae17106dc51034"))
+        self.assertNotEqual(a["sourceUrl"], b["sourceUrl"])
+        self.assertEqual(a["params"], b["params"])
+        self.assertEqual([a["fills"], b["fills"]], [145, 145])
+        self.assertEqual(oss_catalog.distinct([a, b]), dict(total=1, validated=1, noTrades=0))
+
+    @unittest.skipUnless(studio.available(), "requires isolated Studio")
+    def test_shard_selection_through_workbench(self):
+        with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as httpd:
+            thread = Thread(target=httpd.serve_forever, daemon=True)
+            thread.start()
+            try:
+                host = "127.0.0.1:%d" % httpd.server_port
+                conn = HTTPConnection(host, timeout=40)
+                conn.request("GET", "/opensource-strategies.json?v=oss-shards-1")
+                data = json.loads(conn.getresponse().read())
+                for chunk in data["chunks"]:
+                    first = json.loads((CATALOG.parent/chunk["file"]).read_text())["entries"][0]
+                    row = next(r for r in data["entries"] if r["id"] == first["id"])
+                    request = dict(data["verification"], action="run", code=row["code"],
+                                   entry=row["entry"], params=row["params"])
+                    conn.request("POST", "/api/studio", json.dumps(request), {
+                        "Content-Type": "application/json", "Origin": "http://"+host,
+                        "X-StockLab-Studio": "1"})
+                    response = conn.getresponse()
+                    result = json.loads(response.read())
+                    self.assertEqual(response.status, 200, result.get("error"))
+                    self.assertEqual(len(result["fills"]), row["fills"])
+                    self.assertEqual(len(result["rows"]), row["bars"])
+                conn.close()
+            finally:
+                httpd.shutdown()
+                thread.join()
 
     def test_catalog_is_served_as_json(self):
         with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as httpd:
@@ -126,7 +162,7 @@ assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://githu
 
     @unittest.skipUnless(studio.available(), "requires the original safe studio runtime")
     def test_representative_strategies_run_in_actual_sandbox(self):
-        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu"):
+        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu", "Pine"):
             row = next(r for r in DATA["entries"] if r["framework"] == framework
                        and r["status"] == "validated")
             with self.subTest(framework=framework, entry=row["entry"]):

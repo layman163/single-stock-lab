@@ -938,7 +938,7 @@ function drawOpenSourceRows(q){
   if(!openSourceCatalog){
     $('libraryContext').textContent='正在加载 开源策略目录…';
     add(cards,'empty-library','正在读取开源策略清单。');
-    if(!openSourceLoading)openSourceLoading=fetch('/opensource-strategies.json?v=oss-optimized-20261231',{redirect:'error'})
+    if(!openSourceLoading)openSourceLoading=fetch('/opensource-strategies.json?v=oss-shards-1',{redirect:'error'})
       .then(r=>{if(!r.ok)throw Error('读取失败');return r.json();})
       .then(data=>{
         if(data.schema!==1||!Array.isArray(data.entries))throw Error('目录格式不正确');
@@ -958,7 +958,7 @@ function drawOpenSourceRows(q){
     const row=document.createElement('a');row.className='strategy-row python-row';
     const canRun=usable&&Boolean(studioSignals)&&!editor.watch;
     if(canRun)row.href=studioLink({opensource:item.id});
-    else if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu)\/blob\/[a-f0-9]{40}\//.test(item.sourceUrl)){
+    else if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies)\/blob\/[a-f0-9]{40}\//.test(item.sourceUrl)){
       row.href=item.sourceUrl;row.target='_blank';row.rel='noopener noreferrer';
     }
     const fields=add(row,'library-fields',''),name=add(fields,'choice-name','');
@@ -970,7 +970,7 @@ function drawOpenSourceRows(q){
     add(row,'python-open',canRun?'打开策略 →':'查看源码 ↗');cards.append(row);
   }
   const n=data.summary;
-  $('libraryContext').textContent=q?'找到 '+rows.length+' 条':n.total+' 条来源记录 · '+(n.validated+n.noTrades)+' 条通过隔离回测 · '+n.excluded+' 条未兼容';
+  $('libraryContext').textContent=q?'找到 '+rows.length+' 条':n.total+' 条来源记录 · '+data.rules.total+' 组可运行规则（按代码去重，含 '+data.rules.noTrades+' 组无成交） · '+n.excluded+' 条未兼容';
   if(!rows.length)add(cards,'empty-library','没有匹配的开源策略。');
 }
 function drawCards() {

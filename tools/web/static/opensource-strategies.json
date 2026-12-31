@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 177,
-    "validated": 104,
+    "total": 183,
+    "validated": 110,
     "noTrades": 21,
     "excluded": 52
   },
@@ -3669,6 +3669,17 @@
       "repository": "https://github.com/jesse-ai/jesse",
       "commit": "f7c5c46a97def114abe6a34c371f998f3f3b9620",
       "license": "Indicator default reference only"
+    },
+    {
+      "repository": "https://github.com/theonetrade/pynecore-strategies",
+      "commit": "13f6388d7d95144bb828f8881bede77cf2008ea7",
+      "license": "MPL-2.0 (individually marked Pine sources only)"
+    }
+  ],
+  "chunks": [
+    {
+      "file": "opensource-strategies-001.json",
+      "sha256": "2c6ced17190bcde158f3f3e1995dc050b8e2f1c786999e168b6f6dc0cf4b592a"
     }
   ]
 }
