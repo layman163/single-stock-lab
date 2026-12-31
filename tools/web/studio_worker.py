@@ -321,8 +321,39 @@ def run(job, info, tree):
         mod.IS_LIVE = False
         mod.data0 = data
         mod.symbol = job["symbol"]
+
+    class OpeningPriorityBroker(bt.brokers.BackBroker):
+        def check_submitted(self):
+            super().check_submitted()
+            # BackBroker matches an entire OHLC bar per order. For adjacent,
+            # active protective pairs the opening print precedes either wick.
+            for i, (stop, target) in enumerate(
+                zip(self.pending, list(self.pending)[1:], strict=False)
+            ):
+                if not (
+                    stop.exectype == bt.Order.Stop
+                    and target.exectype == bt.Order.Limit
+                    and stop.data is target.data
+                    and stop.size == target.size
+                    and stop.parent is target.parent is None
+                    and stop.valid is target.valid is None
+                    and stop.active()
+                    and target.active()
+                    and self._ocos[stop.ref] == self._ocos[target.ref]
+                    and len(self._ocol[self._ocos[stop.ref]]) == 2
+                    and self.getposition(stop.data).size == -stop.size
+                ):
+                    continue
+                opening = stop.data.open[0]
+                loss, profit = stop.created.price, target.created.price
+                if (stop.issell() and loss < profit <= opening) or (
+                    stop.isbuy() and loss > profit >= opening
+                ):
+                    self.pending[i], self.pending[i + 1] = target, stop
+
     engine = bt.Cerebro(stdstats=False, preload=False, runonce=False)
     engine.adddata(data, name=job["symbol"])
+    engine.setbroker(OpeningPriorityBroker())
     engine.broker.setcash(job["cash"])
     engine.broker.setcommission(commission=job["fee"])
     engine.addsizer(bt.sizers.FixedSize, stake=job["stake"])

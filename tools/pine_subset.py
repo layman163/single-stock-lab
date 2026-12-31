@@ -249,7 +249,7 @@ def render(source, row, *, stateful=False):
             )
         size = f"每次{quantity}股，最多{layers}笔同向持仓。"
         if bracket:
-            size += "持仓确认后挂互斥止损与止盈限价单，同日双触发按工作台先检查止损。"
+            size += "持仓确认后挂互斥止损与止盈限价单，开盘可成交者优先，开盘在两价之间且同日双触发时先检查止损。"
     else:
         template = TEMPLATE
         orders, percent, fp = compile_signals(source)
@@ -269,7 +269,7 @@ def render(source, row, *, stateful=False):
     row.update(code=code, fingerprint=fp)
     if percent:
         size = "目标权益100%，跳空或费用可能导致拒单。" + (
-            "持仓确认后挂互斥止损与止盈限价单，同日双触发按工作台先检查止损。"
+            "持仓确认后挂互斥止损与止盈限价单，开盘可成交者优先，开盘在两价之间且同日双触发时先检查止损。"
             if stateful and bracket
             else ""
         )

@@ -63,6 +63,25 @@ class DailyReplay(unittest.TestCase):
     def setUpClass(cls):
         cls.rows = {r["entry"]: r for r in oss_catalog.load()["entries"]}
 
+    def test_short_opening_priority(self):
+        row = self.rows["Pine_FMZ_SqueezeShort"]
+        data = market("trend", 768)
+        day, _, price, *_ = run(row, data)["fills"][0]
+        lines = data["prices"].splitlines()
+        for scale, expected, kind in [
+            (0.98, 0.98, "Limit"),
+            (1.04, 1.04, "Stop"),
+            (1, 1.025, "Stop"),
+        ]:
+            bar = lines[day + 2].split(",")
+            bar[2:6] = [str(price * x) for x in (scale, 1.06, 0.95, 1)]
+            lines[day + 2] = ",".join(bar)
+            data["prices"] = "\n".join(lines)
+            cover = run(row, data)["fills"][1]
+            self.assertEqual(
+                (cover[0], cover[2], cover[4]), (day + 1, round(price * expected, 8), kind)
+            )
+
     def test_short_cover_stop_limit_and_gap(self):
         data = market("trend", 768)
         result = run(self.rows["Pine_FMZ_SqueezeShort"], data)
@@ -73,6 +92,9 @@ class DailyReplay(unittest.TestCase):
             upper, lower = buy[2] * 1.025, buy[2] * 0.996
             for i in range(buy[0] + 1, len(bars)):
                 op, hi, lo, _ = bars[i]
+                if op <= lower:
+                    wanted = (i, op, "Limit")
+                    break
                 if hi >= upper:
                     wanted = (i, round(max(op, upper), 8), "Stop")
                     break

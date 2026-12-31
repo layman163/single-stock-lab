@@ -409,7 +409,7 @@
       "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/低吸多头追踪止盈止损策略Buying-dips-with-take-profit-and-stop-loss.md",
       "framework": "Pine",
       "license": "MPL-2.0",
-      "note": "跌破前七根最低价开多，按买入前15根真实波幅均值固定两倍止损与一倍止盈。FMZ示例周期1d，按日线逐根计算。每次1股，最多1笔同向持仓。持仓确认后挂互斥止损与止盈限价单，同日双触发按工作台先检查止损。日线收盘判断，次日开盘执行市价单，使用工作台费率。",
+      "note": "跌破前七根最低价开多，按买入前15根真实波幅均值固定两倍止损与一倍止盈。FMZ示例周期1d，按日线逐根计算。每次1股，最多1笔同向持仓。持仓确认后挂互斥止损与止盈限价单，开盘可成交者优先，开盘在两价之间且同日双触发时先检查止损。日线收盘判断，次日开盘执行市价单，使用工作台费率。",
       "status": "validated",
       "reason": "隔离回测通过。",
       "sourceSha256": "854dfb1e2f898a3ce4d5269f2d5150d61da492493047542990f7abbba49ced07",
