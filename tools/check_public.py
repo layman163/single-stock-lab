@@ -32,6 +32,7 @@ ROOT_FILES = {
     "tools/web/tests/daily_bt_orders.txt",
     "tools/web/tests/cohort_orders.txt",
     "tools/web/tests/selection_orders.txt",
+    "tools/web/tests/batch20_orders.txt",
     "tools/web/tests/ampyfin_orders.txt",
     "tools/web/tests/ampyfin_followup.txt",
     "tools/web/static/dependencies.js",

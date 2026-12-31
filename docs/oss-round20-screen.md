@@ -1,0 +1,455 @@
+# 第二十批 Backtrader 来源清单
+
+[分流和验证口径](oss-round20.md)。前一批的固定版本见[原清单](oss-round18-screen.md)，这里只追加本轮检索的仓库。搜索按 GitHub 标注 MIT 初筛。星数为此次检索快照，未核对的仓库不视为已授权发布。横线表示没有对应的静态结果，不能推断仓库中不存在策略。
+
+```text
+repository commit stars classes shortlist
+1206673983-cmd/ashare-quant-app d1e3a8be083956a8cc70e370c261e4c04fa1c3ef 0 - -
+20222021/trading-bot a7b69a5e9e41dab525c6f1bc3fd34c64701eb49f 0 - -
+292289308-debug/sqd d452d375a17a4fe99349d21acdaea57160bc2f1e 0 - -
+707h/dca-lab 994b78f25b8a1a3718cfafb8f8f55e151c546e02 0 - -
+AAAQB/Event-Driven-Quantitative-Research-Framework 29d99963415d96ed47021e5afb5a1a36690441a1 0 1 -
+ARC-907/candlefetch 421aee5509f43ffce1ef16c7cf0a0d8f238b1f4e 0 - -
+AakashGiri12/FinSentinel 47e6cad0a270d674d97654a6ad9aff3e749097a0 0 - -
+Aayush-pundir/Stocks-Analyser a6c7f6cba85b37d98ac1a81e17e4aead8eabd8cc 0 2 -
+AgentJDrew/backtest-forensics-engine 1c14cfed37e88bfd04eef908a78d334c62015dde 0 - -
+AlShui/Invest-Lab 64baa0c3176aeb1bcbcf5927496f377c3240df97 0 - -
+AlsTechCodes/SignalFlow_DeepFund 8c7fc3f13c6a9df40985a7972449f2b679ce611d 0 - -
+AniketWathore/BackTestIt 9ab917c2d5e0b26a988838bbdc7a53ae87c581ce 0 - -
+AnujMalak/BacktestLab 0f5327a0c76178368aad49782085fad805745b49 0 - -
+ApexAppdevelopment/Billionaires_Kembot 2ae11e4155271b319343fd1fa8930617dc088674 0 - -
+Ashbruh22/Stock-analysis ea78358c8978d22d9e4e51a1fd956e4fd421354c 0 - -
+AyoubSR-ui/100-backtesting-trading-strategic-bot b95f6c0a7c93cac1cc9b8c104f05f73007f8b99e 0 - -
+BrightAmbition/intelligent-trading-bot 8c3b836dc951e275c8f27f026b7834864fd3c45d 0 - -
+Bunkheang-heng/turtle_quant 81a1ca835aca06431a577306d3f7c8429a0fa832 0 - -
+CaptainAfabs/Trade-Bot-v3 619db613d3b60378e3c36f377ffad904035e12ce 0 - -
+Casennnn/backtrader_trial 2274c9124514c2651d72129cc3a71673f2b2a795 0 4 1
+ChaseTT41/hk-stock-quant 7f1cabfb52e8791a5ec19798e94ed08969a06bc4 0 2 -
+DDMYmia/CortexBacktest 56e359606a81974e5e17fa7436d8743e3301bd44 0 3 -
+DFPite174/ashare-nautilus-prod cf0a78cd1e43bf2d933e5b3ea34e15e8a5ab0416 0 2 -
+Debashis7307/adaptive-regime-trader 6deb3a79067f0a804a9350830ea9a971466b7bed 0 1 1
+Devinbedi22/Sentilytics 72bd4071ba5f48970115c75d7d0a9dad2033629b 0 - -
+EA1904/opentick-core 1556ae54acda472a245906ca177eedafe33cc6fa 0 - -
+Entropy-wz/resume-Agent 5a0e1a19d3f97ec492068c2ebb336ec1e29e3ecb 0 - -
+Ergouduan/a_share_quant d1754f811a56697fefe2b13e99abbd6dc551342c 0 7 -
+HarleyHu01/Quant-trading-demo 74d60fd56a58ae793f5789adddd8298bb6e0cf59 0 - -
+HarshitK2814/quantitative-trading-research cf6396c5aa67e23bde45750190c380d147e8b446 0 - -
+Het-Suthar1809/Algo-Trader 0eb6fea995ac52d9401ec595eab6ea4a2667cb9e 0 - -
+Hugoramos-tech/trading-lab c7cca19428f6962b6538775d5a6c2934c356b283 0 - -
+HungerMadra/quant_llm 9eb4db55f5248cc36fd3159617990014e92f69c7 0 - -
+IB-Knight/New-ML-BOT faca2cb1dd078ba952ce1b5bf25db8c741b1a88c 0 - -
+ImDominus/quant-timing 19f994e4b963487c796323a8fcfb58665e3fe69c 0 - -
+Isha-Das06/peek f5b9a60c77c424fa2ca68932a5dfb06c818e3da5 0 - -
+James22133/meanr_engine f293807245434628ed3ebb689babef6503f9b2a3 0 1 -
+JanBoend/quant-engine a0e42a66514c6c1883940d91a0a7627c14898ec3 0 - -
+Jasmine95229/backtesting-engine 5a2926d0382ae5799bb37a8e6c8559f571bc8848 0 - -
+JoeChu2013/AiTrade 755f474214e234465f8b45532d4e471a8e40b177 0 1 1
+Jubei-tech/intelligentTradingBot edfc5f6b861fc0e8eceea2571f6bdbbbb5079e96 0 - -
+Judyliu747/claude-skills c9c1f85acafd9f15cede1bd544a63325619bfda9 0 2 -
+JungleDome/FirScript ca6ad66a28424266ad6a7156f5b4d8dffa9fae7e 0 - -
+Just0sAnd1s/Algo-Trader-mvp 02d4ddf939376169df60edd4836aa8b3a0b6a95a 0 1 1
+JustHyze/Trading-Bot 412c81947c598ce616abf9fc1a2cd0044c3f3d57 0 1 1
+KaholiK/AstroTrader 374809c0d3cc5e6473cbcb3f5b162bee742f96ce 0 - -
+KaranChavan21/Quant-Agent 64325acfbbbf3aef1e7f1a33e76eb1cd8565dd7b 0 - -
+KevinYeZiming/quantsys 882e50db8b341e349bb0a051db0ac22b7c70943e 0 - -
+KirtikaPuniani/Algorithmic-Trading-Strategy-Backtesting-Engine 8ee964a49d67052c5301b958746d38ae5038d0d4 0 - -
+LiamHirsch/algorithmic_trading_system 35130f5ede2270244e4726686d00c568f2c23bfc 0 - -
+Linja1337/quant-research-platform 3f602aa30f5d16285051e5eb698fef8bdc7181aa 0 - -
+Liuott/stock-radar 794e57bb058d7cd441b163c678bb23951788c5c3 0 - -
+LunariaFlora/quantdesk d807be269ffb87aa8fbf46fc4b54251b3335c86b 0 1 -
+MCTGiang/vn-portfolio-frontier b1270cdd0840a55ff1971b1ce8e0c22f658205d0 0 - -
+MananM20/Trading-agent 131f52b7ad0bc1a2ea29ed7a1c23e80cce633393 0 - -
+Maserhe/QuantAda b3c269cf5e8dc6434f8ea49111bba333ba1ffce3 0 2 1
+Mateko/lineage-scanner 13cdfb630c34139917f415cbb8bebdfcfc5aed00 0 - -
+Matzenbacher/intelligent-trading-bot 90c00bf7925dd7b500867153b9fb9223b6916df4 0 - -
+Mekamello/honest-bt eea8dd32ddeb1d960ecd56fbe9daf51bc1fd4c66 0 - -
+Morningstar777-star/QuantumGapTrader f9fae69202465836ac90a7351230b1132c3c4f58 0 1 -
+MrMaca11an/backtest-truth 9674f79c7948bcc9b8e5939faf8d6ab2b7746902 0 - -
+Muvon-Energy-SB/commodity-backtester 27a68b239af346e9f867ba339d77c268c5e1e0d0 0 - -
+Nrutseab/quant-edge-screener c4de5c055775c6da0fa62682841b603cd749ee27 0 1 -
+Oscar-G-Rodriguez/GatorQuantHacks 7c653c5d32be7792ea404a8ff6d42d6f59c08cd4 0 3 2
+OwenBlake111/intelligent-trading-bot b88014366dbd84c930575e1a2f97917a0a8eebae 0 - -
+Paopaotai/Medalion 7973c369094e3a09a25ca8799748c513a12cc598 0 - -
+Phabala/koapy-phabala c646c935e8600dd75fb316812e42feed07d674f8 0 2 -
+PieterWANel/Trading_Projects cf7dd6ac2f94b32bfb46597b70fa64fcc97f9ddf 0 1 1
+PraveenaSakthi/Intelligent_trading_bot a2334dc7e4b7fc1fefaa559b3715aa44eabfda94 0 - -
+Quant-Code-Hacker/FULL_STACK_TRADING_APP f4f64d6579ba70fa626c19f55283c2161158a667 0 - -
+RayKMAllen/breakout a5da17391392028844d29b142e5eb7c0be5c2fbc 0 22 1
+Reaver1000/futures-backtest-suite 531e45f0e60b89946d7aa011205546bcea440473 0 7 -
+Rise-wang/stock-agent 7ecb92d30da023e1da606735c7f8c4a238fec028 0 1 -
+RitaChen0/QuantLab f3796a9f79715631baa5903b4d01d2bb3d0b3c98 0 4 -
+RiteshGmoger/Quant-Backtester 08aeabae71a77311828a4ea0852dd3bda46c8e55 0 - -
+RosenFFF/awesome-ai-quant-finance-skills 18ab297774c2ee968e83a6312e8e8ea92a534e4d 0 - -
+ShangChiOne/stock-portfolio-backtester ddef185c4eecf087d3bf2a38002a1e780deeeb5f 0 - -
+Shekharpadhy/Stock-analysis f9bde52a6ec20d86f92fdd5a7fcc15d0b7041407 0 - -
+ShivanandhGangapuram/ML_enabled_Trading_Bot c919eb7db56d1519d642dc3184cc517ebdd2ec2e 0 6 1
+SkyAndEarth55/intelligent-trading-bot 28c6076aa172b26ab84fadaf429fb2bddf63c8fa 0 - -
+Smit0010/Ai d9b567d696adfc2e0345452f9253dc527f8e9fd8 0 - -
+SmitMakodia/QuantTradingProject d258a6961edb93ace9c6577599b5545591e59af3 0 1 -
+Sourav29-2/intraday-momentum-strategy c8929de7206f301992b95ad9c1ebf15e53ec1bef 0 - -
+StormstoutLau/Factor_Decoupler ad42db8750c1a1367f70acc2496ab59c1bee0ea5 0 - -
+SwenZ77/Trading-using-LNNs 5f98f1e3105c84a453aeb23287272e43cd2f87a8 0 1 -
+Tahsinislam6/TradeForge 99e72f6e08044c0cb25378c6cccbb6b5eea005b2 0 11 -
+TathagatAgrawal/strategy-backtester 389aff371053ce7574673172139ac3bc1e0c1ced 0 - -
+Tetradim/Sentinel-Chain 8b6ec426a249b72c14446957793fdf180fbb8c2c 0 - -
+ToSky1238/Trading-Bot-Intelligent c6b6a15878317d621a7c6f88c47a25f36da833f5 0 - -
+UBC-MDS-2024-25/traders_copilot_mzza_25 524769c11653c62e878739d068333f6077537345 0 - -
+Vaquum/Backtest-Benchmark 31730467fa4dfc58601c9090d4b1d5cd8b0a4b42 0 8 -
+VedanshAvlani2/100K-Trading-Challenge---FinHack-2025 ad8f2bcbf36852f75ca39c1542dc8e995db13fbe 0 - -
+Vespera-Veil/AStockLab 2dd43dfa7496c3fde34d234974dc2c95357152f2 0 1 1
+Vivek-Reddy7/paper-trader 2cdb357b37882594bfbbb33013619e3a9cc36548 0 - -
+Wayne123678/AI-quant-multi-agent-system 6532c72a1cec4a9a42f847cefd05f9c190354817 0 - -
+WebCraftPhil/LTSM-Forex-Bot 8978cdac059f868d1f43b1082c744806f793ce6a 0 2 -
+WhiteDoor6767/algotradebot 4788f9932e8ebe906a1a0d23ed7c82180a871205 0 1 1
+XBT3K/VOLUME-ALGO-EURUSD b1889dd8b62afd1777d455648564c877811cc9fe 0 1 1
+XinwangTao/us-stock-quant 882069d7554773cb18032c8d1c32043b269c758c 0 4 -
+YCX834/QuantLab f3f0d1c28877d114a1215d1e40847c140b784760 0 - -
+Yottaxx/QuantExp ceea257a1df25f1ebf0341c71db3389f72dd2051 0 1 -
+ZhenyuanPAN822/strategy-drydock 2762210c98823d45e7174850da8bcf607a40b31c 0 - -
+aisavvyguy/swing-trading-bot 94328f7f30cdd9f44a51f5b1e44284974bc89000 0 - -
+alinbarla/tradingml c7b03088e8f0214a9240669bf2e819f295304367 0 - -
+aliushen3/crypto-quant 39260e9b0ea78c5c18b799ef2081d700356a2090 0 1 1
+allenchuancey1/NeuroPicker d1f1897d49a37a09ff91f5f06f400ea4a1c426e1 0 1 -
+amrit-regmi/advisor b6c5ee6b0cab766d2d04b5eb4697810f3277f4d9 0 1 1
+andres13garrido/TRADINGBOT f844aa28eb135a4ea1d22a06c311313d6cfd7f99 0 2 1
+anh0001/strategy-optimizer 6153e883a2ca058b3f2dc37e1a249f9c2578f9ba 0 1 1
+anson940315/naive-trading-strategy-backtester fd1e0ccc701fde0740e221d39d41574d5bc8cec9 0 4 -
+arafathafiz03-bit/Arafat-dse 33afa9be3003ead37618b08d295593fa7b16419b 0 - -
+arjunnathan/alpha-lab 2f23639b272d354a78c233bdfc2da8eecc5b2a49 0 - -
+arminedjlal-eng/london_ny_range_breakout 0d1cdaf561348879779aa4e36331fc45209e8e77 0 1 -
+aryand2006/parallax 7147a6f79fc7594b47ff2daeff96db63dbeaaa67 0 - -
+as14109/marketwatch-method a7fb570bad6fda97dcf8525bdb9a4697f1abc9ef 0 - -
+ashwathrqf/quantcore 903e6bdc94f9544dd93a7126622fdc811cb7faee 0 - -
+atanasvasilevjourney/SableAI 4261eba46df555fad61e78f45e1cf49a1e32e9fb 0 - -
+ayush0001-git/apex-quant 2f28a5e03371c532c9a3ec983c8c61ef209fba3f 0 - -
+baronguyen001/confluence-scanner d6a70ae8f43d5e64875f67c569ca67668ab3cf67 0 - -
+bblank09/Backtesting-Framework 8c6985165a9bfb38eb3186af56ab3801908babbe 0 - -
+benw312/crypto-bot-homelab 4b46f0e19f04838c2812c5332be10a89868cb431 0 1 1
+bibil85/Hello-World a043dc8f3838310731f127d8b8808b051aa03da9 0 - -
+blu3c0ral/nullius 1edf53facf59b6c88946064e56746bcac31bbe94 0 - -
+bolu1k/trading-system 61d0dbeef9f01dae3a7ad950ca356e359c163384 0 1 -
+bonnie-mcconnell/backtesting-engine 403831616b80d3ef2a0bfb72c5f903dbae082b0b 0 - -
+caldog1/seda-backtester 7d18245946968d5c106b983213b575bd2301951c 0 - -
+chris-dewitt/macro-dashboard 0aef49999d901cf734e59eaa67ddeb956ad70445 0 1 1
+christopherModica/algo-trading 9576929c48cda0940c4addf7a6242f82db149cfa 0 - -
+chung38/trade 005f3cb6cd49adc2d82f99af3f6be9662a967ac8 0 - -
+clintonjules/rolling-lows 2869f5d12214888b10ac0511f37c173ee3be1d67 0 - -
+coiltrade/claude-robinhood-deterministic-trading 36f50b1877785b103ee8d6261d1033cf79af6ce0 0 - -
+coolboy450/stock-trading-bot cb3f103f9a1748507f2849ae58273293ccc530ba 0 - -
+cstillick/backtesting-engine d0746a9a73e239fe198ae5fd5992916fc884c619 0 - -
+cugbtang/a-share-quant-workflow 6eca06291c77704c45d5053ebf63cadcca97da24 0 - -
+curtis-A-rgb/stock-workbench 33637bfb7a92c46810aec6c5ba06ba60ce36e0f7 0 1 -
+cyangIIT/quant-live-readiness-kit dec9b0c66dac63b3debeeeb66cb56f138003fc72 0 - -
+dafienoly/QuantGPT 0115b9ba70240886c1a6c7713c19a9a7bf279933 0 - -
+darkfanxing/Hi-Backtest 7f5dc96aa6aba8430f7b82277f2b81960dd777a8 0 - -
+dpnrj0305-sketch/Trading-Bot- 48235f796e6e0f137b572204436a6ba5bda30787 0 - -
+dravitch/backtest-library-comparison 76fbb22252be989e6c093595ebfd5c418379d80b 0 8 -
+duchuyduong/trade-hub-research 94835e96cc687ec6966a45bbfd0e328aa2ec5c67 0 1 -
+ebahri007-cyber/test3 ced9ad7a091c9f798e7f45abface5b43526d7305 0 - -
+eli-ovops/quant-research-lab cff16b15ce8ff32aac412542a753c1e668a7e11c 0 - -
+fabiomsoares/backtest-py ba36966be5fd715bf5b761e80bd652effccb3443 0 - -
+fengppx/feng666 715c745f0dd1abfdcbae8359e724b2f9d52a21ab 0 - -
+fleeeeetcheeee/Event-driven-backtesting-engine 96c840d2279b2b813c2008573f8f0d647abd42b2 0 - -
+futureman0105/ai-trading-bot-mvp d003ea5aac065ea333f4707f9b6e48dc24599ada 0 - -
+fxmacrodata/examples b019846fd393fa87cea3ed431bef7399137f451f 0 1 -
+gempurbudianarki/AI-TREDING-XAU 3afbd68a41ffd5b82100c91c1d56d2c8d2fa98cf 0 - -
+gitstq/TradePilot-Engine 51368644383fe6973bd2c572df3fe3f6bae7ae18 0 - -
+gr8monk3ys/backtest-audit 038baee333180f0bf832289aa972d4b91d941cf1 0 - -
+harryellis1/ow 30a4046bff8dee4a32ea5b217946620a2edf937e 0 - -
+hayashikunita/aibacktesting 4432bc8953e20b875edbad5100435feb1e2d2d14 0 - -
+heardahe/awesome-quant-crypto-papers 021ac1cb713b08909323b8f12db6f60552a5a3d5 0 - -
+henrylin1307/Nexiuma 9fc1eb5a46f1ec0687dcd6d366d71f544eb47c68 0 4 1
+husaamhashmi-ux/ModBacktestOptEngine 7238b5d4f0c92313074e9c404292d6fd19adf0d5 0 3 -
+jakeharvey162-source/Brobs 16dfaf2a39fdf24ec9901ebdc3ef56edf904958a 0 1 -
+jj-abmraz/chartlens 52c76fc9f2d437bf67aabd118ca9aa39996f00dc 0 - -
+jonass17/phantomguard d59a95d1c06154b429e484167d07b7573c2182bb 0 - -
+kvktran2812/quant-trade-lab cbedcfccec8fedef7d6b57ed8ad632a1a19e66f2 0 - -
+lawrencebosumbe/prediction-technical-analysis 8ef9c42d5fc4e1df8e43e2073ee51afaf057afa7 0 - -
+lawrencew99/LLM-Multi-Agent-Quant 6e6052a5f872b2e6056dc73aa4dbbc95672d33d4 0 1 1
+lechangxu/quant-research-portfolio d1445c87a9e6d0caca55ad1cb5981b8f9fa7cdd7 0 - -
+leekHotline/quant_backtest d550428544968104fc77a2c181ade4c619503107 0 1 -
+liamjahnkematthes/austin-bot e6ee420cdef3ac08d79a30486443aba136de1c57 0 - -
+linhong-cn/equity-trace 554e78f6c93fb26e7be52566ae932ab6cc954a06 0 - -
+lisoleg/sun-dasheng 95722bbef2aa9e86afd51381424a8a2fc9ea6ac7 0 - -
+lithepitomer39/global-quant-strategy-builder-skill 4aa98e900a507d2ff19648d3a04daa28e1df6f95 0 - -
+liuzhen153/compass-trader 29f83026adab090c19670d6ad299c7ce1c4dab49 0 3 3
+ljbdtb/AStock-Trader-Skill 8e457a1baaa9fabb681aa646473863a506baf0b9 0 1 1
+lrpalmer27/quant-MR aa2c9f5025ac2cf6740809c17851a808c181a3a0 0 - -
+lucaluo925/ashare-backtest-audit 8b40291373e8acf06b992e14aa044053999cf659 0 - -
+luxuanyuanzxh1/lianggou 87de4a538487e3562f6468b35472a416d5e2d525 0 11 -
+lyrupup/warden-stock-quant f6e0a7c0e7bbb4cc7845321a4c67a6d24307caa9 0 - -
+magic-alt/stock c58679562aba64613efe06d6015de0be0d234a44 0 49 -
+maha-j/quant-platform 74dc510f2ba3cd0311abe98b6948df0889ea8b30 0 - -
+mani4mu/ForexStats ae88073bfb2b1add8e568064b719d5020c49e77c 0 - -
+mathieu-calvo/Portfolio-Optimization 761fb735bf9931b7308159321d5e6a8bb3db1981 0 - -
+mhm147/intelligent-trading-bot 2a63e3a2d1158457d79568e6f438c37973053956 0 - -
+michaelsam94/intelleigent-trading-bot 0d1bd42408fda5dc52f696134cabcfd2c8f67303 0 - -
+mickshu/stockwork 2377e5f64f0a7849c6f1b0d5e66f04eb58f412ac 0 - -
+mmamodelai/govgreed-python 8b5fad40f9b972565354776c8d476ddad943dedc 0 1 1
+momoddo/rulelint 5837e157664eade4128cc1ef89d3a542d7861818 0 - -
+moremeds/apex-retired f8a898e4f69e9549b04fda53e4f4d1c20211ed3d 0 - -
+nadiapyn789-ui/multi-agent-investment-research 2226f7be55b6b72caec2195e94c0ab0248868f4f 0 - -
+nathanpua/trading-bot cb5cc60f22a3769100cac3dbb50d85a9531cad96 0 3 1
+neiliuxy/quant-trading-system f8bed643e73391b835d5ec2232724d2b49bc1449 0 9 -
+neurox-io/intelligent-trading-bot b1246a6293e27eeeeac949544b7fa58d7ca780c7 0 - -
+nicholim/quant-lab 2965fe41bc2bb2243e01f2b0be743eca0e32da92 0 - -
+nikoloz122/duat-arena 65149fde1f10f923a3a3078b4767522e5efc2ad5 0 - -
+niteshkumargupta/trident-trading 4d4602a74686a07e8b8c7e7c7599c22d6e4ed3dc 0 - -
+nlim820/ashare-quant f830e12798eb2593f7623177d1a93769771ef902 0 1 -
+noesis-atelier/research-harness f4b5df39270a7937148b775a20e229dbbffcc275 0 - -
+ogala8/DavidTrader aa1c4b31013ad0cf43b11864c968eb3b2d2a7a29 0 6 -
+ontxac/anaStock 4535ab68efb5875cd5a9dcb0038adec91d61db4c 0 - -
+openbot-coder/pyquantdata 96d1e0ccefa8e525ce6cf751406490127fbf5afd 0 - -
+orlandorocco618-afk/rl-mercati 2b9d7e16016c9cfc312b2000e7f05f8590a8ae69 0 1 -
+pabloapcv/modular-quant-research-platform 4cf5b18a7cf42eb775c7246d3990b66a235a0580 0 - -
+peppapig450/trading-strategy-development bb9ac8dba30a44feedc495d7242a93bf4fe2ebe3 0 - -
+psykter/i_t_b 80b01e394698c0e4a11205bddab8ee54b0595d67 0 - -
+qiuboyi25-sys/financial-research-framework d71a95ca3e7a7375b2166d5c8fb43b68c3576db0 0 - -
+quantumdatatechnologies/signal-lab-catalog ad84244dc4ea166f76de7e850c9fef39cf5d2259 0 - -
+rafkac/crypto-bot 2fd868328fa0b166e4166b2e36a016bc8eb580e2 0 - -
+rayanjoshi/nocturne_bloom 24ef06f35f7d66b0694f8f643be35a01cd7bd04e 0 1 -
+razerino/barclose 901c4745f0847b9d596178d174ebcd859aec84f0 0 - -
+rcharan4758/AutomatedTradingBot b7c67bb8f545e3d581bd4e0f5bdbe64288a01423 0 - -
+reamerlabs/reamer-research-examples 0b739caadbb52e8bd6d738a9642c57959004439f 0 - -
+rehanmollick/quantforge 752367395ad129aaa71ae3a770eaf6c43e30e7ba 0 - -
+rockloong/Factor_platform 25b65d42ea877f78e80229febcbab033c6ae3a1e 0 - -
+runchengxie/intraday-trader f2e9d18a9dbd48be66491db73eaafcf0f5e68af6 0 3 -
+sah65/AI_trading_bot 0b6bb3643ce0de2f87cf598925e43b8d12660631 0 - -
+sahilsharma0309/algo-trading-backtester 0eba8a2e32e7956cb60a26cebb7cd294147678fd 0 4 -
+samrendra-singh/Cross-PlatformBacktestingApplication ea7ddf5c580b11960a1cd1b902529d7d660a7dcb 0 5 1
+samriddhichhibber/InsightPulse e828513fb692e9931204ff1aff4e37c0a983effb 0 - -
+sharanyabhari/Trading-Bot- dea6fdc9f056de60a7cfc7190247e4d2277d793a 0 - -
+shark-feng/quant-forge 975d9a2d5c4c17840528c67d613ef4b913efa02a 0 - -
+sidechairhq/pine-script-outside-tradingview 5e940c76f02663e3913cb9a38f1cab2064b96701 0 - -
+simon-xu-dev/ai-quant-lab 80277064bc8203db2075494e8bb30b0998d4cfee 0 - -
+softpatel/personal_ai_fund 733f7f9484bba8a428fd2f938a909dcaf4ba22c3 0 - -
+steven0224-glitch/ustrade-showcase e83363c1f32074967b19fbd163b9d51ab41cb996 0 1 1
+suchashark/wutis dcdcece6e36d0b94deffafe55b9d048843957bc4 0 2 -
+tarricsookdeo/futures-backtesting 456b877bac4a63e4d0e2b1757b671677fe77eae7 0 - -
+tarun-khatri/tvfetch 1c57615d7233b55b7aabf611c7f3edea18e29546 0 1 -
+tekram/pit-market-store 4b31e78f89eb4c1fafbb4a678fad6ffcc96b8799 0 - -
+testtestme123/awesome-quant-strategies 8cd06760cf27b006d09658040b83c5ef1c018b62 0 - -
+texmaxcode/OptionsLab 9177c7740231e4f222f0fab8b5bb4449c473ebed 0 6 1
+thedhruvgupta/Crypto-Backtesting-Famework 571483350bfd7fcd53f8ac75e5d390cd97a8dab0 0 1 1
+theneao/ai-finance-daily 1c31f54842296a1947ff3416a39ee5ec717140da 0 - -
+tommy-ca/backtest-rs 7597190649371e8350fe9d16419873bd03f5c2c8 0 2 -
+trogers1052/backtesting-engine-1 45f830d699fd2bafe8e4a52f3b06fe6af5a04d67 0 2 -
+urraf/quant-backtesting-engine bc5fc172b4b06fa0718dd19db07bb49ea81353d1 0 - -
+vectorflow007-arch/vectorflow efbf22131efa2216d6dc97c1b68ba1809c1cb6f5 0 - -
+vigilancetrent/quantflow 97bb9ac49c765cb21cea69789d8c03bf0b78d796 0 - -
+virtualtradrs/build-your-own-trading-bot 7cf894fe974fd98f2274939097dcd9ebe390a9dd 0 - -
+vishalsingh17/TradingViewScrapper 2025ca99669c51d81ba68f697d8c098dc5f02d69 0 - -
+wesleysiying-boop/quantforge 2cedbc3ccc3bc66e88524394faaadad2281632c6 0 - -
+whyyds2931/quant-security-analysis 0d2efe0f3a07de585e4b11a1ad5e6c997df86201 0 - -
+william-puk/anti-gambling-trader-tw d7c5abb6c935f4e623972b4fc3f2f89ad9f74f92 0 - -
+wilsonwu-ai/diy-terminal 0ac9777fa8f2c34c86393b8094e2d6da13c96d97 0 - -
+withinwork/fillproof 312465b5556e4c0cffe0ad307edec0b865c7426b 0 - -
+wzp0514/quantp-public 14d936e12bfc232db6fa2d8864a2f374c55ae6bc 0 20 -
+xiaobai19198/CandleMind 1b1fdc04b003a69d3094cc81813640b737a156f5 0 1 -
+xiaobinzhe/finance-anyl-mcp 3e14837eef4a3625e708c87617e4a22010fe651a 0 10 -
+yakir1991/binance_gpt_bot 6f312252728b17fe1a99328efd4cba7d929ded9f 0 - -
+yangfanconan/wwrr-quant 02340a23b292a2d5c0ac27678c47455a312cc224 0 - -
+yapex/backtrader-research cbb42daa8dec6bc4dbc1be8e54627c00b44dea05 0 2 -
+yegorsokolov/MT5 969ef21491f2ed6f20c722b387d469c204371093 0 1 1
+yingxincui/quant-strategies-main f64d9dea4373965f01c5af5f5cd486a12bb52acd 0 5 -
+yongzhe2160cs/edgegate e8b9cc263552b6f9582a97aad3afb6780656db8c 0 - -
+youyouzh/uquant 1589b9e71d9b871163bd3d5bb9f0e712344f2301 0 4 -
+yuguocc/goldmine dbe8d8268dd3a3d667a66b1debad3e2d8c1d8730 0 1 -
+yurit04/trading_platform bc6c5e008e11988695cb03bf6330730fcca48c54 0 - -
+yy20021015/quant_lab 515738fe78f98457124c96d9e8d05087df88e5bb 0 - -
+zhangsensen/QuantCore d25d6363d2673f2297d8b211056a8cc34fdce76f 0 1 -
+zihanxu330/intelligent-data-analysis-platform ab313ca6ddf87ff39405f16fef62e141274e0ed5 0 5 -
+zy991110/stock-trading-system e71ef3a71eb8e649d5ea34b4dd2afa5c5ca2d239 0 5 -
+0x1512/quant-super-agent 2492c454c632bc7e378129943f0a1906236fa404 0 1 -
+410417122/ashare-ai 00424010706f3162321539dac815ff1c8ff9ac06 22 - -
+David-Marina/marina-rules 06a709c984891d567a80df18d20aac625bfb4ef0 1 - -
+Dennisyu-m/FinDeck 4f6772c075fa066fe2167f934473baa45faf4f48 1 - -
+ErenAri/quant-fund-system b8c7022c8dd1ea90586afc50e1b6a9c04cfe677d 1 - -
+Fazel94/yfinance-ir 6e9f039acb9fd017259f2d52357e0336fb6fa1d7 6 - -
+Gmunster33/TheLeperColony fd0b6ce1030eabe0d5057d3ee82c86c7e26c3b81 0 3 -
+Grulmex/UFund-Me-Qbot 6736a02ae45d1ac804f7a9fee174746c271d8559 8 1 -
+Holidayrabbit/OpenTrade 0437f1a7c1a5998e6946eb73be44004fdeccc783 2 - -
+Holo00/MultiAssetStrategy 5b11f932a8c33b9bebdebf49734c3f81c980b4dc 0 2 -
+Jackxiaozhiren/quantrisk-plus-plus 1a322e5bfdf227562b94f5ecf7e6076c20a76e61 1 - -
+JaphetHerzVaq/39zySltJPfxrrYrI e85bbe7c4208c378994345b4839f05e7723336cd 0 - -
+Jared-ZDC/markel 06b7f2be0d6b6e3b8cabcc9bebd5af7d26e278c7 0 - -
+MoneyforNotn/Strategy-Backtest-Commentary 931151b6b1eaa50cb4b08bbbcf712fbc37ff333e 0 - -
+NagisaShip/quantlab 87321ab34ac92a213e686a330a0592afc9c5ef77 3 - -
+NeoZorK/Monte-Neo ed6f6d0f92069ca6a105a28d8baedf72a478cad3 14 - -
+Nosvemos/dukascopy-go d2a64cfd978bfcdbebfa1de80d2ddb06baa31e24 10 - -
+Rohanom/Coca-Cola-Stock-Price-Analysis ca92707edc19f209a2d2a612d7ee11a6d2cb8f13 1 - -
+Sai310421/xauusd-data 80948568cbba1c29f851d5b56868d2a01b744247 1 - -
+Sapient-Predictive-Analytics/dataportal 1fd26c6180af6f923c433ee20cd55787d0b29b26 2 10 10
+Shadowell/HyperTrade 6f187d83590c73e9a6dedb7cdfca2e29a361a1ea 8 1 -
+Si-Xiaoming/quant-trade-tutorial cd45f71d3c8e7a80ad34298ff9c6ee2665cb5c55 29 - -
+Vansh-Coder/alt-data-alpha-engine 18f9f6e553f141e923f7f553900a02340421ff73 0 1 1
+WardiSafae/btc-multivariate-forecast 3fb558596340189140bea596b137a0f7cc2d7886 0 - -
+affl123/ta 482f4ec77abb42fcc88d1579d435937d70d757d0 1 - -
+agiprolabs/claude-trading-skills 981e1d736cdc02bdc1c55c74ec9224e956414706 667 2 -
+aidatatools/quant-python-ai c67ff548c5d6da2d990742a6f8495ff5b004f86b 109 - -
+assassin990123/Algo_trading 55ccdb8ff5c0ef7d83b20f2ec317543ec2cb7f46 0 1 -
+chu-siang/Quantitative-Trading-Strategies-for-EUR-USD-Market a35b68060a24bb4937a7a4679b3ec324cb54941a 2 - -
+daniloaleixo/NeuroEvolutionMarketTrader 1b4382eb7247c97730f2a1be62d0e399fb641eee 34 1 -
+dczhhh/quant-strategies-code 437d36806b43986b7c87e8be47946b5817c47ddd 0 21 -
+dominikhanke98/quantica 53a3fc4252b41f7807a41c83e04698dcff36f55c 0 - -
+duhanjun/jingni-trader 9de46cbba7086e0f9cc1ddd3b247dea1674debf8 8 - -
+elbakramer/koapy 6140934767fbbd9e0b351156ea4896903141f4cc 221 2 -
+eliasswu/AlphaPurify f023ace9c4768d61bb1a51490fe5ab24b69a392d 665 - -
+estebanthi/binance-trading-bot ef5e6cbca433b53a8f552b27769dcd78ed65262d 9 13 -
+estebanthi/pyautofinance 268dcfda61fcc2c7a463a199c5c2ce85fb2e2717 4 7 -
+forchain/ChainerTrader f7b4c29ccce95ab7d3fde68e6c11875b3c0af2cc 1 43 -
+forge-casterx4r67yu/demeter 280bf641c6a7cd44fb1b6f80d1f82fff126d1e56 0 - -
+gaoshouxiaoxi/AI-Quant-Assistant 40c8794b063673d53fc449e2eed106918ec5983c 0 1 -
+harshabakku/live-back-testing-trader 1fd69c7598dc15bea740f160eed886f396bcba2c 0 - -
+higgk2203584maxlee/demeter 4fe691b5c04488ea6c3709f31f4db16f6852ce5a 0 - -
+iamnamja/MrTrader e20f2d07a7b3fe547646b994d8167148a77ab2a9 0 1 1
+isyangp/STGNN-Stock-Forecasting ea34b352ec3b6f86db3397c2547ce5e22b251ed0 0 - -
+joogy06/agent-foundry b825407ff39eeb42881f063300e356f8612d6d42 7 - -
+jsboigeECE/2026-ECE-Ing4-Fin-IA-Projet1-Gr02 d16bfa929ec7a35e2ae0a633ec69e579187a827b 0 1 -
+kinkos1234/comad-world 7056cb9aea37b9828ef61e45ab49cfab67746335 17 - -
+kysonzhu888/backtrader-demo 753017c6a15af311ea5e5ff0e088327c939e80c8 0 2 -
+linbian/bt-ccxt-store a5364179dcd7609a5a4f8919bf432727a1e01bcc 0 2 -
+logeshv586-code/AITradra 8298c438c5bccf60d3f15f8cf8d04841d2b78a41 2 1 -
+ma-abdelbar/fin-basic-crypto-bot 26ac37a4851416ba7c446c8ecfd638a14208e136 0 7 -
+mrhustlex/TradingSpy-TradingAgentService 46676bf1d3e6034b0cdfaa9094c4b67ad7629096 53 10 -
+myc0576/SmartMoney-Cub 80ff41b201b76cc2e652ab8105ca93a4cb43e9c7 26 - -
+nichengyu/quant_pratice 98b6248f8b43bd2b8ec0424fff3d45ea1ec71490 0 - -
+nspahn/EC500FinalApp 004f2259a7e428a3ce6b81927ef7e2b5304abcea 0 5 3
+photon-research/photontest 50115768f606ee3775b2faa74514952f0a098d9e 3 - -
+sagarrathi/AlgoTrading 0a7ec754dc7769a7da8158240e87154a3ab9f8fc 79 1 -
+sahmed0/backtesting-engine d6d00bf792da7fd9422d9a21656408aebd614569 1 - -
+sanchezcarlosjr/evolufy ec2c0cce4c2b0c6f699d6e0a6ddf6ef57f00fa19 1 - -
+shuotong-song/CSIEE d07a818d5245764c32662bdef314b521da0a98da 0 - -
+steve7an/PortfolioU e6d7dbaaa3de22f790b81a3e2dca0ab6372867c5 27 - -
+sungjunpk/oss_practice_repository 2af6d35b526152d75a5fc52f37fb96852b5b4b84 0 - -
+superalp1985/- fe151a56e37ae439a2d3b4dce114ddd3a481f332 0 - -
+weich97/TreLLM-public d92e4f42af03148769cb8e306e55afadf049afe3 1 - -
+xiejunliang2021/vueStockapi 8058c62931324b5f43cb859f60b15de4664cdddf 2 3 -
+yuyedaidao/StarsSearch 5ea319cd7816d4011d7f77d18ed86d4cc4789aa1 0 - -
+z214854625/multidimensional 7b691ba54bb4fc8a4074c790ad5dbbcb39b5d8b6 0 1 -
+zelos-alpha/demeter 737d4360e46610454d1ef44945d09d239f5331c0 91 - -
+zephyria-inc/strategy-analyzer d92f5938057b3ee8f0f45ed275b5199a30db061c 0 - -
+```
+
+## 逐类复核队列
+
+含上批 Git 对象。按文件路径、类名、原始文件 SHA-256 定位。此处只列初筛直接命中项，继承、自定义仓位等分组另作人工复核。清单不是可运行目录。
+
+```text
+repository path class sha256
+493843643/ai_stock_analysis backend/engine.py BollingerStrategy 95058093045f23d76d7dceeb05a803745960a8795997229ae4822dce8fbdd9cf
+Bancob/select-stock-A multimarket/strategies/base.py MultiMarketStrategy 8bd8a5a8cf8b724992def89816f2dbf39d24ddc7c5b99aed55ce56bea3f74481
+GenjiYin/backtrader_strategy pair_trading/strategy.py Pair_trading 367efc56512865c6739fd59088e5cf9c0da4742a0bd67ba91f2b858c745c338b
+Githubjinwt/Empirical-Asset-Pricing-via-Machine-Learning code/bt_backtest.py GroupStrategy 98dfdbbbcb1b2d7cfa06dd8a405e98ce5720ea7fa239b392114b14ed5c5442d6
+JunPengGuo/Backtrader main.py Strategy 04b02ea944e67a7036ed290e51530592a9e0e29c00feb4837d8da13cfdbfabd1
+LAJENUNESSE/QuantumLeap scripts/08_backtest_triple_barrier.py TripleBarrierStrategy da9fe2422c1a93f354d4f776953c2e5c97711437906fc2bab40652450b8e9e45
+LAJENUNESSE/QuantumLeap scripts/08_backtesting_backtrader.py MLStrategy 7aa818f7078854abdd02be0e2dbcb2672ff03860049c49abb7818072010eb3ec
+LAJENUNESSE/QuantumLeap scripts/08_backtesting_backtrader_v1.py MLStrategy 4bec5a7c7ed2b0f29dedbb6a11e8dd1ea0cb25c1a943602a2585c7e9d3374911
+LAJENUNESSE/QuantumLeap scripts/10_backtesting_with_risk_management.py MLStrategyWithRisk e3701f11fd7cde1eba7a1ea13498a01b6929b8176e4fd01b2e33eebf80aa3c50
+LaoDa-XiaoLong/a-stock-quant-system strategies/multi_factor_strategy.py MultiFactorStrategy cfe6b1732e9dc715b66873a6a59233b700c0e59a4c0300b36dd1e9c328f74105
+Monojeet-M-Das/Backtrader backtrader_implementation.py MovingAverageStrategy 6273456a369bca0390a96bb408ae40c137c34dce42e2d4f082eb8eae6f02602d
+Monojeet-M-Das/CS-Mean-Reversion CS_Mean_reversion_implementation.py CrossSectionalMeanReversion 8c9ae47a9654a13469384f631160db45718ef2d131b3050e214fdfb2f44379ff
+NicholasTanWeiHong/backtrader-with-brent-futures extensions/strategies.py RSIMeanReversionSystem 70fbfbb9694a7ff69ab684a8769577035a755b01e0c4cc9f4c89dd64d223e969
+NicholasTanWeiHong/backtrader-with-brent-futures extensions/strategies.py ThreeSoldiersAndCrows 70fbfbb9694a7ff69ab684a8769577035a755b01e0c4cc9f4c89dd64d223e969
+Paulito123/bs4zr zone_recovery.py ZoneRecoveryStrategy 22be002f352c9327d9ed1a4aefa7c6b091c933e469dd2e691b27f0ac3937a8e3
+PcityB/pattern-trading-system src/strategies/pattern_strategy.py PatternTradingStrategy c842f4ae1cea34156fabdbb1063c05ac9e39a212fa8343ef6cb9daefc098b03b
+PcityB/pattern-trading-system src/strategies/pattern_strategy.py MultiPatternStrategy c842f4ae1cea34156fabdbb1063c05ac9e39a212fa8343ef6cb9daefc098b03b
+Python-para-Trading/wrapper-backtrader strategies/bbands.py Aberration 032cbee5e7dcd4d1bdd64897f6ef26530c3817987a50791e993c05e6357569d1
+Python-para-Trading/wrapper-backtrader strategies/bbands_rsi.py Aberration_RSI b11b8d6c94d1eae7f281e9bd4cefa94052f2c0854412bed4b11cf1f6b99d53f4
+Python-para-Trading/wrapper-backtrader strategies/bbands_sideway.py AberrationSideway d43fbcb284d8fdc743ff94f5a6bf5137a88ae934a920361661ee8ca8b7573464
+Python-para-Trading/wrapper-backtrader strategies/cross.py Cross 7906705a335fffa065e1199382d326bfe69238f1cfd7f5145563846cdda4025b
+TheoMarkopoulos/stocksentinel backtesting/backtest_runner.py SignalReplayStrategy b7de554596fa41de0e2156a19425be93932d26bf23fa90852963b647b9e25b73
+Venestiteration/A-Share-Data-Visualization backtest.py MultiStockStrategy 00f307ece6872333d79cb17309ccaf614641d121dabe05faac89a471669bf1fc
+XAheli/quantspt quantspt/integrations/vectorbt.py _SPTStrategy dd52334d6ba007af400f65e95fff82931297f2791cd5ecb94db14a27a9fe0052
+afrithero/FinAgent agent/stock/trader.py MomentumStrategy 4f1650e2cc98afa90d1e4e04b5c9eed07b495b2aa3500186d9aa51d4c13019e6
+aidatatools-dev/astro-agents-clients python/examples/backtrader_planetary_lines.py MarsSignChange 96f66e902f4e38a1dd2edbcead65faf398fad1b2ab8b14c765ce93a0ffa76286
+aliaecho0-cmyk/Group1LLMtrader app.py DefaultStrategy 95eccfb0643db01416326d8f8dd5536a7bc8a04238ee4fa3ac479e7e293c5656
+andream001/Quant-Trader src/quant_trader/strategies.py ScalpingStrategyV01 cc448dd9301ce37e3b76ab937eb62cd0e3165714d478f7d308c1d68953af8e71
+bodhion/cryptobt examples/strategy.py NaiveLongShortStrategy 4db94380a9c2dcc8414ca413c14dcfeac68d5046633660da7bf028a31e24bcc5
+boxigg/backtrader_example 1stock_backtest.py ManmStrategy d67c160f8900cde85eeede4ab830f284f362e2780b37faf69c7b7e1b3401a114
+boxigg/backtrader_example 1stock_optimizer.py ManmStrategy 8b14949f4f4de662d921da9cca7b97b9d59276b0ba584aac394fa2a42bd82a3d
+boxigg/backtrader_example nstock_backtest.py ManmStrategy 614ae4fd0ee4405c86bf6b657427ae726953aeade1cc46f51143a70cbd803ae3
+boxigg/backtrader_example nstock_backtest_c1.py maCross 249d537e4de8ba78ff531ef59894b4f1e063653d502c46067fef06f9b7a0ec5b
+cpucorecore/backtrader strategies/Sma3.py Sma3 623cec1f1c96d9b6fa68fd7f7227c8e988571fd5e2c5ebda43358f449ca0ddff
+cpucorecore/backtrader strategies/Sma3x.py Sma3x 944bd4040b74192dcec494f01964e2059e3ffc10537ff744bb30f533f7b74a92
+eric-jiang-hnd/bloomberg-gpt-stock-trader pipeline/strategies/ff_strat.py FeedforwardStrategy 753d5e17c391fc5767d839fec2fc6b8864066e240cb67e5d8bd63683d070c8e4
+ethic-ai-dev/bloomberg-gpt-stock-trader pipeline/strategies/ff_strat.py FeedforwardStrategy 753d5e17c391fc5767d839fec2fc6b8864066e240cb67e5d8bd63683d070c8e4
+jamesdingAI/taa_backtest_agent agents/trading_agent.py TradingStrategy 8be1bc39f9eee054661fee227e55d7c3ebac49c1239c721ff586d604e7eb43b6
+karaz-debug/automated-trading-system backend/app/strategies_tester/breakout_strategy.py BreakoutStrategy 6c2752989d570bf06cf32d054a88f8f1afa349e10bad7481a0b12651c447b710
+karaz-debug/automated-trading-system backend/app/strategies_tester/momentum_strategy.py MomentumStrategy 1e299eb0fd55a13d4b432a97e7e8cffde6992f89909abe7d1706ec39ae612196
+karaz-debug/automated-trading-system backend/app/strategies_tester/moving_average_crossover.py MovingAverageCrossover f11f8fdf2087f94911596c0807b28f726002bb3b32e9af5e5a7bd289679a0d45
+konrado0/backtest-reconcile examples/export_backtrader.py ExportStrategy 7c0aaf7b93c7853f27bcdd1e21f1a7d76766c12259eba2ccf217beaa34acb4f8
+liujianbin03/quant research/strategy_battle.py MacdCross 12004caa1cfbe46914300592bf55cb9f03c1aedf44e244e947dfea200687c706
+liujianbin03/quant research/strategy_battle.py RsiReversal 12004caa1cfbe46914300592bf55cb9f03c1aedf44e244e947dfea200687c706
+liujianbin03/quant research/strategy_battle.py BollReversal 12004caa1cfbe46914300592bf55cb9f03c1aedf44e244e947dfea200687c706
+liujianbin03/quant research/strategy_battle.py Donchian 12004caa1cfbe46914300592bf55cb9f03c1aedf44e244e947dfea200687c706
+manassupehia1-lgtm/llm-alpha-hsi src/backtest.py LLMAlphaStrategy f23a3878d45a21a2095e0e609f22caf5be6dde03efcedc9eddfc3b231f0990b0
+manassupehia1-lgtm/llm-alpha-hsi src/backtest.py MomentumBaseline f23a3878d45a21a2095e0e609f22caf5be6dde03efcedc9eddfc3b231f0990b0
+myisaacxu/keltner_backtrader src/strategies/keltner_strategy.py KeltnerBreakoutStrategy d7d310f31e34975600db1c2725975d010ed09aee1d2a35b5e133d9c48c1ea590
+prashant-kumar-masand/algomind src/backtesting/backtesting_engine.py SignalStrategy 3f8eaba4da60d0653a8a468b32704b0f7c780644455330f2ec341e65160c1a8f
+qiupys/Quant-Trade strategy.py TailBuy 7419c131467c119196ccf92602ab45363d4d40fdc3f22fa4bc2d0d7670330c2c
+rosenyoung/IBAPI_Trading_Modules MA_Backtesting_Sample.py SmaStrategy a0c6eed068ed36df3602d760bdda938245659329089faf6c799cb872056982a0
+rzhao999/Backtrader-Bench Backtrader_MCQ/strategies.py McqInstrumentedStrategy a2b64160f854a1aa403cf2a435241a60085662cbedb3ba070f26ba116b63e717
+stackburner/algoo main.py Strategy ee64b3014ba88ac16d50ac2f5d49c9b493e367f2e2917d6e126b7642eabee06d
+webclinic017/QuantFramework strategy/DEMA.py DEMA 048eae58b6d94140e9d3c17adc58650762cded388e8e7d37e066ccf2c597f691
+webclinic017/Trading-API bt_api/strategies/temp_strategy_207903ad9ea048d3a78968a3341027ff.py Strategy e91461c5d0dd0b4d91b5c4ad558fe1433ffabcb14271a82e05635f78aabc99c1
+webclinic017/Trading-API bt_api/strategies/temp_strategy_2d4750264d3c4e02a9fba6e6bc7887c1.py Strategy e91461c5d0dd0b4d91b5c4ad558fe1433ffabcb14271a82e05635f78aabc99c1
+webclinic017/Trading-API bt_api/strategies/temp_strategy_5756f2dc9369428bb70fa5344dd5c19c.py Strategy e91461c5d0dd0b4d91b5c4ad558fe1433ffabcb14271a82e05635f78aabc99c1
+webclinic017/Trading-API bt_api/strategies/temp_strategy_634b423ce02a425e8bbc825bbb4ac38a.py Strategy e91461c5d0dd0b4d91b5c4ad558fe1433ffabcb14271a82e05635f78aabc99c1
+webclinic017/Trading-API bt_api/strategies/temp_strategy_6fb7a313c3404d6fab99885099c5cd13.py Strategy e91461c5d0dd0b4d91b5c4ad558fe1433ffabcb14271a82e05635f78aabc99c1
+webclinic017/Trading-API bt_api/strategies/temp_strategy_7402e41ec9d645ca87a3aa4038ef7a06.py Strategy e91461c5d0dd0b4d91b5c4ad558fe1433ffabcb14271a82e05635f78aabc99c1
+webclinic017/Trading-API bt_api/strategies/temp_strategy_d3a31dbcbaa64ee0919355fe40270183.py Strategy e91461c5d0dd0b4d91b5c4ad558fe1433ffabcb14271a82e05635f78aabc99c1
+webclinic017/Trading-API bt_docs/routes/optimization.py ExampleStrategy b4d187e2a98215adf67db09a3aefd743546cf649fc874de6c1b234ac7b48be56
+wurstgulasch/outperformer src/backtesting/backtester.py MLStrategy 06d1ffceeedb83130f5f859e7e06c362fc9e2fa7a382e055c3791dd00ab1573b
+zacharywhlau/algo-trading-system backtesting/backtrader_engine.py BacktraderStrategy e75094ea68018fb462b031b055330fb6582b4ebf45064ef8838ea848cbcdc5db
+zmcx16/Norn-Finance-Backtesting strategies/martingale.py Martingale 08b81b3a17ce9abbbeafd9378f6dc5ce75b170cedb3bb9e522f2280fe256a041
+zsrl/bt-qmt-store demo.py DemoStrategy d1dd2b4ffa8aa192a8d66b0745d2b832cfd4908728bcf4aa4d978a6125875348
+Casennnn/backtrader_trial strategy/buyandhold.py BuyandHold a42ed978e195ea8d620177b70e283e0a74ab8afdb6bb3b2f68bbf987e91662a8
+Debashis7307/adaptive-regime-trader strategies/regime_strategy.py RegimeStrategy e54d67d07202f4dfc22445eeb0efac45ded2902a2dd29e607b14310995a0d8af
+JoeChu2013/AiTrade harness/backtest.py DisciplineStrategy fc393f24f1334551539066ab91bd891e99653807fe533c0b46ccdfb658d9dc04
+Just0sAnd1s/Algo-Trader-mvp src/backtest.py MAStrategy 1039d2190c99e0ad66ae2dfaaded40bfcd3211271968666b733c3c92710b754c
+JustHyze/Trading-Bot momentum_bot.py EmaCrossStrategy 2990433ae00b9ca4b44de9d8bf360e8086be39c12f099d6fa218ea792e6fda2b
+Maserhe/QuantAda backtest/backtester.py BacktraderStrategyWrapper c997df9014125e3b36553c95217b785f1f73d8a6fe072fbed3fa6eeba525584b
+Oscar-G-Rodriguez/GatorQuantHacks examples/strategies/dual_ma.py DualMovingAverageStrategy 1c84603d7e30655ac887d7faad135a4ffa6178f9666b248d3244b4f31e0fb844
+Oscar-G-Rodriguez/GatorQuantHacks examples/strategies/portfolio.py PortfolioMomentumStrategy e64aafebd8fd38c66e8992f4f49728d422f822cb3b12fee00424fab8a9504120
+PieterWANel/Trading_Projects Momentum_Strategy/Event_driven_backtesting.py SimpleStrategy 808ea4f75396d26da9063adf74d02016852fdcfecec2069f3409e8dc07d28089
+RayKMAllen/breakout src/strategies/base_strategy.py BaseStrategy 503e30fb03b56405576f23ba277eb019b9bac7afb2a8b1c5744006fbb2e92d19
+ShivanandhGangapuram/ML_enabled_Trading_Bot ml_strategy.py MLStrategy ad618cd45bc8807f85df2a9556b82b6c63de1f1c1b65b050aab90b06b02cf342
+Vespera-Veil/AStockLab backtest/engine/strategy.py SignalStrategy 6f1637ab0b559ea388b8b8355ebae3c18430cc4fa1ab83335bb34b15a75c94d5
+WhiteDoor6767/algotradebot strategies.py GoldenCrossRSI 6511d347b452d14efb672df7a55d5147ba66cc0f09394afcbe7aa5e4764b60c4
+XBT3K/VOLUME-ALGO-EURUSD VolumeOBVCMF.py VolumeOBVCMF 6aa92031f9b5da8f6ad398978cc4474ddba16217468c44dc9d7cc68d493d4385
+aliushen3/crypto-quant backend/app/strategies/ma_strategy.py MAStrategy 0594e5e70a1717cf461748f038511eed0973a2ee79882bf178e5dbf4fdec0117
+amrit-regmi/advisor pipeline/backtester.py SignalStrategy 7dc9ae2669d73f98314e11489d9dee78ea3ff3a644df8f8418c700a8cd5dec66
+andres13garrido/TRADINGBOT backtest.py SmaRsiStrategy 0e1cb5515e1529b916b62aaaa6e6228b164fff73d7eecf7d6d5906195f8aebee
+anh0001/strategy-optimizer src/strategies/rsi_ema_crossover.py RSIEMACrossover 4102203f2856dda5a335a4587b50b6144f39200bf7d73fd6d27543ed10ec248c
+benw312/crypto-bot-homelab app/backtest.py SentimentRSIStrategy b5addb588fa5a77d2b66ef0fcadc7a2d4c6ce4232ee7514ff50bc0dedb6199a1
+chris-dewitt/macro-dashboard strategy_backtester.py MacroSentEventStrategy 20f538f2f6525c0679996db91c40a3e6b4f8d1b7e5647f2968c860d1f8548c95
+henrylin1307/Nexiuma strategies/base_strategy.py NexiumaStrategy 2da569338c1f30f3befeb314e282e7ec7b2edadf73b9fd4a7ffa8d959e99c2a1
+lawrencew99/LLM-Multi-Agent-Quant src/newsalpha/backtest/engine.py NewsAlphaStrategy 4da430cc0ca65644d9167bfd4119774412c5d494008427721e85143b0d99bf92
+liuzhen153/compass-trader scripts/backtest.py SMACross 7de5077e8beffbbec78b87bbca52ca4c69bbb7d477f18dbc030265cd4c3f82c6
+liuzhen153/compass-trader scripts/backtest.py Momentum 7de5077e8beffbbec78b87bbca52ca4c69bbb7d477f18dbc030265cd4c3f82c6
+liuzhen153/compass-trader scripts/backtest.py MeanReversion 7de5077e8beffbbec78b87bbca52ca4c69bbb7d477f18dbc030265cd4c3f82c6
+ljbdtb/AStock-Trader-Skill backtest/strategy.py RegimeStrategy 8e8c7dbddfd9dc4737f3088df012314e94b87c1d55f25bf4a50d2a1aef304795
+mmamodelai/govgreed-python examples/backtrader_quickstart.py FollowCongress 63f6b5b50f74d34cedff1a7ff10dcedf2bd1875c7563a37d96e3545587351945
+nathanpua/trading-bot backtest_analysis.py SignalStrategyFixed 413e89478c5f307cc287308b2f43605d0681ee7ac496a2f303c6439a38c0ab5f
+samrendra-singh/Cross-PlatformBacktestingApplication src/backtester/strategies.py TimedExitSma 376cc85ea79fc31f67f335bd50bde61e9a9bc1867c405d5aec83cfcde461226a
+steven0224-glitch/ustrade-showcase engines/bt_runner.py SignalStrategy f932fbf29d4e0ca76e440b987ef6504af9b42b788a1c8ab5ade3c1ef63e714b6
+texmaxcode/OptionsLab strategies/sma_rsi.py SmaRsiStrategy efa835af775f2be89ce1721ff0191e8a50d7798e70a38f1295531669b9b5dfaf
+thedhruvgupta/Crypto-Backtesting-Famework backtest_pro.py BaseStrategy 5d7d0562bf5dd4ff36d914bf97049a55c4e0766c747b9d9ec724e7beb44dbda8
+yegorsokolov/MT5 strategies/backtrader_template.py DonchianATRStrategy 131fc9477c1411ab9dfdf3972f2621ef2f3c354c682d14b7853980329645a517
+Sapient-Predictive-Analytics/dataportal HeatmapTool/hammerBacktrader.py BullishHammerStrategy 763cb544162e582d9d476c6a142db89bf27cb79df4a669470d4d64609e6368b8
+Sapient-Predictive-Analytics/dataportal all_code/AGIX_simple_backtest.py SimpleStrategy a28bad040811cc29c96931144b2584962f9c8d51862a06817577d7cad2a029c1
+Sapient-Predictive-Analytics/dataportal all_code/WMT_simple_backtest.py SimpleStrategy 679dce98f758485bfa179fcd888fc5b2fb12169f7a3ec34087fd4ab20fc32992
+Sapient-Predictive-Analytics/dataportal all_code/hammerBacktrader.py BullishHammerStrategy 763cb544162e582d9d476c6a142db89bf27cb79df4a669470d4d64609e6368b8
+Sapient-Predictive-Analytics/dataportal backtesting/AGIX_simple_backtest.py SimpleStrategy a28bad040811cc29c96931144b2584962f9c8d51862a06817577d7cad2a029c1
+Sapient-Predictive-Analytics/dataportal backtesting/WMT_simple_backtest.py SimpleStrategy 679dce98f758485bfa179fcd888fc5b2fb12169f7a3ec34087fd4ab20fc32992
+Sapient-Predictive-Analytics/dataportal backtesting/WMTinvestFull.py SimpleStrategy 106dfad0c35d4dab18b679baf057230b6f69d0095ca64e473fb44c1de2e0bb26
+Sapient-Predictive-Analytics/dataportal backtesting/WMTinvestFullSMA20.py SimpleStrategy 03417159d2cc89ae09cf020d01c0f3b65cb4c18e7b3f44dd6201b15509ccfe00
+Sapient-Predictive-Analytics/dataportal backtesting/advanced_dragonfly_backtest.py AdvancedDualEntryStrategy abc0cc36e9fefb0f36a8921d0a967c9e0b708d2f2869f45575ce8edd410d2e93
+Sapient-Predictive-Analytics/dataportal backtesting/agixBB.py BollingerBandStrategy 4364b0230c84dc93878e6ddd8212fe4e723aa6ceff120014bfc9cd2540c50b2f
+Vansh-Coder/alt-data-alpha-engine backtest.py SignalStrategy fa288a90910de4aaf9584d27d1ec8c9c4026751c92e59dcf0c633f96241aadb1
+iamnamja/MrTrader app/backtest/backtest.py MrTraderStrategy 08e01757e57d6798234e07b27e300ad792615ec69ab6a16c20d9228255d13af7
+nspahn/EC500FinalApp Code/strategy.py BestStrategy 5a43183dc163e9bb1f7d343ec444d9ab26375428a790789ce1bc961d54236e97
+nspahn/EC500FinalApp Demo/Code/strategies.py BetterStrategy 581d9c5d6010da36cf4e0e211fd9ddbaa2065b1fa579b61412829a74242818f4
+nspahn/EC500FinalApp Demo/Code/strategies.py BestStrategy 581d9c5d6010da36cf4e0e211fd9ddbaa2065b1fa579b61412829a74242818f4
+```

@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 539,
-    "validated": 425,
-    "noTrades": 62,
+    "total": 548,
+    "validated": 433,
+    "noTrades": 63,
     "excluded": 52
   },
   "verification": {
@@ -3840,6 +3840,48 @@
       "commit": "083bdebfeafddee194161819cc7e32296663fbca",
       "license": "MIT",
       "scope": "xiaxiaxiamagic · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/anson940315/naive-trading-strategy-backtester",
+      "commit": "fd1e0ccc701fde0740e221d39d41574d5bc8cec9",
+      "license": "MIT",
+      "scope": "anson940315 · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/samrendra-singh/Cross-PlatformBacktestingApplication",
+      "commit": "ea7ddf5c580b11960a1cd1b902529d7d660a7dcb",
+      "license": "MIT",
+      "scope": "samrendra-singh · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/Debashis7307/adaptive-regime-trader",
+      "commit": "6deb3a79067f0a804a9350830ea9a971466b7bed",
+      "license": "MIT",
+      "scope": "Debashis7307 · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/texmaxcode/OptionsLab",
+      "commit": "9177c7740231e4f222f0fab8b5bb4449c473ebed",
+      "license": "MIT",
+      "scope": "texmaxcode · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/cpucorecore/backtrader",
+      "commit": "0639c94fb31d35d7bef7d9467b019d047f4c84d5",
+      "license": "MIT",
+      "scope": "cpucorecore · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/iamnamja/MrTrader",
+      "commit": "e20f2d07a7b3fe547646b994d8167148a77ab2a9",
+      "license": "MIT",
+      "scope": "iamnamja · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/Just0sAnd1s/Algo-Trader-mvp",
+      "commit": "02d4ddf939376169df60edd4836aa8b3a0b6a95a",
+      "license": "MIT",
+      "scope": "Just0sAnd1s · independent Backtrader classes and original sizing"
     }
   ],
   "chunks": [
@@ -3954,6 +3996,10 @@
     {
       "file": "opensource-strategies-028.json",
       "sha256": "7f95b699d83fb67e82b5e16c1122f4fb34a0afd46022e13e296d2d82f75726e9"
+    },
+    {
+      "file": "opensource-strategies-029.json",
+      "sha256": "867fd1afe957e170aea190e3078c00995427f28f648495b877af27a0561d115b"
     }
   ]
 }

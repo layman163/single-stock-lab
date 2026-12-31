@@ -67,6 +67,8 @@ def reference():
             engine.addsizer(bt.sizers.PercentSizer, percents=95)
         if job.get("fractional"):
             engine.broker.addcommissioninfo(module.CommInfoFractional(commission=0.0005))
+        if job.get("fixed_cash"):
+            engine.addsizer(module.FixedCashSizer)
         if job.get("all_in"):
             engine.addsizer(bt.sizers.AllInSizer)
         engine.addstrategy(cls, **job.get("params", {}))

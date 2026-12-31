@@ -1,0 +1,466 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "7997ecb3148d262a",
+      "title": "Anson · 下轨叠加RSI超卖加仓，上轨超买连续信号第1、4、7…次减仓",
+      "entry": "Anson_BollingerRsiStrategy",
+      "path": "src/trading_backtester/strategies.py",
+      "sourceUrl": "https://github.com/anson940315/naive-trading-strategy-backtester/blob/fd1e0ccc701fde0740e221d39d41574d5bc8cec9/src/trading_backtester/strategies.py",
+      "framework": "Anson",
+      "license": "MIT",
+      "note": "下轨叠加RSI超卖加仓，上轨超买连续信号第1、4、7…次减仓。每次买入使用可用现金与10000的较小值折整股，卖出持仓10%向下取整，可余不足十股。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Anson",
+      "sourceSha256": "d2056351f89799134b6f398fa6bc551e05190a4e9ae32bd7aee91e328fa65b3b",
+      "sourceFiles": {
+        "LICENSE": "2687c041ebf1023a7b3d58bc6ea6c59a0f6079aaa130aedc7f9662001fbc2542",
+        "src/trading_backtester/config.py": "c518fe14734af6c88c74a1234a62df7691da3233d3463e94548cfbbf0812bc36",
+        "src/trading_backtester/backtest.py": "d52b1ad2d262779d7b65ae772ffb9e81626df262727f8ff4ed1c6d7448cb6b8c"
+      },
+      "fingerprint": "28a2a0d79c4e0c28db61979c8c110dc909154d01929634c5986727e07c883314",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/anson940315/naive-trading-strategy-backtester/blob/fd1e0ccc701fde0740e221d39d41574d5bc8cec9/src/trading_backtester/strategies.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2026 Anson\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nBUY_CASH=10000\nSELL_POSITION_PCT=0.1\nclass FixedCashSizer(bt.Sizer):\n    params = (('buy_cash', BUY_CASH), ('sell_position_pct', SELL_POSITION_PCT))\n\n    def _getsizing(self, comminfo, cash, data, isbuy):\n        if isbuy:\n            budget = min(cash, self.p.buy_cash)\n            return int(budget // data.close[0])\n        position_size = self.broker.getposition(data).size\n        return int(position_size * self.p.sell_position_pct)\nclass BaseStrategy(bt.Strategy):\n\n    def __init__(self):\n        self.order = None\n        self.pos_history = []\n        self.trade_msgs = []\n\n    def notify_order(self, order):\n        if order.status in (order.Submitted, order.Accepted):\n            return\n        if order.status == order.Completed:\n            trade_dt = self.datas[0].datetime.datetime(0)\n            action = 'Buy' if order.isbuy() else 'Sell'\n            msg = f'{trade_dt:%Y-%m-%d} | {action} | price: {order.executed.price:.2f} | commission: {order.executed.comm:.2f} | position: {self.position.size}'\n            self.trade_msgs.append(msg)\n        self.order = None\n\n    def next(self):\n        trade_dt = self.datas[0].datetime.datetime(0)\n        self.pos_history.append((trade_dt, int(self.position.size)))\n\nclass Anson_BollingerRsiStrategy(BaseStrategy):\n    params = dict(period=20, rsi_period=14, rsi_overbought=70, rsi_oversold=30)\n\n    def __init__(self):\n        super().__init__()\n        self.close = self.datas[0].close\n        self.boll = bt.indicators.BollingerBands(self.datas[0], period=self.p.period, devfactor=1.96)\n        self.rsi = bt.indicators.RSI(self.datas[0], period=self.p.rsi_period)\n        self.sell_signal_count = 0\n\n    def next(self):\n        super().next()\n        if self.order:\n            return\n        sell_signal = self.close[0] >= self.boll.lines.top[0] and self.rsi[0] > self.p.rsi_overbought\n        buy_signal = self.close[0] <= self.boll.lines.bot[0] and self.rsi[0] < self.p.rsi_oversold\n        if buy_signal:\n            self.order = self.buy()\n            return\n        if sell_signal and self.position.size > 0:\n            self.sell_signal_count += 1\n            if self.sell_signal_count % 3 == 1:\n                self.order = self.sell()\n        else:\n            self.sell_signal_count = 0\n\n    def start(self):\n        self.setsizer(FixedCashSizer())\n",
+      "fills": 61,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period": 20,
+        "rsi_period": 14,
+        "rsi_overbought": 70,
+        "rsi_oversold": 30
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 41,
+          "rejected": 2,
+          "sha256": "73b80c3b5c7e339aa4ba428fede5d0f47719bea4cdc910fdf975031690ab9d06",
+          "directions": "cc80ad9080b049cb2e42e7e39178d762f6b59f0c24fa81408da10996991cc491"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 2,
+          "sha256": "29cfb5277e35f831449a7548e239b9a6d962eefc4b1bbcb9360dd2e2759ac5cf",
+          "directions": "90b63e6dd61ff5e689b49d444074be7fc98eb57f94c8f91aea51e695a16a2e8f"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "544a307833b6d15435cad5ec2fb86be6250c1323af496b64829ce9b132ddf1b0",
+          "directions": "46cf709c929da55a9bc05520601e1490ba4f8ea830b04031ae6af3ea6a493b01"
+        }
+      }
+    },
+    {
+      "id": "369c80832f4813a4",
+      "title": "Anson · 长短均线严格上穿逐次加仓，严格下穿按持股比例减仓",
+      "entry": "Anson_SmaCrossStrategy",
+      "path": "src/trading_backtester/strategies.py",
+      "sourceUrl": "https://github.com/anson940315/naive-trading-strategy-backtester/blob/fd1e0ccc701fde0740e221d39d41574d5bc8cec9/src/trading_backtester/strategies.py",
+      "framework": "Anson",
+      "license": "MIT",
+      "note": "长短均线严格上穿逐次加仓，严格下穿按持股比例减仓。每次买入使用可用现金与10000的较小值折整股，卖出持仓10%向下取整，可余不足十股。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Anson",
+      "sourceSha256": "d2056351f89799134b6f398fa6bc551e05190a4e9ae32bd7aee91e328fa65b3b",
+      "sourceFiles": {
+        "LICENSE": "2687c041ebf1023a7b3d58bc6ea6c59a0f6079aaa130aedc7f9662001fbc2542",
+        "src/trading_backtester/config.py": "c518fe14734af6c88c74a1234a62df7691da3233d3463e94548cfbbf0812bc36",
+        "src/trading_backtester/backtest.py": "d52b1ad2d262779d7b65ae772ffb9e81626df262727f8ff4ed1c6d7448cb6b8c"
+      },
+      "fingerprint": "69e4e69c5e6dec5fbe86220165aa7fc09009ed0a0ab78e43a7dc77d1dd608841",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/anson940315/naive-trading-strategy-backtester/blob/fd1e0ccc701fde0740e221d39d41574d5bc8cec9/src/trading_backtester/strategies.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2026 Anson\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nBUY_CASH=10000\nSELL_POSITION_PCT=0.1\nclass FixedCashSizer(bt.Sizer):\n    params = (('buy_cash', BUY_CASH), ('sell_position_pct', SELL_POSITION_PCT))\n\n    def _getsizing(self, comminfo, cash, data, isbuy):\n        if isbuy:\n            budget = min(cash, self.p.buy_cash)\n            return int(budget // data.close[0])\n        position_size = self.broker.getposition(data).size\n        return int(position_size * self.p.sell_position_pct)\nclass BaseStrategy(bt.Strategy):\n\n    def __init__(self):\n        self.order = None\n        self.pos_history = []\n        self.trade_msgs = []\n\n    def notify_order(self, order):\n        if order.status in (order.Submitted, order.Accepted):\n            return\n        if order.status == order.Completed:\n            trade_dt = self.datas[0].datetime.datetime(0)\n            action = 'Buy' if order.isbuy() else 'Sell'\n            msg = f'{trade_dt:%Y-%m-%d} | {action} | price: {order.executed.price:.2f} | commission: {order.executed.comm:.2f} | position: {self.position.size}'\n            self.trade_msgs.append(msg)\n        self.order = None\n\n    def next(self):\n        trade_dt = self.datas[0].datetime.datetime(0)\n        self.pos_history.append((trade_dt, int(self.position.size)))\n\nclass Anson_SmaCrossStrategy(BaseStrategy):\n    params = dict(short_period=20, long_period=60)\n\n    def __init__(self):\n        super().__init__()\n        self.sma_short = bt.indicators.SimpleMovingAverage(self.datas[0], period=self.p.short_period)\n        self.sma_long = bt.indicators.SimpleMovingAverage(self.datas[0], period=self.p.long_period)\n\n    def next(self):\n        super().next()\n        if self.order:\n            return\n        buy_signal = self.sma_short[-1] < self.sma_long[-1] and self.sma_short[0] > self.sma_long[0]\n        sell_signal = self.sma_short[-1] > self.sma_long[-1] and self.sma_short[0] < self.sma_long[0]\n        if buy_signal:\n            self.order = self.buy()\n        elif sell_signal and self.position.size > 0:\n            self.order = self.sell()\n\n    def start(self):\n        self.setsizer(FixedCashSizer())\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "short_period": 20,
+        "long_period": 60
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "1cde53a9abf5ed30b14e7110bd3cf94c2ca3afc23ca6572553336ee22f91292c",
+          "directions": "fb08f9b38ec1dc6774eeb6adabcf315e047a51e0820028992e82092629f88bca"
+        },
+        "cycle": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "da9032f8688e11fd925e4a0b0f085a0fae0decafe66604a7b5bcb1640ffd9a53",
+          "directions": "bf312e7023c82e3af2e23e2a8c9a08c08ab41b41779c8ec9f0e92facf9b37250"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "5e809260b8013d8cdd4a3edcc7916e690696ab4894d871e3ecf4dc6a4a98d3ce",
+          "directions": "a39b735769fa15573065bae38fe371743b8feeb8d9793a014e4ecc9d963a40e4"
+        }
+      }
+    },
+    {
+      "id": "34346924e98071ae",
+      "title": "Anson · MACD严格上穿信号线逐次加仓，严格下穿按持股比例减仓",
+      "entry": "Anson_MacdCrossStrategy",
+      "path": "src/trading_backtester/strategies.py",
+      "sourceUrl": "https://github.com/anson940315/naive-trading-strategy-backtester/blob/fd1e0ccc701fde0740e221d39d41574d5bc8cec9/src/trading_backtester/strategies.py",
+      "framework": "Anson",
+      "license": "MIT",
+      "note": "MACD严格上穿信号线逐次加仓，严格下穿按持股比例减仓。每次买入使用可用现金与10000的较小值折整股，卖出持仓10%向下取整，可余不足十股。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Anson",
+      "sourceSha256": "d2056351f89799134b6f398fa6bc551e05190a4e9ae32bd7aee91e328fa65b3b",
+      "sourceFiles": {
+        "LICENSE": "2687c041ebf1023a7b3d58bc6ea6c59a0f6079aaa130aedc7f9662001fbc2542",
+        "src/trading_backtester/config.py": "c518fe14734af6c88c74a1234a62df7691da3233d3463e94548cfbbf0812bc36",
+        "src/trading_backtester/backtest.py": "d52b1ad2d262779d7b65ae772ffb9e81626df262727f8ff4ed1c6d7448cb6b8c"
+      },
+      "fingerprint": "670b67a6201e362916df06012acf2ac934fd04d6254b7254e7fce2e2fdbeb0eb",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/anson940315/naive-trading-strategy-backtester/blob/fd1e0ccc701fde0740e221d39d41574d5bc8cec9/src/trading_backtester/strategies.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2026 Anson\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nBUY_CASH=10000\nSELL_POSITION_PCT=0.1\nclass FixedCashSizer(bt.Sizer):\n    params = (('buy_cash', BUY_CASH), ('sell_position_pct', SELL_POSITION_PCT))\n\n    def _getsizing(self, comminfo, cash, data, isbuy):\n        if isbuy:\n            budget = min(cash, self.p.buy_cash)\n            return int(budget // data.close[0])\n        position_size = self.broker.getposition(data).size\n        return int(position_size * self.p.sell_position_pct)\nclass BaseStrategy(bt.Strategy):\n\n    def __init__(self):\n        self.order = None\n        self.pos_history = []\n        self.trade_msgs = []\n\n    def notify_order(self, order):\n        if order.status in (order.Submitted, order.Accepted):\n            return\n        if order.status == order.Completed:\n            trade_dt = self.datas[0].datetime.datetime(0)\n            action = 'Buy' if order.isbuy() else 'Sell'\n            msg = f'{trade_dt:%Y-%m-%d} | {action} | price: {order.executed.price:.2f} | commission: {order.executed.comm:.2f} | position: {self.position.size}'\n            self.trade_msgs.append(msg)\n        self.order = None\n\n    def next(self):\n        trade_dt = self.datas[0].datetime.datetime(0)\n        self.pos_history.append((trade_dt, int(self.position.size)))\n\nclass Anson_MacdCrossStrategy(BaseStrategy):\n    params = dict(fast=12, slow=26, signal_period=9)\n\n    def __init__(self):\n        super().__init__()\n        self.macd = bt.indicators.MACD(self.datas[0], period_me1=self.p.fast, period_me2=self.p.slow, period_signal=self.p.signal_period)\n\n    def next(self):\n        super().next()\n        if self.order:\n            return\n        buy_signal = self.macd.macd[-1] < self.macd.signal[-1] and self.macd.macd[0] > self.macd.signal[0]\n        sell_signal = self.macd.macd[-1] > self.macd.signal[-1] and self.macd.macd[0] < self.macd.signal[0]\n        if buy_signal:\n            self.order = self.buy()\n        elif sell_signal and self.position.size > 0:\n            self.order = self.sell()\n\n    def start(self):\n        self.setsizer(FixedCashSizer())\n",
+      "fills": 94,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal_period": 9
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "759441ef668bc7248fa0ef08e4db1d985b6bd29b9bf1179b91201417cf272fb0",
+          "directions": "caeeab24b68bd17020a4a84c4fa3e18febbca1889249316ab6b1661a0aa0b7f5"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "10ee3212297bd7034a958d9e5e201a0f01ca10d6ff27c9ba14f1bc923e13429e",
+          "directions": "bd8f3b5f6fbbbe38c97ae20e9ca05fd2c636ad5fba435cf97cc6507be6a92787"
+        },
+        "shock": {
+          "fills": 42,
+          "rejected": 1,
+          "sha256": "456b779bfd410120793b94dc1aa88d697c4977f204265147f4f0166512d15689",
+          "directions": "21bda08ac389a2741f154e08366e1dbd5269b87af26d3fb48e3fcdc17b23488a"
+        }
+      }
+    },
+    {
+      "id": "e7b2f5836257e324",
+      "title": "SoloSource · 均线上穿买一股，下穿或距下单满20根退出",
+      "entry": "SoloSource_TimedExitSma",
+      "path": "src/backtester/strategies.py",
+      "sourceUrl": "https://github.com/samrendra-singh/Cross-PlatformBacktestingApplication/blob/ea7ddf5c580b11960a1cd1b902529d7d660a7dcb/src/backtester/strategies.py",
+      "framework": "SoloSource",
+      "license": "MIT",
+      "note": "均线上穿买一股，下穿或距下单满20根退出。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "solo-source",
+      "sourceSha256": "376cc85ea79fc31f67f335bd50bde61e9a9bc1867c405d5aec83cfcde461226a",
+      "sourceFiles": {
+        "LICENSE": "0fbebae5b9721a3c821893ce9cf1a507e4c0a66ecb770ff39e61f106fecabcf5",
+        "src/backtester/engine.py": "3d4da73367d3eb8960240f01b8d1fa88ae43863db9479accc163a9637e27d3af"
+      },
+      "fingerprint": "ceb7d7a752c2423d0d9d07431205754b7f63c26d9ed6ef0ac528bfde47c06d9b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/samrendra-singh/Cross-PlatformBacktestingApplication/blob/ea7ddf5c580b11960a1cd1b902529d7d660a7dcb/src/backtester/strategies.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2025 solo-source\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass SoloSource_TimedExitSma(bt.Strategy):\n    \"\"\"\n    SMA crossover with a maximum holding period:\n    - Buy when fast SMA crosses above slow SMA.\n    - Sell either when SMA crosses below OR when max_hold bars have elapsed.\n    \"\"\"\n    params = dict(fast=10, slow=30, max_hold=20, printlog=False)\n\n    def __init__(self):\n        self.price = self.datas[0].close\n        self.fast = bt.indicators.SMA(self.price, period=self.p.fast)\n        self.slow = bt.indicators.SMA(self.price, period=self.p.slow)\n        self.cross = bt.indicators.CrossOver(self.fast, self.slow)\n        self.entry_bar = None\n        self.order = None\n\n    def log(self, txt, dt=None):\n        if not self.p.printlog:\n            return\n        dt = dt or self.datas[0].datetime.date(0)\n        print(f'{dt.isoformat()} {txt}')\n\n    def next(self):\n        min_bars = max(self.p.fast, self.p.slow)\n        if len(self.data) < min_bars:\n            return\n        if self.order:\n            return\n        if not self.position and self.cross > 0:\n            self.entry_bar = len(self)\n            self.log(f'BUY CREATE @ {self.data.close[0]:.2f}')\n            self.order = self.buy()\n        elif self.position:\n            bars_held = len(self) - self.entry_bar\n            if self.cross < 0:\n                self.log(f'SELL CREATE (SMA flip) @ {self.data.close[0]:.2f}')\n                self.order = self.close()\n            elif bars_held >= self.p.max_hold:\n                self.log(f'SELL CREATE (Max hold reached: {bars_held} bars) @ {self.data.close[0]:.2f}')\n                self.order = self.close()\n\n    def notify_order(self, order):\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.log(f'BUY EXECUTED @ {order.executed.price:.2f}')\n            elif order.issell():\n                self.log(f'SELL EXECUTED @ {order.executed.price:.2f}')\n        elif order.status in (order.Canceled, order.Margin, order.Rejected):\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast": 10,
+        "slow": 30,
+        "max_hold": 20,
+        "printlog": false
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "ecd2a29b66f5bc7af11f884c24d068f1032011f0741f99c7f0fc41006e9b0e27",
+          "directions": "0f29b4e1062b4246d2b4d678cf35581e0065142223a1bf794f5501461e37c6b7"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "4f9c21419d03c6010b964f47a3451004ee9b62fb59bcb82c33697990f42d9b4e",
+          "directions": "1f9b43dc0d461587264dc3f80d8a90782ce13bf20dd60e73fdc068ceff2d3228"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "e4e12ad10f379c9818e3035d5e7d04e751c9ed911e46ea61c4c02e21ed926be0",
+          "directions": "13e5b09b1c081078388f4a2c292ed31cfb0af6771d4877a853fb5216ab6a83ab"
+        }
+      }
+    },
+    {
+      "id": "740414ce1a5fdd00",
+      "title": "Regime · EMA上方强势突破20日高，收盘下破递推ATR线退出",
+      "entry": "Regime_RegimeStrategy",
+      "path": "strategies/regime_strategy.py",
+      "sourceUrl": "https://github.com/Debashis7307/adaptive-regime-trader/blob/6deb3a79067f0a804a9350830ea9a971466b7bed/strategies/regime_strategy.py",
+      "framework": "Regime",
+      "license": "MIT",
+      "note": "EMA上方强势突破20日高，收盘下破递推ATR线退出。现金95%折整股。原版只在成交后清除委托标记，拒单后可能不再交易。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Debashis7307",
+      "sourceSha256": "e54d67d07202f4dfc22445eeb0efac45ded2902a2dd29e607b14310995a0d8af",
+      "sourceFiles": {
+        "LICENSE": "74657667102448ab2146462a4169e52757505da2f660f859d73b48c3c73742e0",
+        "config.py": "70ad44d6b7b76bf784c67b09c10eb08feb051f09ea2c522a5286b0ad0dfac17f",
+        "main.py": "28ce6a5df86c7e2da599484c52e8ad1ee5fa864acc547a16f9dd5d058b86cd28"
+      },
+      "fingerprint": "1aa1265f2367233c89fa98537404998537eb317c79098a675e1480bb6bbe1249",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Debashis7307/adaptive-regime-trader/blob/6deb3a79067f0a804a9350830ea9a971466b7bed/strategies/regime_strategy.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2026 Debashis7307\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Regime_RegimeStrategy(bt.Strategy):\n    params = (('ema_period', 200), ('rsi_period', 14), ('atr_period', 14), ('breakout_period', 20), ('rsi_threshold', 50), ('atr_multiplier', 2.0), ('trade_start', None))\n\n    def __init__(self):\n        self.ema = bt.indicators.EMA(self.data.close, period=self.p.ema_period)\n        self.rsi = bt.indicators.RSI(self.data.close, period=self.p.rsi_period)\n        self.atr = bt.indicators.ATR(self.data, period=self.p.atr_period)\n        self.highest = bt.indicators.Highest(self.data.high, period=self.p.breakout_period)\n        self.order = None\n        self.stop_price = None\n\n    def _trading_allowed(self):\n        if self.p.trade_start is None:\n            return True\n        return self.data.datetime.date(0) >= self.p.trade_start\n\n    def _target_size(self):\n        cash = self.broker.get_cash()\n        price = self.data.close[0]\n        if price <= 0:\n            return 0\n        return int(cash * 0.95 / price)\n\n    def next(self):\n        if self.order or not self._trading_allowed():\n            return\n        in_uptrend = self.data.close[0] > self.ema[0]\n        if not self.position:\n            if not in_uptrend:\n                return\n            if self.rsi[0] > self.p.rsi_threshold and self.data.close[0] >= self.highest[-1]:\n                size = self._target_size()\n                if size <= 0:\n                    return\n                self.order = self.buy(size=size)\n                self.stop_price = self.data.close[0] - self.atr[0] * self.p.atr_multiplier\n        else:\n            trailing = self.data.close[0] - self.atr[0] * self.p.atr_multiplier\n            self.stop_price = max(self.stop_price, trailing)\n            if self.data.close[0] < self.stop_price:\n                self.order = self.close()\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            self.order = None\n",
+      "fills": 26,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ema_period": 200,
+        "rsi_period": 14,
+        "atr_period": 14,
+        "breakout_period": 20,
+        "rsi_threshold": 50,
+        "atr_multiplier": 2.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "44fd90799e6de79af8d29ba8227367d75a5de6fc584e6bf4ba553429926d3c6c",
+          "directions": "b6f496781a128a81aeda360ee8454060e54c5d7a4404e649d0991149a4d8e74c"
+        },
+        "cycle": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "60e6c3002792a41d03921dcbeb7319fc465444bc8935cc9c6a9bc568d512c136",
+          "directions": "23c2b0ed35951e87221622a29e85dd21677e49dd824a9857bfbd38f3f0d9555b"
+        },
+        "shock": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "c62bd02ce74bbedc1cd5145f92d872c0c35ad155e71339f7a2ce807fb535a103",
+          "directions": "9b217685fcec4f369de5464a59f3aff07749cc52bf66439232f1c7f393f1c600"
+        }
+      }
+    },
+    {
+      "id": "3677a6d4eb52844f",
+      "title": "OptionsLab · 均线上穿且RSI低于70买100股，下穿且RSI高于30清仓",
+      "entry": "OptionsLab_SmaRsiStrategy",
+      "path": "strategies/sma_rsi.py",
+      "sourceUrl": "https://github.com/texmaxcode/OptionsLab/blob/9177c7740231e4f222f0fab8b5bb4449c473ebed/strategies/sma_rsi.py",
+      "framework": "OptionsLab",
+      "license": "MIT",
+      "note": "均线上穿且RSI低于70买100股，下穿且RSI高于30清仓。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Max Gorbatenko",
+      "sourceSha256": "efa835af775f2be89ce1721ff0191e8a50d7798e70a38f1295531669b9b5dfaf",
+      "sourceFiles": {
+        "LICENSE": "c1189b0407251125be23dba51edbb0b9a3654729b8fe340dba97ea1bc7f714ed",
+        "api/services/run_backtest.py": "35062ac8bb33a8481f0651273ce21350853d4faeed54d9a2a7caa4cb2e1e8fa6"
+      },
+      "fingerprint": "9fe7724cd008614c9eef164220ec1830de667509e9cbbe31009974aa1e1b67e1",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/texmaxcode/OptionsLab/blob/9177c7740231e4f222f0fab8b5bb4449c473ebed/strategies/sma_rsi.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2026 Max Gorbatenko\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass OptionsLab_SmaRsiStrategy(bt.Strategy):\n    \"\"\"\n    SMA crossover with RSI filter on data0 (underlying).\n    Buy when fast > slow and RSI < overbought; sell when fast < slow and RSI > oversold.\n    \"\"\"\n    params = (('fast_period', 20), ('slow_period', 50), ('rsi_period', 14), ('rsi_overbought', 70), ('rsi_oversold', 30), ('size', 100))\n\n    def __init__(self) -> None:\n        self.data = self.datas[0]\n        self.fast = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.fast_period)\n        self.slow = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.slow_period)\n        self.crossover = bt.indicators.CrossOver(self.fast, self.slow)\n        self.rsi = bt.indicators.RSI(self.data.close, period=self.params.rsi_period)\n        self.order = None\n\n    def notify_order(self, order: bt.Order) -> None:\n        if order.status in (order.Completed, order.Canceled, order.Margin):\n            self.order = None\n\n    def next(self) -> None:\n        self._indicator_values = {'close': float(self.data.close[0]), 'sma_fast': float(self.fast[0]), 'sma_slow': float(self.slow[0]), 'rsi': float(self.rsi[0])}\n        if self.order:\n            return\n        pos = self.getposition(self.data).size\n        rsi_ok_buy = self.rsi[0] < self.params.rsi_overbought\n        rsi_ok_sell = self.rsi[0] > self.params.rsi_oversold\n        if not pos and self.crossover > 0 and rsi_ok_buy:\n            self.order = self.buy(data=self.data, size=self.params.size)\n        elif pos and self.crossover < 0 and rsi_ok_sell:\n            self.order = self.close(data=self.data)\n",
+      "fills": 8,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast_period": 20,
+        "slow_period": 50,
+        "rsi_period": 14,
+        "rsi_overbought": 70,
+        "rsi_oversold": 30,
+        "size": 100
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "3d8e06f70fe3770473b85a053601acdacddeaca31f84ffade63e96b33019ea05",
+          "directions": "30e737826dd948103db37629e0c5ae07e6a9510fc3be627887a9ad04f074a323"
+        },
+        "cycle": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "ee0708fcc31653557920585b425c65176c2be7f27c15f023fca8b38f328b0aa4",
+          "directions": "f85e31aa54cdc39932f18fad400ae710f021002eba2c64e0eecf75fdff3c416d"
+        },
+        "shock": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "a069ebd5fccde82f7999c0f534c32055d32f3c44e6beebca89e83f44f7e4b908",
+          "directions": "35b5498eecda9ecb77aa77874523d69e72074f8cb08ce9a89e35f86b929d1777"
+        }
+      }
+    },
+    {
+      "id": "7393b4c0f1737dd6",
+      "title": "Sma3 · 三均线严格多头排列买一股，快线低于慢线卖出",
+      "entry": "Sma3_Sma3",
+      "path": "strategies/Sma3.py",
+      "sourceUrl": "https://github.com/cpucorecore/backtrader/blob/0639c94fb31d35d7bef7d9467b019d047f4c84d5/strategies/Sma3.py",
+      "framework": "Sma3",
+      "license": "MIT",
+      "note": "三均线严格多头排列买一股，快线低于慢线卖出。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "cpucorecore",
+      "sourceSha256": "623cec1f1c96d9b6fa68fd7f7227c8e988571fd5e2c5ebda43358f449ca0ddff",
+      "sourceFiles": {
+        "LICENSE": "406e21dd1e632b5ec7fdecd45f0c532460530309d3b9df826885a3c173c59258",
+        "main.py": "58f46b3111e2a3ad4f6c027667b4ec99748d1f91cc5e4d49d294a78bc19680bb"
+      },
+      "fingerprint": "600a91f003337df31ae521bf2c54148a11e2a8e8c19ec68b9aea4a40b5ca3309",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/cpucorecore/backtrader/blob/0639c94fb31d35d7bef7d9467b019d047f4c84d5/strategies/Sma3.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2021 cpucorecore\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Sma3_Sma3(bt.Strategy):\n    params = dict(pfast=5, pmiddle=13, pslow=34)\n\n    def __init__(self):\n        self.sma5 = bt.ind.SMA(period=self.p.pfast)\n        self.sma13 = bt.ind.SMA(period=self.p.pmiddle)\n        self.sma34 = bt.ind.SMA(period=self.p.pslow)\n\n    def next(self):\n        if not self.position:\n            if self.sma5 > self.sma13 > self.sma34:\n                self.buy()\n        elif self.sma5 < self.sma34:\n            self.close()\n\n    def notify_order(self, order):\n        pass\n\n    def notify_trade(self, trade):\n        pass\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "pfast": 5,
+        "pmiddle": 13,
+        "pslow": 34
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "272812091068fb7aa2a693dc787b823dc12a21cb2f5b9d691554adc32eb54283",
+          "directions": "9740743d6a021b11143225a1031da9bd27d923c399e107f2aa9aeecda25be513"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "444c22e1e9638c8f96ca8408e841f1c6615ec327bb634255f4d6512e716ae4ce",
+          "directions": "f130f555e2157b37945ac0ff58bca5fc1b82509f2d955925a019308e33896cc7"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "63ea058ed306b73620a867a9c21f3aa1b030a40f0ec55012ae7629decdd40e77",
+          "directions": "a4c51f662828d8ebd062eea6a3dd5c6be5c5c490fb99a9326346403d1fb3f8b9"
+        }
+      }
+    },
+    {
+      "id": "17c4b49377c83bc4",
+      "title": "MrTrader · EMA200与季度动量过滤，双EMA金叉或RSI回升，ATR及跟踪退出",
+      "entry": "MrTrader_MrTraderStrategy",
+      "path": "app/backtest/backtest.py",
+      "sourceUrl": "https://github.com/iamnamja/MrTrader/blob/e20f2d07a7b3fe547646b994d8167148a77ab2a9/app/backtest/backtest.py",
+      "framework": "MrTrader",
+      "license": "MIT",
+      "note": "EMA200与季度动量过滤，双EMA金叉或RSI回升，ATR及跟踪退出。风险预算净值2%，上限现金90%，以信号日收盘设ATR止损止盈，至少持有三根，按收盘检查。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "iamnamja",
+      "sourceSha256": "08e01757e57d6798234e07b27e300ad792615ec69ab6a16c20d9228255d13af7",
+      "sourceFiles": {
+        "LICENSE": "d5082f7a32371be5d140b3ca1e66deb9346e9627ed28cbaca47c3edda6b99308",
+        "app/backtest/data_loader.py": "d982ba63028da791a2754c16e69dea31e14dc08ca9a5b28e0b9acb406cd68585"
+      },
+      "fingerprint": "0ee430c7371eae1c1c2b3e70e36a14044d9d054c1cb2812730a072c89b18aa5a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/iamnamja/MrTrader/blob/e20f2d07a7b3fe547646b994d8167148a77ab2a9/app/backtest/backtest.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2026 iamnamja\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass MrTrader_MrTraderStrategy(bt.Strategy):\n    \"\"\"\n    MrTrader trend-following strategy with ATR-based stops.\n\n    Entry logic (long only, in-uptrend filter):\n      - Trend filter : price > EMA(200)  — only trade with the long-term trend\n      - Signal A     : EMA(20) crosses above EMA(50)  AND RSI > 50  (momentum breakout)\n      - Signal B     : RSI dips below rsi_dip_entry (45) then recovers above it  (pullback buy)\n                       while price is above EMA(20)\n\n    Exit logic:\n      - Hard stop    : entry - atr_stop_mult * ATR(14)\n      - Profit target: entry + atr_target_mult * ATR(14)\n      - Trailing stop: ratchets up as price moves in favour (activated after profit >= trail_activation)\n\n    Position sizing: risk 2% of account per trade using the ATR stop distance.\n    \"\"\"\n    params = dict(rsi_period=14, rsi_dip_entry=45, ema_fast=20, ema_slow=50, ema_trend=200, atr_period=14, atr_stop_mult=2.5, atr_target_mult=4.0, trail_activation=0.04, trail_pct=0.03, min_hold_bars=3, risk_per_trade=0.02)\n\n    def __init__(self):\n        self.rsi = bt.indicators.RSI(self.data.close, period=self.p.rsi_period)\n        self.ema_fast = bt.indicators.EMA(self.data.close, period=self.p.ema_fast)\n        self.ema_slow = bt.indicators.EMA(self.data.close, period=self.p.ema_slow)\n        self.ema_trend = bt.indicators.EMA(self.data.close, period=self.p.ema_trend)\n        self.atr = bt.indicators.ATR(self.data, period=self.p.atr_period)\n        self.entry_price = None\n        self.stop_price = None\n        self.target_price = None\n        self.highest_since_entry = None\n        self.bars_in_trade = 0\n        self.trades_executed = 0\n        self.winning_trades = 0\n        self.trade_returns = []\n\n    def log(self, txt, dt=None):\n        pass\n\n    def next(self):\n        if self.position:\n            self._check_exit_signals()\n        else:\n            self._check_entry_signals()\n\n    def _in_uptrend(self):\n        \"\"\"\n        Multi-timeframe trend check:\n          - Price above EMA(200)   (long-term uptrend)\n          - 3-month momentum positive: close > close 63 bars ago\n        Both must be true to avoid entering stocks in broad downtrends.\n        \"\"\"\n        if len(self.data) < 64:\n            return False\n        trend_ok = self.data.close[0] > self.ema_trend[0]\n        momentum_ok = self.data.close[0] > self.data.close[-63]\n        return trend_ok and momentum_ok\n\n    def _check_entry_signals(self):\n        if not self._in_uptrend():\n            return\n        ema_crossover = self.ema_fast[0] > self.ema_slow[0] and self.ema_fast[-1] <= self.ema_slow[-1] and (50 < self.rsi[0] < 70)\n        rsi_recovery = self.rsi[-1] < self.p.rsi_dip_entry and self.rsi[0] >= self.p.rsi_dip_entry and (self.data.close[0] > self.ema_fast[0])\n        if not (ema_crossover or rsi_recovery):\n            return\n        price = self.data.close[0]\n        atr = self.atr[0]\n        if atr <= 0:\n            return\n        stop_distance = self.p.atr_stop_mult * atr\n        stop = price - stop_distance\n        target = price + self.p.atr_target_mult * atr\n        account_value = self.broker.getvalue()\n        risk_amount = account_value * self.p.risk_per_trade\n        risk_based_size = int(risk_amount / stop_distance)\n        max_affordable = int(self.broker.getcash() * 0.9 / price)\n        position_size = min(risk_based_size, max_affordable)\n        if position_size <= 0:\n            return\n        signal = 'EMA-X' if ema_crossover else 'RSI-DIP'\n        self.buy(size=position_size)\n        self.entry_price = price\n        self.stop_price = stop\n        self.target_price = target\n        self.highest_since_entry = price\n        self.bars_in_trade = 0\n        self.trades_executed += 1\n        self.log(f'BUY [{signal}] {position_size} @ ${price:.2f}  stop=${stop:.2f}  target=${target:.2f}  RSI={self.rsi[0]:.1f}  ATR={atr:.2f}')\n\n    def _check_exit_signals(self):\n        if self.entry_price is None or not self.position:\n            return\n        self.bars_in_trade += 1\n        price = self.data.close[0]\n        if price > self.highest_since_entry:\n            self.highest_since_entry = price\n        pnl_pct = (price - self.entry_price) / self.entry_price\n        if pnl_pct >= self.p.trail_activation:\n            trail_stop = self.highest_since_entry * (1 - self.p.trail_pct)\n            if trail_stop > self.stop_price:\n                self.stop_price = trail_stop\n        if self.bars_in_trade < self.p.min_hold_bars:\n            return\n        if price >= self.target_price:\n            self._exit(price, 'PROFIT')\n        elif price <= self.stop_price:\n            self._exit(price, 'STOP')\n\n    def _exit(self, price, reason):\n        pnl_pct = (price - self.entry_price) / self.entry_price * 100\n        self.close()\n        self.log(f'SELL ({reason}) @ ${price:.2f}  P&L={pnl_pct:+.1f}%')\n        self.trade_returns.append(pnl_pct)\n        if pnl_pct > 0:\n            self.winning_trades += 1\n        self.entry_price = None\n        self.stop_price = None\n        self.target_price = None\n        self.highest_since_entry = None\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            self.log(f'Trade closed: Gross=${trade.pnl:.2f}  Net=${trade.pnlcomm:.2f}')\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rsi_period": 14,
+        "rsi_dip_entry": 45,
+        "ema_fast": 20,
+        "ema_slow": 50,
+        "ema_trend": 200,
+        "atr_period": 14,
+        "atr_stop_mult": 2.5,
+        "atr_target_mult": 4.0,
+        "trail_activation": 0.04,
+        "trail_pct": 0.03,
+        "min_hold_bars": 3,
+        "risk_per_trade": 0.02
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "f3ff5a65c9ec0bed571628aa572f96750bce7b5301895be7c6071e5d634bce8d",
+          "directions": "c50b24c78dbcabb84dc5822b47a5a378b1774810db9efa16d4a0a6275c4e1e06"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "dd488e920c9fdfe0",
+      "title": "JustMACD · 简单平均RSI低于30且MACD金叉买，超过70且死叉退出",
+      "entry": "JustMACD_MAStrategy",
+      "path": "src/backtest.py",
+      "sourceUrl": "https://github.com/Just0sAnd1s/Algo-Trader-mvp/blob/02d4ddf939376169df60edd4836aa8b3a0b6a95a/src/backtest.py",
+      "framework": "JustMACD",
+      "license": "MIT",
+      "note": "简单平均RSI低于30且MACD金叉买，超过70且死叉退出。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Just0sAnd1s",
+      "sourceSha256": "1039d2190c99e0ad66ae2dfaaded40bfcd3211271968666b733c3c92710b754c",
+      "sourceFiles": {
+        "LICENSE": "88db5d2466216374b645a9fa734b2eddc645b1205ad074681e49e6587a4bd1b0"
+      },
+      "fingerprint": "2de33dfa6de94dfb2716d545165ba0ef0c8d8f11165ca890f29f72b8b11bb84e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Just0sAnd1s/Algo-Trader-mvp/blob/02d4ddf939376169df60edd4836aa8b3a0b6a95a/src/backtest.py\n# Modified for isolated StockLab execution: bind default sizing, omit external I/O.\n# MIT License\n\n# Copyright (c) 2025 Just0sAnd1s\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass JustMACD_MAStrategy(bt.Strategy):\n    params = dict(rsi_period=14, macd_fast=12, macd_slow=26, macd_signal=9)\n\n    def __init__(self):\n        self.rsi = bt.indicators.RSI_SMA(self.data.close, period=self.p.rsi_period)\n        self.macd = bt.indicators.MACD(self.data.close, period_me1=self.p.macd_fast, period_me2=self.p.macd_slow, period_signal=self.p.macd_signal)\n        self.crossover = bt.indicators.CrossOver(self.macd.macd, self.macd.signal)\n\n    def next(self):\n        if not self.position:\n            if self.rsi < 30 and self.crossover > 0:\n                self.buy()\n        elif self.rsi > 70 and self.crossover < 0:\n            self.close()\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rsi_period": 14,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "2deb10e6685c5102d69cd261225509f997ce84449969ba1ca771ca178724d87f",
+          "directions": "a17c3461897eac0c47a1c4e69e2518195fbcbcc2261b38de29e5fb5232ea6f5f"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "b46587ae6602929b3973d4050df6b99222cc5f17ff046b224b705442785075d4",
+          "directions": "391e1bda2a047a1e890e5ce3ca1d0017749d92c1e67bde9cc7f0eca8c3b2ae94"
+        },
+        "shock": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "0c8417ad196fc91351a8c55010409646a76c156590839be256183d8e195461d0",
+          "directions": "645849e8243834d01efb0c527cae07f58ae3e68b704872b2a15f995bece70df4"
+        }
+      }
+    }
+  ]
+}
