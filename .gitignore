@@ -10,6 +10,8 @@ artifacts/
 *.parquet
 *.feather
 *.json
+# Only the generated public strategy source catalog, not local data.
+!tools/web/static/opensource-strategies.json
 *.jsonl
 *.xlsx
 *.log

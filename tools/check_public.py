@@ -1,6 +1,7 @@
 """Check the Git index without printing matched values. Review the diff too."""
 
 import hashlib
+import json
 import re
 import subprocess
 import sys
@@ -26,6 +27,8 @@ ROOT_FILES = {
     "tools/web/static/studio.html",
     "tools/web/static/studio.css",
     "tools/web/static/studio.js",
+    "tools/web/static/opensource-strategies.json",
+    "docs/licenses/Apache-2.0.txt",
     "tools/web/static/pair.html",
     "tools/web/static/pair.css",
     "tools/web/static/pair.js",
@@ -101,12 +104,26 @@ def findings(name, data):
         if name in ("tools/web/static/vendor/codemirror/LICENSE",
                     "tools/web/static/vendor/codemirror/python.js"):
             return []
-    elif len(data) > 250_000 or b"\x00" in data:
+    # This one source catalog contains independently licensed strategy bodies.
+    # Keep all existing content/secret checks and bound its size separately.
+    elif len(data) > (500_000 if name == "tools/web/static/opensource-strategies.json" else 250_000) or b"\x00" in data:
         return ["binary or oversized file"]
     try:
         content = data.decode("utf-8")
     except UnicodeError:
         return ["non-UTF-8 file"]
+    if name == "tools/web/static/opensource-strategies.json":
+        # Inspect decoded Python too; JSON escapes newlines and backslashes.
+        try:
+            catalog = json.loads(content)
+            if catalog["schema"] != 1 or not isinstance(catalog["entries"], list):
+                raise ValueError
+            sources = [r.get("code", "") for r in catalog["entries"]]
+            if any(not isinstance(code, str) for code in sources):
+                raise ValueError
+            content += "\n" + "\n".join(sources)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return ["invalid public strategy catalog"]
     return [label for label, pattern in PATTERNS.items() if re.search(pattern, content)]
 
 

@@ -43,3 +43,6 @@
 | [echarts 6.1.0](https://www.npmjs.com/package/echarts/v/6.1.0) | `dist/echarts.min.js` | [Apache-2.0](../tools/web/static/vendor/echarts/LICENSE)、[NOTICE](../tools/web/static/vendor/echarts/NOTICE)、[D3](../tools/web/static/vendor/echarts/licenses/LICENSE-d3) |
 | [simple-statistics 7.8.7](https://www.npmjs.com/package/simple-statistics/v/7.8.7) | `dist/simple-statistics.min.js` | [ISC](../tools/web/static/vendor/simple-statistics/LICENSE) |
 | [CodeMirror 5.65.20](https://www.npmjs.com/package/codemirror/v/5.65.20) | 核心、Python 高亮、show-hint 和样式 | [MIT](../tools/web/static/vendor/codemirror/LICENSE) |
+
+
+[开源策略目录](opensource-strategy-catalog.md)：来源清单、许可证、兼容性状态和批量导入方式。

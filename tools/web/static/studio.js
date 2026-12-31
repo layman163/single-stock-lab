@@ -373,6 +373,67 @@ function item(label,i,fn,on=false){
   const b=button('',fn,'item'+(on?' active':''));
   b.append(icon(i),el('span',label));return b;
 }
+let ossCatalog=null;
+const ossUsable=r=>r.status==='validated'||r.status==='no_trades';
+async function ossData(){
+  if(ossCatalog)return ossCatalog;
+  const r=await fetch('/opensource-strategies.json',{redirect:'error'});
+  if(!r.ok)throw Error('开源目录读取失败。');
+  const data=await r.json();
+  if(data.schema!==1||!Array.isArray(data.entries))throw Error('开源目录格式不正确。');
+  return ossCatalog=data;
+}
+function loadOss(row){
+  if(!ossUsable(row)||typeof row.code!=='string')return toast('该示例尚不兼容当前编辑器。');
+  if(!confirmChange())return;
+  $('modal').close();
+  loadCode(row.code,'opensource:'+row.id,row.entry,{entry:row.entry,params:row.params||{}});
+  toast(row.title+' · '+(row.status==='validated'?'隔离验证通过':'合成样本无成交'));
+}
+function importOss(data){
+  const current=new Set(library.map(x=>x.id));
+  const records=[];
+  for(const row of data.entries){
+    if(!ossUsable(row)||typeof row.code!=='string')continue;
+    const name='OSS '+row.title.slice(0,32)+' ['+row.id.slice(0,6)+']';
+    const id='strategy:'+name;
+    if(current.has(id))continue;
+    current.add(id);
+    records.push({name,kind:'strategy',id,versions:[{version:1,date:Date.now(),code:row.code,entry:row.entry,params:row.params||{},setup:captureSetup()}]});
+  }
+  if(!records.length)return toast('已导入全部可运行策略，不重复覆盖。');
+  if(!confirm('导入 '+records.length+' 个开源策略到我的库？现有策略不被覆盖。'))return;
+  if(storeLibrary([...records,...library])){drawShelf();toast('已导入 '+records.length+' 个策略。');$('modal').close();}
+}
+async function openOss(){
+  const b=dialog('开源策略目录');
+  b.append(el('p','正在读取目录…'));
+  try{
+    const data=await ossData();
+    if(!$('modal').open||$('modalTitle').textContent!=='开源策略目录')return;
+    b.replaceChildren();
+    const n=data.summary;
+    b.append(el('p',n.total+' 条来源记录 · '+(n.validated+n.noTrades)+' 条通过隔离回测 · '+n.excluded+' 条未兼容。各条保留原许可证和出处。'));
+    const search=el('input');search.placeholder='搜索名称、策略类、出处、兼容性';search.setAttribute('aria-label','搜索开源策略');
+    const actions=el('div',null,'row');actions.append(button('批量导入可运行策略',()=>importOss(data),'primary'));
+    const results=el('div');
+    const render=()=>{
+      results.replaceChildren();const q=search.value.toLowerCase().trim();
+      for(const row of data.entries.filter(x=>[x.title,x.path,x.entry,x.framework,x.reason].join(' ').toLowerCase().includes(q)).sort((a,b)=>Number(ossUsable(b))-Number(ossUsable(a)))){
+        const line=el('div',null,'dialog-item');
+        line.append(el('strong',row.title),el('p',row.reason,'small'));
+        const links=el('div',null,'row');
+        if(ossUsable(row))links.append(button('打开策略',()=>loadOss(row)));
+        if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean)\/blob\/[a-f0-9]{40}\//.test(row.sourceUrl)){
+          const source=el('a','官方源码 ↗');source.href=row.sourceUrl;source.target='_blank';source.rel='noopener noreferrer';links.append(source);
+        }
+        line.append(links);results.append(line);
+      }
+      if(!results.children.length)results.append(el('p','未找到匹配策略。'));
+    };
+    search.oninput=render;b.append(actions,search,results);render();
+  }catch(e){b.replaceChildren(el('p','无法读取目录，请刷新后重试。'));}
+}
 function drawShelf(){
   $('samples').replaceChildren();$('helpers').replaceChildren();$('saved').replaceChildren();
   for(const [title,i,key,code] of samples){
@@ -380,6 +441,7 @@ function drawShelf(){
       if(confirmChange())loadCode(code,key,key);
     },active===key));
   }
+  $('samples').append(item('开源策略库','book',openOss,active.startsWith('opensource:')));
   if(workbench&&Object.keys(workbench.studio_signals).length){
     $('helpers').append(item('工作台信号','layers',openSignals,active.startsWith('workbench:')));
   }
@@ -598,9 +660,15 @@ function feedLabel(){
 }
 async function initialize(){
   const signal=query.get('signal');
+  const oss=query.get('opensource');
   const saved=fragment.get('saved');
   const record=saved&&library.find(x=>x.id===saved);
   if(record)loadVersion(record,record.versions[0],true);
+  else if(oss){
+    statusText('正在加载开源策略…');
+    try{const data=await ossData();const row=data.entries.find(x=>x.id===oss&&ossUsable(x));if(!row)throw Error();loadOss(row);}
+    catch{loadCode('','','strategy');toast('无法载入此开源策略，请从开源策略库重新打开。');}
+  }
   else if(saved||query.get('new')==='1'){
     loadCode('','','strategy');
     if(saved)toast('当前浏览器中找不到此策略或指标。');
@@ -614,7 +682,7 @@ async function initialize(){
       if(data.studio_signals)workbench=data;
     }
   }catch{ /* Actual feed also appears with every completed run. */ }
-  if(signal&&!dirty&&!inspection&&!loadSignal(signal,true)){
+  if(signal&&!oss&&!dirty&&!inspection&&!loadSignal(signal,true)){
     loadCode('','','strategy');toast('无法载入此信号，请从工作台重新打开。');
   }
   drawShelf();

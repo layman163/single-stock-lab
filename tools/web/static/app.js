@@ -477,7 +477,7 @@ function library(open,filter='') {
   }
   if(open){
     draft=[...selected];category=filter;$('search').value='';drawCards();
-  }else if(['#library','#combos','#python'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
+  }else if(['#library','#combos','#python','#opensource'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
   window.scrollTo(0,0);
 }
 // Examples are experiments the reader can try, separate from their saved settings.
@@ -851,7 +851,7 @@ function showUsage(id){
 
 $('closeStrategy').onclick=()=>$('strategyGuide').close();
 $('strategyGuide').onclick=e=>{if(e.target===$('strategyGuide'))$('strategyGuide').close();};
-function studioLink({signal,saved,blank}={}){
+function studioLink({signal,saved,blank,opensource}={}){
   const params=new URLSearchParams({cash:String(cap()),source:source==='file'?'csv':source});
   if(source==='ticker'&&ticker())params.set('ticker',ticker());
   if(source==='ticker'&&!intraday()){
@@ -861,6 +861,7 @@ function studioLink({signal,saved,blank}={}){
     }
   }
   if(blank)params.set('new','1');
+  if(opensource)params.set('opensource',opensource);
   if(signal){
     params.set('signal',signal);
     if(['cost','combined'].includes($('scenario').value))params.set('fee','0.25');
@@ -911,18 +912,65 @@ function drawPythonRows(q){
 window.addEventListener('storage',e=>{
   if(e.key==='stocklab.studio.v1'&&category===pythonCategory&&!$('library').hidden)drawCards();
 });
+let openSourceCatalog=null,openSourceLoading=null;
+const openSourceCategory='开源策略';
+const ossRunnable=row=>row.status==='validated'||row.status==='no_trades';
+function drawOpenSourceRows(q){
+  const cards=$('cards');cards.replaceChildren();
+  const add=(parent,cls,text)=>{
+    const child=document.createElement('span');child.className=cls;
+    child.textContent=text;parent.append(child);return child;
+  };
+  if(!openSourceCatalog){
+    $('libraryContext').textContent='正在加载 开源策略目录…';
+    add(cards,'empty-library','正在读取开源策略清单。');
+    if(!openSourceLoading)openSourceLoading=fetch('/opensource-strategies.json',{redirect:'error'})
+      .then(r=>{if(!r.ok)throw Error('读取失败');return r.json();})
+      .then(data=>{
+        if(data.schema!==1||!Array.isArray(data.entries))throw Error('目录格式不正确');
+        openSourceCatalog=data;
+        if(category===openSourceCategory)drawCards();
+      }).catch(()=>{
+        if(category===openSourceCategory){cards.replaceChildren();add(cards,'empty-library','开源目录加载失败，请稍后刷新。');}
+      }).finally(()=>{openSourceLoading=null;});
+    return;
+  }
+  const data=openSourceCatalog,order={validated:0,no_trades:1,excluded:2};
+  const rows=data.entries.filter(r=>[r.title,r.entry,r.path,r.framework,r.status,r.reason,r.note].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>(order[a.status]??3)-(order[b.status]??3));
+  for(const item of rows){
+    if(!/^[a-f0-9]{16}$/.test(item.id))continue;
+    const usable=ossRunnable(item);
+    const row=document.createElement('a');row.className='strategy-row python-row';
+    if(usable)row.href=studioLink({opensource:item.id});
+    else if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean)\/blob\/[a-f0-9]{40}\//.test(item.sourceUrl)){
+      row.href=item.sourceUrl;row.target='_blank';row.rel='noopener noreferrer';
+    }
+    const fields=add(row,'library-fields',''),name=add(fields,'choice-name','');
+    name.innerHTML=icon('code');add(name,'choice-title',item.title).title=item.path+' · '+item.entry;
+    const label=item.status==='validated'?'已验证':item.status==='no_trades'?'无成交示例':'未兼容';
+    add(fields,'library-kind',(item.framework||'Backtrader')+' · '+label);
+    const detail=usable?item.entry+' · '+item.fills+' 笔合成成交 · '+Object.keys(item.params||{}).length+' 个参数':item.reason;
+    add(fields,'library-summary',detail).title=item.note+' '+(item.reason||'');
+    add(row,'python-open',usable?'打开策略 →':'查看源码 ↗');cards.append(row);
+  }
+  const n=data.summary;
+  $('libraryContext').textContent=q?'找到 '+rows.length+' 条':n.total+' 条来源记录 · '+(n.validated+n.noTrades)+' 条通过隔离回测 · '+n.excluded+' 条未兼容';
+  if(!rows.length)add(cards,'empty-library','没有匹配的开源策略。');
+}
 function drawCards() {
   const categories=['','我的组合',...new Set(catalog.map(id=>rules[id][2]))];
-  if(studioSignals&&!editor.watch)categories.splice(2,0,pythonCategory);
-  if(category===pythonCategory&&!categories.includes(category))category='';
+  if(studioSignals&&!editor.watch)categories.splice(2,0,pythonCategory,openSourceCategory);
+  if([pythonCategory,openSourceCategory].includes(category)&&!categories.includes(category))category='';
   $('categories').innerHTML=categories.map(cat=>`<button data-cat="${cat}" aria-pressed="${category===cat}">${cat||'全部策略'}</button>`).join('');
   const q=$('search').value.toLowerCase().trim();
-  const python=category===pythonCategory;
-  $('library').classList.toggle('python-library',python);
-  $('pythonHint').hidden=!python;
-  $('nameHeading').textContent=python?'名称':'策略名称';
-  $('summaryHeading').textContent=python?'版本与详情':'规则摘要';
+  const python=category===pythonCategory,oss=category===openSourceCategory;
+  $('library').classList.toggle('python-library',python||oss);
+  $('pythonHint').hidden=!python;$('opensourceHint').hidden=!oss;
+  $('nameHeading').textContent=python||oss?'名称':'策略名称';
+  $('summaryHeading').textContent=oss?'验证与详情':python?'版本与详情':'规则摘要';
   if(python)return drawPythonRows(q);
+  if(oss)return drawOpenSourceRows(q);
 
   const exact=[],names=[],related=[];
   for(const id of availableRules()){
@@ -1564,6 +1612,7 @@ window.addEventListener('hashchange',()=>{
   normalizeLibraryLink();
   if(location.hash==='#alpaca'&&!working)openAlpaca();
   else if(location.hash==='#python'&&editor&&!working&&studioSignals)library(true,pythonCategory);
+  else if(location.hash==='#opensource'&&editor&&!working&&studioSignals)library(true,openSourceCategory);
   else if(location.hash==='#combos'&&editor&&!working){
     if($('library').hidden)library(true,'我的组合');
     else {category='我的组合';$('search').value='';drawCards();}
@@ -1633,9 +1682,9 @@ async function init(){
       $('loading').textContent='选择策略和行情后，点击「运行回测」查看结果';
       $('featuresTab').click();
     }else if(location.hash==='#monitor'&&watchUI)watchUI.open();
-    else if(['#library','#combos','#python'].includes(location.hash)){
+    else if(['#library','#combos','#python','#opensource'].includes(location.hash)){
       $('loading').textContent='选好策略和行情后，点击「运行回测」查看结果';
-      library(true,location.hash==='#combos'?'我的组合':location.hash==='#python'?pythonCategory:'');
+      library(true,location.hash==='#combos'?'我的组合':location.hash==='#python'?pythonCategory:location.hash==='#opensource'?openSourceCategory:'');
     }else await run(true);
     if(location.hash==='#alpaca')openAlpaca();
     else if(params.get('view')==='market'&&marketSets.has('market')){

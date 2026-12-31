@@ -45,6 +45,7 @@ ASSETS = {
     "/studio": ("studio.html", "text/html"),
     "/studio.js": ("studio.js", "application/javascript"),
     "/studio.css": ("studio.css", "text/css"),
+    "/opensource-strategies.json": ("opensource-strategies.json", "application/json"),
     **{
         "/editor/" + name: ("vendor/codemirror/" + name,
                             "text/css" if name.endswith(".css") else "application/javascript")
