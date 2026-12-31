@@ -187,6 +187,35 @@ def clean_method(node):
     return node
 
 
+def optimize_port(name, code):
+    """Reduce redundant calculations without using any future candles."""
+    if name == "FT_TDSequentialStrategy":
+        old = "        for index, row in dataframe.iterrows():"
+        new = ("        # Other rows never enter the original condition branches.\n"
+               "        for index in dataframe.index[(dataframe['seq_buy'] >= 8) | (dataframe['seq_sell'] >= 8)]:\n"
+               "            row = dataframe.loc[index]")
+        if old not in code:
+            raise ValueError("TD port changed; review sparse iteration optimization")
+        code = code.replace(old, new, 1)
+    if name == "FT_StochRSITEMA":
+        old = "for rsip in range(self.rsiStart, self.rsiEnd + 1):"
+        new = "for rsip in (self.buy_params['rsi-period'],):"
+        old2 = "for temap in range(self.temaStart, self.temaEnd + 1):"
+        new2 = "for temap in (self.sell_params['tema-period'],):"
+        if old not in code or old2 not in code:
+            raise ValueError("StochRSITEMA port changed; review selected periods")
+        code = code.replace(old,new,1).replace(old2,new2,1)
+    if name == "FT_VWAP":
+        old = "return close.rolling(length).apply(lambda v:np.corrcoef(v,np.arange(length))[0,1],raw=True)"
+        new = ("# All windows are trailing; vectorized Pearson correlation with the time index.\n"
+               "        x = pd.Series(np.arange(len(close),dtype=float),index=close.index)\n"
+               "        return close.rolling(length).corr(x).replace([np.inf,-np.inf],float('nan'))")
+        if old not in code:
+            raise ValueError("VWAP port changed; review correlation optimization")
+        code = code.replace(old,new,1)
+    return code
+
+
 def ft_port(root, rel, title, commit, tech_commit, repo=FT, path_prefix="user_data/strategies", extra_helpers="", framework="Freqtrade"):
     path=root/path_prefix/rel
     actual=path_prefix+"/"+rel
@@ -300,7 +329,7 @@ def ft_port(root, rel, title, commit, tech_commit, repo=FT, path_prefix="user_da
             + "            self._order=self.order_target_percent(target=max(0,min(1,self.p.weight)))\n"
         )
         header = "\n".join("# "+line.strip("# ") for line in source.splitlines()[:60] if re.search(r"copyright|author:",line,re.I))
-        row["code"]=(header+"\n" if header else "")+code
+        row["code"]=optimize_port(name,(header+"\n" if header else "")+code)
         row["sourceClass"]=cls.name
         return row
     except (ValueError,KeyError,TypeError,SyntaxError,IndexError) as exc:

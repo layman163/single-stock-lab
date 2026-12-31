@@ -377,7 +377,7 @@ let ossCatalog=null;
 const ossUsable=r=>r.status==='validated'||r.status==='no_trades';
 async function ossData(){
   if(ossCatalog)return ossCatalog;
-  const r=await fetch('/opensource-strategies.json?v=oss-20261231',{redirect:'error'});
+  const r=await fetch('/opensource-strategies.json?v=oss-optimized-20261231',{redirect:'error'});
   if(!r.ok)throw Error('开源目录读取失败。');
   const data=await r.json();
   if(data.schema!==1||!Array.isArray(data.entries))throw Error('开源目录格式不正确。');
