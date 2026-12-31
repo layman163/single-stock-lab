@@ -198,7 +198,8 @@ class PhoneTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertFalse(self.access.stop.is_set())
         self.assertEqual(self.control("stop"), 200)
-        self.assertTrue(self.access.stop.is_set())
+        # Desktop sends the HTTP response before signalling the listener.
+        self.assertTrue(self.access.stop.wait(timeout=1))
 
     def test_shared_monitor_still_requires_same_origin_and_monitor_header(self):
         cookie = self.login()
