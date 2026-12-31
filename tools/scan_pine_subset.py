@@ -1,4 +1,4 @@
-"""Reproduce round-three and round-four static screening. Never run upstream scripts."""
+"""Compare bounded Pine compiler versions against pinned Git blobs. Never run upstream scripts."""
 
 import argparse
 import json
@@ -12,6 +12,7 @@ import import_pine_archive as archive
 import import_pine_signals as pine
 from pine_daily import daily
 from pine_functions import functions
+from pine_persistent import persistent
 from pine_stateful import parse
 from pine_subset import compile_signals, require
 
@@ -68,7 +69,7 @@ def category(block):
     return "other"
 
 
-def scan(pine_root, fmz_root, stateful=False, comparison=False, extended=False):
+def scan(pine_root, fmz_root, stateful=False, comparison=False, extended=False, mutable=False):
     reference = (Path(__file__).resolve().parents[1] / "docs/oss-round2.md").read_text(
         encoding="utf8"
     )
@@ -106,10 +107,13 @@ def scan(pine_root, fmz_root, stateful=False, comparison=False, extended=False):
                 yield (
                     category(block),
                     path,
-                    status(daily if extended else parse),
-                    status(functions if extended else daily),
-                    path in (fmz.STATEFUL | fmz.REVIEWED) or (extended and path in fmz.DAILY),
-                    path in (fmz.FUNCTIONS if extended else fmz.DAILY),
+                    status(functions if mutable else daily if extended else parse),
+                    status(persistent if mutable else functions if extended else daily),
+                    path in (fmz.STATEFUL | fmz.REVIEWED)
+                    or (extended and path in fmz.DAILY)
+                    or (mutable and path in fmz.FUNCTIONS),
+                    path
+                    in (fmz.PERSISTENT if mutable else fmz.FUNCTIONS if extended else fmz.DAILY),
                 )
                 continue
             if stateful:
@@ -136,7 +140,10 @@ if __name__ == "__main__":
     mode.add_argument("--stateful", action="store_true")
     mode.add_argument("--daily", action="store_true")
     mode.add_argument("--functions", type=Path, metavar="ARCHIVE")
+    mode.add_argument("--persistent", type=Path, metavar="ARCHIVE")
     args = parser.parse_args()
+    if args.persistent:
+        args.functions = args.persistent
     if args.functions:
         args.daily = True
     if args.candidates:
@@ -147,13 +154,25 @@ if __name__ == "__main__":
         ]
         selected = fmz.DAILY if args.daily else fmz.STATEFUL if args.stateful else fmz.REVIEWED
         if args.functions:
-            selected = fmz.FUNCTIONS
-            entries.extend(archive.collect(args.functions)["entries"])
+            selected = fmz.PERSISTENT if args.persistent else fmz.FUNCTIONS
+            paths = archive.PERSISTENT if args.persistent else archive.REVIEWED
+            entries.extend(
+                r for r in archive.collect(args.functions)["entries"] if r["path"] in paths
+            )
         entries.extend(r for r in fmz.collect(args.fmz)["entries"] if r["path"] in selected)
         args.candidates.write_text(
             json.dumps({"entries": entries}, ensure_ascii=False), encoding="utf8"
         )
-    rows = list(scan(args.pine, args.fmz, args.stateful, args.daily, bool(args.functions)))
+    rows = list(
+        scan(
+            args.pine,
+            args.fmz,
+            args.stateful,
+            args.daily,
+            bool(args.functions),
+            bool(args.persistent),
+        )
+    )
     if args.functions:
         paths = (
             subprocess.check_output(
@@ -173,15 +192,15 @@ if __name__ == "__main__":
                 (
                     "archive",
                     path,
-                    classify(source, daily),
-                    classify(source, functions),
-                    False,
-                    path in archive.REVIEWED,
+                    classify(source, functions if args.persistent else daily),
+                    classify(source, persistent if args.persistent else functions),
+                    bool(args.persistent) and path in archive.REVIEWED,
+                    path in (archive.PERSISTENT if args.persistent else archive.REVIEWED),
                 )
             )
     args.output.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf8")
     if args.daily:
-        print("group total previous previous_published current new_reviewed")
+        print("group total previous previous_published current either new_reviewed")
         for kind in sorted({r[0] for r in rows}):
             group = [r for r in rows if r[0] == kind]
             prev = [r for r in group if r[2] == "syntax pass only"]
@@ -191,6 +210,7 @@ if __name__ == "__main__":
                 len(prev),
                 sum(r[4] for r in prev),
                 sum(r[3] == "syntax pass only" for r in group),
+                sum("syntax pass only" in r[2:4] for r in group),
                 sum(r[5] for r in group),
             )
     else:

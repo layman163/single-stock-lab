@@ -46,6 +46,8 @@ def options(call, allowed):
 
 
 class Compiler:
+    allow_fraction = False
+
     def __init__(self):
         self.names = {k: (k,) for k in ["open", "high", "low", "close", "volume", "month"]}
         self.names.update(true=("bool", True), false=("bool", False))
@@ -128,7 +130,7 @@ class Compiler:
                     call,
                     "title shorttitle overlay pyramiding commission_value default_qty_type default_qty_value margin_long margin_short",
                 )
-                for key in ("margin_long", "margin_short", "default_qty_value", "pyramiding"):
+                for key in ("margin_long", "margin_short", "pyramiding"):
                     if key in kw:
                         require(
                             literal(kw[key]) == (1 if key == "pyramiding" else 100),
@@ -141,6 +143,13 @@ class Compiler:
                         ast.unparse(kw["default_qty_type"]) == "strategy.percent_of_equity",
                         "Size unit",
                     )
+                    pct = literal(kw["default_qty_value"])
+                    require(
+                        pct == 100 or (self.allow_fraction and type(pct) is int and 0 < pct < 100),
+                        "Order settings",
+                    )
+                    if pct != 100:
+                        self.percent = pct
                 continue
             require(
                 f in ("strategy.entry", "strategy.close") and self.percent is not None,
@@ -240,12 +249,24 @@ def render(source, row, *, stateful=False):
 
             parse = daily
             STATE_TEMPLATE = DAILY_TEMPLATE
-        if stateful == "functions":
+        if stateful in ("functions", "persistent"):
             from pine_functions import FUNCTION_TEMPLATE, functions
 
             parse = functions
             STATE_TEMPLATE = FUNCTION_TEMPLATE
+        if stateful == "persistent":
+            from pine_persistent import PERSISTENT_TEMPLATE, persistent
+
+            STATE_TEMPLATE = PERSISTENT_TEMPLATE
+            parse = persistent
         orders, percent, states, layers, quantity, bracket = parse(source)
+        if type(percent) is int:
+            require(0 < percent < 100 and layers == 1, "Equity fraction")
+            STATE_TEMPLATE = STATE_TEMPLATE.replace(
+                "order_target_percent(target=target)",
+                f"order_target_percent(target=target*{percent / 100})",
+            )
+
         fp = family_key(orders, states + (bracket or ()))
         template = STATE_TEMPLATE.replace("EXTRA_GRAPH", repr((states, layers, quantity, bracket)))
         if bracket and orders[0][1] == -1:
@@ -273,7 +294,7 @@ def render(source, row, *, stateful=False):
     )
     row.update(code=code, fingerprint=fp)
     if percent:
-        size = "目标权益100%，跳空或费用可能导致拒单。" + (
+        size = f"目标权益{percent if type(percent) is int else 100}%，跳空或费用可能导致拒单。" + (
             "持仓确认后挂互斥止损与止盈限价单，开盘可成交者优先，开盘在两价之间且同日双触发时先检查止损。"
             if stateful and bracket
             else ""

@@ -152,8 +152,11 @@ def prepare(source):
     return normalize("\n".join(out), referenced=refs), defs
 
 
-def functions(source):
+def functions(source, *, extension=None):
     script, defs = prepare(source)
+
+    if extension:
+        script = re.sub(r"^( *)(elif .+|else)$", r"\1\2:", script, flags=re.MULTILINE)
 
     class Inline(Daily):
         calls = 0
@@ -288,7 +291,7 @@ def functions(source):
                                     c.keywords.remove(k)
                 super().block([n], guards)
 
-    return parse(script, compiler=Inline)
+    return parse(script, compiler=extension(Inline) if extension else Inline)
 
 
 FUNCTION_TEMPLATE = DAILY_TEMPLATE.replace(

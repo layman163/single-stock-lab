@@ -55,10 +55,18 @@ def extract(text):
     return source
 
 
+PERSISTENT = {
+    "Profitable Contrarian scalping.pine": (
+        "ContrarianVwma",
+        "对SMA5做成交量加权，快线5穿越200反向入场，穿越20退出相应持仓",
+    )
+}
+
+
 def collect(root):
     require(sha(root) == COMMIT, "Unexpected archive revision")
     rows = []
-    for path, (name, note) in REVIEWED.items():
+    for path, (name, note) in (REVIEWED | PERSISTENT).items():
         raw = subprocess.check_output(
             ["git", "-C", str(root), "cat-file", "blob", COMMIT + ":" + path]
         )
@@ -74,5 +82,8 @@ def collect(root):
             "Pine",
         )
         row["sourceSha256"] = hashlib.sha256(raw).hexdigest()
-        rows.append(render(source, row, stateful="functions"))
+        rows.append(
+            render(source, row, stateful="persistent" if path in PERSISTENT else "functions")
+        )
+    require(len({row["entry"].casefold() for row in rows}) == len(rows), "Duplicate adapter name")
     return {"entries": rows}

@@ -337,10 +337,98 @@ FUNCTIONS = {
 }
 
 
+PERSISTENT = {
+    "移动平均交叉量化策略Moving-Average-Crossover-Quantitative-Strategy.md": (
+        "LatchCross",
+        "SMA9上穿20后锁存，首根收阳且高于9日线开多并复位，下穿撤销信号，收盘低于9日线退出",
+    ),
+    "基于线性回归斜率的动态市场状态识别策略-Dynamic-Market-Regime-Identification-Strategy-Based-on-Linear-Regression-Slope.md": (
+        "SlopeRegime",
+        "20日收盘斜率越过正负0.1做多或做空，价格穿越SMA50平旧仓，反手按净方向执行",
+    ),
+    "多项式追踪止损策略Polynomial-Trailing-Stop-Strategy.md": (
+        "PolynomialExit",
+        "收盘由下向上越过SMA20买入，以成交日20根最低价加持仓天数平方的十分之一上穿收盘时发市价平仓指令",
+    ),
+    "积极底部截获量化策略Aggressive-Bottom-Sniping-Quantitative-Strategy.md": (
+        "VolumeTimer",
+        "成交量高于20根均量加两倍标准差且RSI20低于30开多，持仓满十根平仓",
+    ),
+    "多重指数移动平均线交易策略Multiple-Exponential-Moving-Average-Trading-Strategy.md": (
+        "EmaEdge",
+        "EMA55首次低于8、13和21期EMA时开多，首次高于三者平仓",
+    ),
+    "唐奇安自适应移动平均线交易系统Donchian-Adaptive-Moving-Average-Trading-System.md": (
+        "DualRange",
+        "前期5与20日均线各加减20日均幅，突破两带入场，反穿任一带退出，反手按净方向执行",
+    ),
+    "趋势追踪利润最大化策略Trend-Tracking-Maximized-Profit-Strategy.md": (
+        "MidpointLatch",
+        "收盘穿越SMA20与20期区间中点的均值时反手，方向标记避免重复入场",
+    ),
+    "基于Stoch-RSI和MFI的量化交易策略Quantitative-Trading-Strategy-Based-on-Stoch-RSI-and-MFI.md": (
+        "VolumeFlow",
+        "随机RSI或以成交量为源的MFI上穿20做多，下穿70做空",
+    ),
+    "动量双均线交叉策略Momentum-Dual-Moving-Average-Crossover-Strategy.md": (
+        "EqualBias",
+        "EMA50高于SMA50且SMA50不低于SMA100开多，EMA50下穿同周期SMA退出",
+    ),
+    "基于MACD与RSI结合的交叉策略MACD-Crossover-Strategy-with-RSI-Confirmation.md": (
+        "MacdLatchTimer",
+        "RSI14曾上穿或下穿50后允许对应MACD交叉入场，距对应交叉三根平仓，许可标记保持",
+    ),
+    "基于KDJ和RSI的买卖点策略KDJ-RSI-Crossover-Buy-Sell-Signals-Strategy.md": (
+        "KdjCalls",
+        "两级独立递推KDJ的J与K交叉，结合6、12、24期RSI强弱及交叉反手",
+    ),
+    "基于突破回归策略The-Breakout-Regression-Strategy.md": (
+        "QuietBreak",
+        "短期振幅不大于长期振幅且收盘触及9日最高或50日最低时开仓，同向持仓十根退出",
+    ),
+    "多重指标趋势追踪策略-Multi-Indicator-Trend-Following-Strategy.md": (
+        "FourEmaFlags",
+        "四EMA排列与RSI3极值信号保留三根，按原分支优先级反手或用EMA50与200及RSI信号平仓",
+    ),
+    "带滑点止损的DCA定投策略DCA-Strategy-with-Trailing-Take-Profit.md": (
+        "DipCounter",
+        "收盘回撤1%更新买入基准，最多十次，原策略未开启加仓，仅首次实际建仓，超过基准0.6%后按收盘回落条件发平仓单",
+    ),
+    "超级趋势与布林带组合策略-Supertrend-and-Bollinger-Bands-Combination-Strategy.md": (
+        "RecursiveBands",
+        "价格穿越递推真实波幅带且位于布林外轨以外入场，穿越对侧递推带退出",
+    ),
+    "量化大师专属多级移动平均交叉策略Multi-level-Moving-Average-Crossing-Strategy-for-Quant-Masters.md": (
+        "AsymmetricSma",
+        "SMA50上穿100开多，SMA9下穿50退出，源码日期函数恒真",
+    ),
+    "多指标趋势动量ATR目标价交易策略-Multi-Indicator-Trend-Momentum-ATR-Target-Trading-Strategy.md": (
+        "DirectionalTargets",
+        "按DMI实际返回顺序比较正DI、负DI和ADX，结合RSI上穿60开多，收盘触及信号价加2.5或减1.5倍ATR发平仓单",
+    ),
+    "趋势追踪型最大移动平均线交叉策略Trend-Following-Maximized-Moving-Average-Crossover-Strategy.md": (
+        "TimedRsiTrend",
+        "2020至2112年日期窗口内SMA9上穿50且RSI14高于55买入，下穿退出",
+    ),
+    "多指标趋势背离量化交易策略-Multi-Indicator-Trend-Divergence-Quantitative-Trading-Strategy.md": (
+        "IzmirFlags",
+        "锁存跌破布林下轨、RSI及随机低位回升事件，资金流上行开多，跌回上轨内及RSI回落事件齐备平仓",
+    ),
+    "高级EMA交叉动量趋势捕捉策略-Advanced-EMA-Crossover-Momentum-Trend-Capture-Strategy.md": (
+        "VolumeTargets",
+        "EMA13穿越配合实体方向、ADX和放量开仓，日高低触及信号价外1.5倍ATR后收盘发平仓单",
+    ),
+    "威廉鳄鱼均线趋势捕捉策略-William-Alligator-Moving-Average-Trend-Catcher-Strategy.md": (
+        "AlligatorState",
+        "空仓时EMA200过滤中间价三条独立平滑线排列，反向排列且价格穿至趋势线另一侧平仓",
+    ),
+}
+
+
 def collect(root: Path):
     require(sha(root) == COMMIT, "Unexpected FMZ revision")
     rows = []
-    for path, (name, note) in (REVIEWED | STATEFUL | DAILY | FUNCTIONS).items():
+    for path, (name, note) in (REVIEWED | STATEFUL | DAILY | FUNCTIONS | PERSISTENT).items():
         raw = subprocess.check_output(
             ["git", "-C", str(root), "cat-file", "blob", COMMIT + ":" + path]
         )
@@ -371,11 +459,14 @@ def collect(root: Path):
             render(
                 source,
                 row,
-                stateful="functions"
+                stateful="persistent"
+                if path in PERSISTENT
+                else "functions"
                 if path in FUNCTIONS
                 else "daily"
                 if path in DAILY
                 else path in STATEFUL,
             )
         )
+    require(len({row["entry"].casefold() for row in rows}) == len(rows), "Duplicate adapter name")
     return {"entries": rows}

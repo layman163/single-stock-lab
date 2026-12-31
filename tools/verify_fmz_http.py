@@ -11,7 +11,7 @@ import import_pine_archive as archive
 import oss_catalog
 import server
 import studio
-from import_fmz_signals import COMMIT, DAILY, FUNCTIONS, REPO
+from import_fmz_signals import COMMIT, DAILY, FUNCTIONS, PERSISTENT, REPO
 
 
 def check(conn, host):
@@ -24,6 +24,11 @@ def check(conn, host):
     if "--functions" in sys.argv:
         selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in FUNCTIONS}
         selected.update(f"{archive.REPO}/blob/{archive.COMMIT}/{path}" for path in archive.REVIEWED)
+    if "--persistent" in sys.argv:
+        selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in PERSISTENT}
+        selected.update(
+            f"{archive.REPO}/blob/{archive.COMMIT}/{path}" for path in archive.PERSISTENT
+        )
     remaining = selected.copy()
     for row in catalog["entries"]:
         path = row["sourceUrl"]
