@@ -3,16 +3,17 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 from textwrap import indent
 
 from import_community_catalog import entry, sha
+from pine_subset import render
 
 REPO = "https://github.com/theonetrade/pynecore-strategies"
 COMMIT = "13f6388d7d95144bb828f8881bede77cf2008ea7"
-MPL = re.compile(r"Mozilla Public License|MPL.?2.0", re.I)
+MPL = re.compile(r"Mozilla Public License|MPL.?2.0", re.IGNORECASE)
 EXTERNAL = re.compile(r"\bsecurity\s*\(|\brequest\.|lookahead|\bimport\s")
 ORDER = re.compile(r"strategy\.(entry|order)\(")
 NOTE = (
@@ -707,6 +708,13 @@ if direction is not None:
 }
 
 
+SUBSET = {
+    "fF9nC8iP": "上穿前20日最高价开多，下穿前20日最低价退出（默认选项1）",
+    "UHsvM5JR": "上穿20期布林上轨做多，下穿下轨退出（1.5倍总体标准差）",
+    "Ru7qOVtp": "RSI14上穿35开多，下穿75退出，紧急退出默认关闭",
+}
+
+
 def collect(root):
     if sha(root) != COMMIT:
         raise ValueError("Unexpected Pine revision")
@@ -725,6 +733,12 @@ def collect(root):
             continue
         candidates += 1
         key = path.stem.split("_")[-1]
+        if key in SUBSET:
+            title = SUBSET[key]
+            row = entry(REPO, COMMIT, rel, "Pine_" + key, title, "MPL-2.0", title + "。", "Pine")
+            row["sourceSha256"] = hashlib.sha256(source.encode()).hexdigest()
+            rows.append(render(source, row))
+            continue
         if key not in PORTS and key not in ROUND2:
             continue
         note = NOTE
@@ -778,9 +792,12 @@ class {name}(bt.Strategy):
         if key in ROUND2:
             row["sourceSha256"] = hashlib.sha256(source.encode()).hexdigest()
         rows.append(row)
-    if len(rows) != len(PORTS) + len(ROUND2):
+    if len(rows) != len(PORTS) + len(ROUND2) + len(SUBSET):
         raise ValueError("Expected all reviewed ports")
-    return dict(entries=rows, summary=dict(files=len(files), mpl=licensed, candidates=candidates))
+    return {
+        "entries": rows,
+        "summary": {"files": len(files), "mpl": licensed, "candidates": candidates},
+    }
 
 
 if __name__ == "__main__":

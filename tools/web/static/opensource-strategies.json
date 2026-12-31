@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 249,
-    "validated": 165,
-    "noTrades": 32,
+    "total": 265,
+    "validated": 179,
+    "noTrades": 34,
     "excluded": 52
   },
   "verification": {
@@ -3684,6 +3684,12 @@
       "repository": "https://github.com/ta4j/ta4j",
       "commit": "12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f",
       "license": "MIT"
+    },
+    {
+      "repository": "https://github.com/fmzquant/strategies",
+      "commit": "7853bb2bf262c4567ac238d3552d97f0e50cb801",
+      "license": "MPL-2.0",
+      "scope": "Only explicitly licensed Pine blocks in reviewed files"
     }
   ],
   "chunks": [
@@ -3718,6 +3724,10 @@
     {
       "file": "opensource-strategies-008.json",
       "sha256": "86b1b2d5bb9bb7b0b4d51fb9334343b0c81749b183e70d6a5a59aa26a60e4d49"
+    },
+    {
+      "file": "opensource-strategies-009.json",
+      "sha256": "9c2af56c9da5b3409a86d10a53c7ac6256272a9fb7604fc78a2edab505208fb7"
     }
   ]
 }

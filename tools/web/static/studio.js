@@ -424,7 +424,7 @@ async function openOss(){
         line.append(el('strong',row.title),el('p',row.framework+' · '+row.reason,'small'));
         const links=el('div',null,'row');
         if(ossUsable(row))links.append(button('打开策略',()=>loadOss(row)));
-        if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies|vnpy\/vnpy_ctastrategy|ta4j\/ta4j)\/blob\/[a-f0-9]{40}\//.test(row.sourceUrl)){
+        if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies|vnpy\/vnpy_ctastrategy|ta4j\/ta4j|fmzquant\/strategies)\/blob\/[a-f0-9]{40}\//.test(row.sourceUrl)){
           const source=el('a','原始源码 ↗');source.href=row.sourceUrl;source.target='_blank';source.rel='noopener noreferrer';links.append(source);
         }
         line.append(links);results.append(line);

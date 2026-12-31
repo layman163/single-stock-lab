@@ -1,4 +1,4 @@
-"""Regenerate reviewed second-round candidates from pinned Git objects and compare them."""
+"""Regenerate reviewed published candidates from pinned Git objects and compare them."""
 
 import argparse
 import hashlib
@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+import import_fmz_signals
 import import_pine_signals
 import import_ta4j_signals
 import import_vnpy_signals
@@ -21,8 +22,12 @@ def audit(root, importer, published):
         if not row["sourceUrl"].startswith(importer.REPO + "/blob/"):
             continue
         expected = candidates[row["id"]]
+        if row.get("rejected"):
+            expected["note"] += f" 合成回测中出现 {row['rejected']} 次拒单或保证金不足。"
         for key in (
             "entry",
+            "title",
+            "note",
             "code",
             "path",
             "sourceUrl",
@@ -48,6 +53,7 @@ if __name__ == "__main__":
     parser.add_argument("pine", type=Path)
     parser.add_argument("vnpy", type=Path)
     parser.add_argument("ta4j", type=Path)
+    parser.add_argument("fmz", type=Path)
     a = parser.parse_args()
     rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
     total = sum(
@@ -56,6 +62,7 @@ if __name__ == "__main__":
             (a.pine, import_pine_signals),
             (a.vnpy, import_vnpy_signals),
             (a.ta4j, import_ta4j_signals),
+            (a.fmz, import_fmz_signals),
         )
     )
     if total != len(rows) or total == 0:

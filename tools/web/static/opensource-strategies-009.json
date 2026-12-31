@@ -1,0 +1,645 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "abcff39f357f1a5f",
+      "title": "上穿20期布林上轨做多，下穿下轨退出（1.5倍总体标准差）",
+      "entry": "Pine_UHsvM5JR",
+      "path": "assets/strategy/bit-exact/bollinger_band_breakout_UHsvM5JR.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/bollinger_band_breakout_UHsvM5JR.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "上穿20期布林上轨做多，下穿下轨退出（1.5倍总体标准差）。目标权益100%，跳空或费用可能导致拒单。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。 合成回测中出现 30 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "75ca5f9924a18632f01f8f6134a163d7e098744297c9b0fe8fe51425253a5e6a",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © Senthaamizh\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/bollinger_band_breakout_UHsvM5JR.pine\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_UHsvM5JR(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('crossover', ('close',), ('add', ('sma', ('close',), 20), ('mul', ('num', 1.5), ('stdev', ('close',), 20)))))), (False, 1, ('and', ('eq', ('num', 1), ('num', 1)), ('crossunder', ('close',), ('sub', ('sma', ('close',), 20), ('mul', ('num', 1.5), ('stdev', ('close',), 20)))))), (False, 1, ('and', ('eq', ('num', 1), ('num', 2)), ('crossunder', ('close',), ('sma', ('close',), 20))))]\n    percent_size = True\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "3e7076e5c796a3a34c4a55c4c03f51cb33af973130b448574fdc68a889522119",
+      "fills": 2,
+      "rejected": 30,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 23,
+          "sha256": "0f438f0978531524a895d22ed0892ef7cc68fd53f393eecb0a5f84131f0e95b8",
+          "directions": "021531ab07910220332d9d494a347bc563bfd9c46a5acb73670f103e830e86ae"
+        },
+        "cycle": {
+          "fills": 4,
+          "rejected": 25,
+          "sha256": "6a624ed41d0dc6cadcc5e64cc60d7b3fbf071ec5d9da5e8b89d4031ea4e3b9a0",
+          "directions": "a71d00409a3b4bd695255bed34d4f604f24af0696cf3a118c45a6ed7ffc2f22f"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 26,
+          "sha256": "59334ea0898865c82b7d9d969d11717e3ab35a3808c81ab3f9000fc2cd53c641",
+          "directions": "907919f2490e5750b8d58eb4e019b518767eb7c7513df555a26b56f6cd24a0dd"
+        }
+      }
+    },
+    {
+      "id": "d771d32a233c62dc",
+      "title": "上穿前20日最高价开多，下穿前20日最低价退出（默认选项1）",
+      "entry": "Pine_fF9nC8iP",
+      "path": "assets/strategy/bit-exact/donchain_breakout_fF9nC8iP.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/donchain_breakout_fF9nC8iP.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "上穿前20日最高价开多，下穿前20日最低价退出（默认选项1）。目标权益100%，跳空或费用可能导致拒单。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。 合成回测中出现 30 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "a226a1429a68a4ef011079bbd8c5c890f23676b9926cb68688a7cb50d1156698",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © Senthaamizh\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/donchain_breakout_fF9nC8iP.pine\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_fF9nC8iP(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('crossover', ('close',), ('lag', ('highest', ('high',), 20), 1)))), (False, 1, ('and', ('eq', ('num', 1), ('num', 1)), ('crossunder', ('close',), ('lag', ('lowest', ('low',), 20), 1)))), (False, 1, ('and', ('eq', ('num', 1), ('num', 2)), ('crossunder', ('close',), ('lag', ('avg', ('highest', ('high',), 20), ('lowest', ('low',), 20)), 1))))]\n    percent_size = True\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "1af6faff0b4e944c2effd800ed295071b021100efabed0c2af0bf429a1476955",
+      "fills": 2,
+      "rejected": 30,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 33,
+          "sha256": "40530362044cb8de1e5f243d7ea787ee786a3ad00810fbca6add9c9d3648737d",
+          "directions": "a74adabe515870f5d0cc0f5c9bc0fed30690aa18637a76fa4d4a8fb3261e1679"
+        },
+        "cycle": {
+          "fills": 9,
+          "rejected": 29,
+          "sha256": "f836985234d73f7d4a1285623d787a1dbf9335dbb21b2da1aaff058d864703d0",
+          "directions": "54af83fe4255ccc157188a1cc456ef8c0bdbf5bc6f31b2257b9f027013d9f400"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 27,
+          "sha256": "06420caa259b2d09ad3d705b74b1f030e44f567147a7c8509a26bdc9fb6a4fad",
+          "directions": "03dacab14b043b2ee083c5c01f2a883e8e9dd5350d0832c68551b876c5d060b8"
+        }
+      }
+    },
+    {
+      "id": "6db72bdeab704a0f",
+      "title": "RSI14上穿35开多，下穿75退出，紧急退出默认关闭",
+      "entry": "Pine_Ru7qOVtp",
+      "path": "assets/strategy/bit-exact/rsi_trend_crypto_Ru7qOVtp.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/rsi_trend_crypto_Ru7qOVtp.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "RSI14上穿35开多，下穿75退出，紧急退出默认关闭。目标权益100%，跳空或费用可能导致拒单。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。 合成回测中出现 30 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "c126384b56218742dec21d63eb1e210a636aa52efbb7eb03cfbf5bd2455bca1f",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © FieryTrading\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/rsi_trend_crypto_Ru7qOVtp.pine\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_Ru7qOVtp(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('crossover', ('rsi', ('close',), 14), ('num', 35)))), (False, 1, ('and', ('crossunder', ('rsi', ('close',), 14), ('num', 75)))), (False, 1, ('and', ('and', ('crossunder', ('rsi', ('close',), 14), ('num', 10)), ('eq', ('bool', False), ('bool', True)))))]\n    percent_size = True\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "2c8c55fda23e0289f714721112ea854aa2f94152f7aef164c1558432e059ed74",
+      "fills": 1,
+      "rejected": 30,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 18,
+          "sha256": "c7c40c54e47229bb1978e1daf8b4448796b10bb9e55987603f605a0f4fde14d6",
+          "directions": "ce09883a561e2b7287484c77248a52b466e815b0bcede9d28b195d314c9950b8"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 11,
+          "sha256": "d659edb65ea32325f349e982c6bec69afba04ff200a04ad71e5371a46eea03b2",
+          "directions": "5b4b3a982b35d9c399bd3bd2f490f9a896a1aaf1df0c11ea7187a3d698753f95"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 19,
+          "sha256": "c2bf319d12261bd54bfbae7801da75fbf917bceee9500ca41e2a5ea66d48bf34",
+          "directions": "4ec2b51cddbd7141fa5b0360fd69b2f79164ae02b7f250d0bb64662ef35685a4"
+        }
+      }
+    },
+    {
+      "id": "a5987ff5b1a18625",
+      "title": "九月开多、五月平仓",
+      "entry": "Pine_FMZ_Seasonal",
+      "path": "Sell-in-May-Buy-in-September-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/Sell-in-May-Buy-in-September-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "九月开多、五月平仓。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "98f2d75469450648c1262e597442e20430bf8db3ecb862b4c1046a9219e873e1",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © DynamicSignalLab\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/Sell-in-May-Buy-in-September-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_Seasonal(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('eq', ('month',), ('num', 9)))), (False, 1, ('and', ('eq', ('month',), ('num', 5)), ('eq', ('month',), ('num', 5))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "837166652db9a4cd61ade904c63c81f3c050566cb9dc4e86500cf353ae1efa5a",
+      "fills": 7,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "064f66cef6a27c9b61818fbac6daca69a6630b3245a5d1e1f86769201c3ae548",
+          "directions": "0273e124507d6d4ba09ed8ac8e8a02303fd58e10c5421564a4522ec522f7973e"
+        },
+        "cycle": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "269128bfd08407b5fc81e976d3cfc5961aa55cf6287762b4eebae0e4f3e16688",
+          "directions": "0273e124507d6d4ba09ed8ac8e8a02303fd58e10c5421564a4522ec522f7973e"
+        },
+        "shock": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "315905b71721aa50eeec5463a78c3c830f4bc699bae5bcab1249ca2539d5b50e",
+          "directions": "0273e124507d6d4ba09ed8ac8e8a02303fd58e10c5421564a4522ec522f7973e"
+        }
+      }
+    },
+    {
+      "id": "504932b189864992",
+      "title": "三根同向K线后反向一根，再突破前高或前低反手",
+      "entry": "Pine_FMZ_Strike",
+      "path": "三色交叉趋势追踪策略Three-Color-Cross-Trend-Tracking-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/三色交叉趋势追踪策略Three-Color-Cross-Trend-Tracking-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "三根同向K线后反向一根，再突破前高或前低反手。FMZ示例周期3h，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "sourceSha256": "a62fb503833d7ad997b0b032fb852f2b8fddcd1adac9e6a4f7347566618b5f70",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © softinterface2000\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/三色交叉趋势追踪策略Three-Color-Cross-Trend-Tracking-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_Strike(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('gt', ('close',), ('lag', ('high',), 1)), ('lt', ('lag', ('close',), 1), ('lag', ('open',), 1)), ('gt', ('lag', ('close',), 2), ('lag', ('open',), 2)), ('gt', ('lag', ('close',), 3), ('lag', ('open',), 3)), ('gt', ('lag', ('close',), 4), ('lag', ('open',), 4))))), (True, -1, ('and', ('and', ('lt', ('close',), ('lag', ('low',), 1)), ('gt', ('lag', ('close',), 1), ('lag', ('open',), 1)), ('lt', ('lag', ('close',), 2), ('lag', ('open',), 2)), ('lt', ('lag', ('close',), 3), ('lag', ('open',), 3)), ('lt', ('lag', ('close',), 4), ('lag', ('open',), 4)))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "79c008650849f21c892cc22d6fda90588c6b7d0516a9154d03ef25af756409e4",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "22af3172db75102185658f5e6342a402f06d6fffd58e3b3a7f0ac240b911a0bd",
+          "directions": "67f0e484062181cd13194445991348ffdee4f36e79790a87160d9dca4a6574a7"
+        },
+        "cycle": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "329e883cfd64f79fae77a72641668b98a90b95bb71f70009948189eb4295aa82",
+          "directions": "30e5be77bd6b66ec93517faab42c56649a5cacc1b26261934930976285bc28ff"
+        },
+        "shock": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "8d0c5c273d02df56f315f7a11a058477886ea0467714087caa9387e8300ef1a4",
+          "directions": "5ac641f3244a489acbda4ab272ae6d019f49baf834acf92d42e43d72fc800070"
+        }
+      }
+    },
+    {
+      "id": "1b9d412a27ab03a2",
+      "title": "EMA6与26之差减其SMA9，柱值连升两次开多，低于两根前平仓",
+      "entry": "Pine_FMZ_Histogram",
+      "path": "MACD长线反转策略MACD-Long-Reversal-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/MACD长线反转策略MACD-Long-Reversal-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "EMA6与26之差减其SMA9，柱值连升两次开多，低于两根前平仓。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "88f876400780f2956bb3423f5685c5198e5860b2dc46059d1762108478fe3939",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © TheGrindToday\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/MACD长线反转策略MACD-Long-Reversal-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_Histogram(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('gt', ('sub', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), ('sma', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), 9)), ('lag', ('sub', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), ('sma', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), 9)), 1)), ('gt', ('lag', ('sub', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), ('sma', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), 9)), 1), ('lag', ('sub', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), ('sma', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), 9)), 2))))), (False, 1, ('and', ('lt', ('lag', ('sub', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), ('sma', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), 9)), 0), ('lag', ('sub', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), ('sma', ('sub', ('ema', ('close',), 6), ('ema', ('close',), 26)), 9)), 2))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "8a3826a7d629b7f92ad5c83c1479af120d180a6cc5deee95ef78c9969448980c",
+      "fills": 144,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 126,
+          "rejected": 0,
+          "sha256": "54e764a856ef9b4e62e114d66ed4c75ff2d4f6cc4c6f443e916f555de5fef1d7",
+          "directions": "4dacc2b34aa91755734479bb2a697235774b775bd174925251816eac258e72e0"
+        },
+        "cycle": {
+          "fills": 70,
+          "rejected": 0,
+          "sha256": "c25c6b918a3eb433b5853afcd8f3610d852a5ec328fcb2b53e2f6a3aab08714f",
+          "directions": "49d4db79c746f0d4ba3ef469c0a89ebdea30765d9f0256e816dd27e90b30f007"
+        },
+        "shock": {
+          "fills": 124,
+          "rejected": 0,
+          "sha256": "82ccc5d38de7f01084dbed63248057df9a82c437ec9166d03a516a85ab7c53fd",
+          "directions": "e5c48c52e6bfe5940dcc2a40d1eb036ff9d85ab390eb1f46e0b69d8d4ff4c19f"
+        }
+      }
+    },
+    {
+      "id": "67a4e9d188a50301",
+      "title": "RSI2低于15开多，收盘突破前高平仓",
+      "entry": "Pine_FMZ_PriorHigh",
+      "path": "基于双重指标突破策略Dual-Indicators-Breakthrough-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于双重指标突破策略Dual-Indicators-Breakthrough-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "RSI2低于15开多，收盘突破前高平仓。FMZ示例周期1h，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "5a090196f5fd6b34b6e5d075ca7cde86ba06e05ca7fc0be16628992e00ac308b",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © hobbiecode\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于双重指标突破策略Dual-Indicators-Breakthrough-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_PriorHigh(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('lt', ('rsi', ('close',), 2), ('num', 15)))), (False, 1, ('and', ('and', ('gt', ('position',), ('num', 0)), ('gt', ('close',), ('highest', ('lag', ('high',), 1), 1)))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "7d67127466a87a01339bddc16d2b3a0a63f3f7fb7ff45e27212e5e0056dba488",
+      "fills": 149,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 60,
+          "rejected": 0,
+          "sha256": "9901d3ab1ce5336e8a22a79e9d12de83c979383ce7b962d9b25186decde161d2",
+          "directions": "0eb8db659dbeebeec2da0dbddd5a3838bc3f71dbd4dd9dbb644663aced717ffc"
+        },
+        "cycle": {
+          "fills": 53,
+          "rejected": 0,
+          "sha256": "0f3ed2ca99cd74bc37002dca354535c30c288f0ae012b6dadc66a8662acac1f5",
+          "directions": "2eb997c97a7e088f0160548afbad58884ed31bdf26ec1afe76de7e9cff17a283"
+        },
+        "shock": {
+          "fills": 93,
+          "rejected": 0,
+          "sha256": "11a128547a7afc10ca5fe24a19e5c2c52734bc1e8dc5f483feaac9959dffae0a",
+          "directions": "270e19852f29a8ad0e845992d8c4143a3c433dc3a251706135449c45f723f11c"
+        }
+      }
+    },
+    {
+      "id": "8aa1446a5197311c",
+      "title": "前收低于当前布林下轨开多，收盘回到EMA9以上平仓",
+      "entry": "Pine_FMZ_BandEMA",
+      "path": "Bollinger-Bands-EMA-9.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/Bollinger-Bands-EMA-9.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "前收低于当前布林下轨开多，收盘回到EMA9以上平仓。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "sourceSha256": "ea3eff134dba9ebf2dae28a6c366cd9d0b017f9edee05e56fdd161c7990cc4c2",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © D499\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/Bollinger-Bands-EMA-9.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_BandEMA(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('lt', ('lag', ('close',), 1), ('sub', ('sma', ('close',), 20), ('mul', ('num', 2.0), ('stdev', ('close',), 20)))))), (False, 1, ('and', ('ge', ('close',), ('ema', ('close',), 9))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "1c509369e7ce924899e1b67cd6a727b652a5dffb95467ef3cda6978437b5df4f",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "9ee4ee74f15edb91a72997d2814049832316fb227b19197fb641a4289dcbaf5c",
+          "directions": "018922312884d52b114c91f2f9126a2939314f433c97f1032b08c56206f5b46d"
+        },
+        "cycle": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "747cd562265a4cf547274ec5c5823c2714bbdb8a86b02c53004c3b53e54f15f2",
+          "directions": "c6a4632da9f1cc3fe23343f29c0b123bd1b8a439bd375774b1aed072ee553073"
+        },
+        "shock": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "d30af334e6193c638dd963b7cb71cfd6ad844afe7be158f4bf97f84afefd56f2",
+          "directions": "f9cd365954b35413ef8d7e2dac1d0c5576bf720820be67c33c1a8d3a6b4f66cd"
+        }
+      }
+    },
+    {
+      "id": "e62ad8729c9df730",
+      "title": "高于200日均线且达七日收盘新低开多，七日收盘新高平仓",
+      "entry": "Pine_FMZ_DoubleSeven",
+      "path": "趋势跟踪与均值回归双重优化交易系统Double-Seven-Strategy-Trend-Following-and-Mean-Reversion-Dual-Optimization-Trading-SystemDouble-Seven-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/趋势跟踪与均值回归双重优化交易系统Double-Seven-Strategy-Trend-Following-and-Mean-Reversion-Dual-Optimization-Trading-SystemDouble-Seven-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "高于200日均线且达七日收盘新低开多，七日收盘新高平仓。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "5a9af1f8e223d9c0f6b7fd757b1ef13ff027c4bed8e6022f5360000ba814ef2b",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © EdgeTools\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/趋势跟踪与均值回归双重优化交易系统Double-Seven-Strategy-Trend-Following-and-Mean-Reversion-Dual-Optimization-Trading-SystemDouble-Seven-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_DoubleSeven(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('gt', ('close',), ('sma', ('close',), 200)), ('le', ('close',), ('lowest', ('close',), 7))))), (False, 1, ('and', ('ge', ('close',), ('highest', ('close',), 7))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "c71bbb3e5629db921e595900261293d21000e2473485d807da9fc0ba97bdbf52",
+      "fills": 71,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "1cf961e490324b7f728ae757fd50b5a01d6fffddb9eb1ab1806eb61bee8d5189",
+          "directions": "10b3831e624dee4ced6dfd4bf59e95c63668459ab96ac54f2ae344bd5c0c007c"
+        },
+        "cycle": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "68bda7792e067457ca7cf9af9521bbaa35a219f7f0e5f6887c83c8cb4234bff7",
+          "directions": "5a1d7691be4edc25684b53b4cb83b9dd6b772eccf9c4f86f64571e5dc4fa50df"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "e63ff1fd908f12546f2d87a3f2096c75cf492acfc653554989b2d33777a1d882",
+          "directions": "e4ebeb01ef1c8398ee70a7d36ea139f42e607cb3a395d5be88c4baf2b05c9f0e"
+        }
+      }
+    },
+    {
+      "id": "16a7c11a83ae4af8",
+      "title": "EMA8穿越SMA26，以均线动量、双CCI和RSI48阈值过滤多空",
+      "entry": "Pine_FMZ_DualCCI",
+      "path": "双CCI滤波momentum爆发交易策略Dual-CCI-Filtered-Momentum-Explosion-Trading-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/双CCI滤波momentum爆发交易策略Dual-CCI-Filtered-Momentum-Explosion-Trading-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "EMA8穿越SMA26，以均线动量、双CCI和RSI48阈值过滤多空。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "72bcac13a424f19fd7df74f6989b9cfe01336cbc71d52e364bf31c88821c4d51",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © capam\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/双CCI滤波momentum爆发交易策略Dual-CCI-Filtered-Momentum-Explosion-Trading-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_DualCCI(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('crossover', ('ema', ('close',), 8), ('sma', ('close',), 26)), ('gt', ('mom', ('sma', ('close',), 26), 5), ('num', 0)), ('gt', ('cci', ('close',), 34), ('num', 0)), ('gt', ('cci', ('close',), 55), ('num', 0)), ('gt', ('rsi', ('close',), 26), ('num', 48))))), (True, -1, ('and', ('and', ('crossunder', ('ema', ('close',), 8), ('sma', ('close',), 26)), ('lt', ('mom', ('sma', ('close',), 26), 5), ('num', 0)), ('lt', ('cci', ('close',), 34), ('num', 0)), ('lt', ('cci', ('close',), 55), ('num', 0)), ('lt', ('rsi', ('close',), 26), ('num', 48)))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "4aa26bc71af62ef3b9a3b544e81dc78191fb52ea7c06e2d1c3330b1b3f17e744",
+      "fills": 5,
+      "rejected": 0,
+      "shortBars": 468,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "0df4150518e31f9b9feb104884910c8c2bf27948783232c563bf0aee2a8b08cf",
+          "directions": "8bfd9d09e76c640ca44ad98a838232f8ee2aad37411aa425e568c04c294a1b5a"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "99b4b17caac4dd73336753838d08f6d2c72ddede663428aade2db2f2a387dada",
+          "directions": "448b245c8df32232287b21bee3bc3e75c315d0549f487e87e92718590b888a9d"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "e127840db1ded4f26310d99c72cb46b7c5833562dbb2dede264ae27ab2a3b0cd",
+          "directions": "7c7934f713ac4465b430eafc3c3264ac4ecbcf8314dbfcdef2535bc5392f873f"
+        }
+      }
+    },
+    {
+      "id": "0c94d71a67bd9e01",
+      "title": "价格、MACD及RSI同在各自EMA20上方做多，反之做空",
+      "entry": "Pine_FMZ_MacdRsi",
+      "path": "三重指标碰撞策略Triple-Indicator-Collision-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/三重指标碰撞策略Triple-Indicator-Collision-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "价格、MACD及RSI同在各自EMA20上方做多，反之做空。FMZ示例周期1h，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "d195353c0a3cea81dcc8a0d19592bc8560e5a607e474792836a6fa06e15f0ef3",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © fangdingjun\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/三重指标碰撞策略Triple-Indicator-Collision-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_MacdRsi(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('gt', ('close',), ('ema', ('close',), 20)), ('gt', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), ('ema', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), 20)), ('gt', ('rsi', ('close',), 14), ('ema', ('rsi', ('close',), 14), 20))))), (True, -1, ('and', ('and', ('lt', ('close',), ('ema', ('close',), 20)), ('lt', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), ('ema', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), 20)), ('lt', ('rsi', ('close',), 14), ('ema', ('rsi', ('close',), 14), 20)))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "ebdf35dac697d4353ca9dfb856a440663a320979793435fe4492eb2f9a92ef90",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 460,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "bb56d7726b45a2a27a7d01ea59a70ddc4547243f3bce9e5ed573648e35b3029d",
+          "directions": "6107af75f71115fe15c35eca7d367aa8312a6bfe4b86990c62c42e3835fcd0d8"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "b0ff05170660f4b98e2186f7a93e842a9117e15a52dad037d2b0968b820f4d4e",
+          "directions": "cf9e0207b8241181971f2f122f1ba411962fbb8bfc3e844a8219bdf139892f76"
+        },
+        "shock": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "768cd8d15f9373fe8ef5eafd6f47015d649b607fa31fb7c9d8881452cb37fe6c",
+          "directions": "5c3150fa52f39315a2bd7f6549b027ecaac52f453127d6fac546f9e48b52d287"
+        }
+      }
+    },
+    {
+      "id": "9cd23db2a7da1c22",
+      "title": "EMA50与SMA100交叉反手，RSI超买平多、超卖平空",
+      "entry": "Pine_FMZ_CrossExit",
+      "path": "基于EMA均线和RSI指标的量化交易策略EMA-and-RSI-Quantitative-Trading-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于EMA均线和RSI指标的量化交易策略EMA-and-RSI-Quantitative-Trading-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "EMA50与SMA100交叉反手，RSI超买平多、超卖平空。FMZ示例周期1h，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "364a0427a1bdaf7db41035eba8295086631aebed607d94379044d3f91852b427",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © Wallstwizard10\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于EMA均线和RSI指标的量化交易策略EMA-and-RSI-Quantitative-Trading-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_CrossExit(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('crossover', ('ema', ('close',), 50), ('sma', ('close',), 100)))), (True, -1, ('and', ('crossunder', ('ema', ('close',), 50), ('sma', ('close',), 100)))), (False, 1, ('and', ('ge', ('rsi', ('close',), 14), ('num', 70)))), (False, -1, ('and', ('le', ('rsi', ('close',), 14), ('num', 30))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "60b98e28508311d7a0ceae7a1539eeaa8240836a4af0e8c57287a56f3e845901",
+      "fills": 20,
+      "rejected": 0,
+      "shortBars": 9,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "23813230a3ccb7f67d5be3dc211112dadcc9c590ffc5aad4fc937031077726ba",
+          "directions": "a90668c04dc273dbe36493eec4a7e2ce1df8e28fc8834b0b353640182f874aef"
+        },
+        "cycle": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "9d42226316a66f627e5e4615ecd955291d257b5a8f15db58feeee06dfc69bb02",
+          "directions": "c7f9fdeac06b36c95f271017ba5d61c9ff53c3c6122183d814fa93fa599733f9"
+        },
+        "shock": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "5dbd56ab3bd9de7c0c104187b6b1a42bc2e2bb86122f58fffaa4d5a9fda2a750",
+          "directions": "c79a0619d3b8538977fe5d5d4bdecb884b95a313b0a78747e786e445e294bf7d"
+        }
+      }
+    },
+    {
+      "id": "75e564d413139834",
+      "title": "EMA9和21交叉且价格及两线同侧于EMA55入场，RSI从极值回穿至中线前退出",
+      "entry": "Pine_FMZ_TripleCross",
+      "path": "基于RSI和EMA的趋势突破策略RSI-EMA-Trend-Breakout-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于RSI和EMA的趋势突破策略RSI-EMA-Trend-Breakout-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "EMA9和21交叉且价格及两线同侧于EMA55入场，RSI从极值回穿至中线前退出。FMZ示例周期1h，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "ad4aaafbb51b0bacc64273d0091969a3a1d4a3315b70fd22090f21e942362c83",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © BrendanW98\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于RSI和EMA的趋势突破策略RSI-EMA-Trend-Breakout-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_TripleCross(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('crossover', ('ema', ('close',), 9), ('ema', ('close',), 21)), ('gt', ('ema', ('close',), 9), ('ema', ('close',), 55)), ('gt', ('ema', ('close',), 21), ('ema', ('close',), 55)), ('gt', ('close',), ('ema', ('close',), 55))))), (False, 1, ('and', ('and', ('crossunder', ('rsi', ('close',), 14), ('num', 70)), ('gt', ('rsi', ('close',), 14), ('num', 50))))), (True, -1, ('and', ('and', ('crossunder', ('ema', ('close',), 9), ('ema', ('close',), 21)), ('lt', ('ema', ('close',), 9), ('ema', ('close',), 55)), ('lt', ('ema', ('close',), 21), ('ema', ('close',), 55)), ('lt', ('close',), ('ema', ('close',), 55))))), (False, -1, ('and', ('and', ('crossover', ('rsi', ('close',), 14), ('num', 30)), ('lt', ('rsi', ('close',), 14), ('num', 50)))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "15f444df8781de1150895bf39b23e74b1f0a4d0b677c82449da307209ffa804a",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 334,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "c8b30a255d25f10ca4308e2fac8642ccf915bdd5bf5825f29fc1fb7b4e75fda7",
+          "directions": "8a623cf3c85f9be906ed04f766ccde9d9ba8e65c5ad5e3fe57e00fb371c15ff8"
+        },
+        "cycle": {
+          "fills": 18,
+          "rejected": 0,
+          "sha256": "e962c7470da94276635c74fd83b9e5510fce6ff792237c9c705f0596e666f632",
+          "directions": "1358fd798849e49ff920efc03083143d74a8ef4e1ffe5c63c6547db04088b2e4"
+        },
+        "shock": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "01c98e16baff3852a8a576d034ac8217112d34e428c7d7fe5b62f64b1bb082c9",
+          "directions": "6c16da352bf40eb29b08c8a1c69821a26be29a3c0cbaa18c7d7da9c8803d3ced"
+        }
+      }
+    },
+    {
+      "id": "bbfb76fe95b28968",
+      "title": "RSI、MACD柱与相对量三个交叉中至少两个同时触发则反手",
+      "entry": "Pine_FMZ_TwoVotes",
+      "path": "融合MACDRSI和RVOL的量化交易策略Quantitative-Trading-Strategy-Integrating-MACD-RSI-and-RVOL.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/融合MACDRSI和RVOL的量化交易策略Quantitative-Trading-Strategy-Integrating-MACD-RSI-and-RVOL.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "RSI、MACD柱与相对量三个交叉中至少两个同时触发则反手。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "e57e9b3aa8158d3d6dc91d6463ebb3c5bdb73c64943741eeb6247e0ba41c84cd",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © BobBarker42069\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/融合MACDRSI和RVOL的量化交易策略Quantitative-Trading-Strategy-Integrating-MACD-RSI-and-RVOL.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_TwoVotes(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('not', ('na', ('rsi', ('close',), 14))), ('or', ('and', ('crossover', ('rsi', ('close',), 14), ('num', 30)), ('crossover', ('sub', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), ('ema', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), 9)), ('num', 0))), ('and', ('crossover', ('rsi', ('close',), 14), ('num', 30)), ('crossover', ('div', ('volume',), ('sma', ('volume',), 14)), ('num', 2))), ('and', ('crossover', ('sub', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), ('ema', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), 9)), ('num', 0)), ('crossover', ('div', ('volume',), ('sma', ('volume',), 14)), ('num', 2)))))), (True, -1, ('and', ('not', ('na', ('rsi', ('close',), 14))), ('or', ('and', ('crossunder', ('rsi', ('close',), 14), ('num', 70)), ('crossunder', ('sub', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), ('ema', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), 9)), ('num', 0))), ('and', ('crossunder', ('rsi', ('close',), 14), ('num', 70)), ('crossunder', ('div', ('volume',), ('sma', ('volume',), 14)), ('num', 5))), ('and', ('crossunder', ('sub', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), ('ema', ('sub', ('ema', ('close',), 12), ('ema', ('close',), 26)), 9)), ('num', 0)), ('crossunder', ('div', ('volume',), ('sma', ('volume',), 14)), ('num', 5))))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "60fbc3e09d34504d4da65e02e56451d3d150690f38e316c612e2ff708446ed95",
+      "fills": 7,
+      "rejected": 0,
+      "shortBars": 273,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "07d50af84b6a37c4ea0473df6616c88f31534968359c716009631fa842a75079",
+          "directions": "29f08b49d3c46912b9e854b32645914c10ea4ff864aa7c06c5450f818e8f3c93"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "0eb87c6ed4816e03c90ef2d4da0db45cd2b9bf31b1689205c642b67c89554df2",
+          "directions": "cce8859c3b9c635e7097f0272a4827576e174b26cf8c4183d64e01e156578434"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "4f644f5179db061bc30bd0d66901a3832779673a8558042ef65325d8641b1f61",
+          "directions": "b32ee4cfba3c305f07214f8e00a71aee17b15fa6b27adab60655bccd6916c295"
+        }
+      }
+    },
+    {
+      "id": "6c1af2b632a92b9c",
+      "title": "价格上穿下轨且RSI超卖做多，下穿上轨且超买做空",
+      "entry": "Pine_FMZ_BandReturn",
+      "path": "Bollinger-Bands与RSI组合交易策略Bollinger-Bands-and-RSI-Combination-Trading-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/Bollinger-Bands与RSI组合交易策略Bollinger-Bands-and-RSI-Combination-Trading-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "价格上穿下轨且RSI超卖做多，下穿上轨且超买做空。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "657e796efda50a1fbcda54c49947f2d70b7d2df2f0f900bd1e64352da1940d9e",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © samuelarbos\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/Bollinger-Bands与RSI组合交易策略Bollinger-Bands-and-RSI-Combination-Trading-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_BandReturn(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('crossover', ('close',), ('sub', ('sma', ('close',), 20), ('mul', ('num', 2.0), ('stdev', ('close',), 20)))), ('lt', ('rsi', ('close',), 14), ('num', 30))))), (True, -1, ('and', ('and', ('crossunder', ('close',), ('add', ('sma', ('close',), 20), ('mul', ('num', 2.0), ('stdev', ('close',), 20)))), ('gt', ('rsi', ('close',), 14), ('num', 70)))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "4486b5fc22086a879e3dd51964a874ab3d6484909366a22e22e8e8bc7204c17f",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 534,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "7069a8107cf2500ca13c8ba220f371b0554c287e7776c3574cc1953d470fde92",
+          "directions": "72c8c5b5ad66e9d4de25da727099612cde699ce6fc52f7bfdb302b8082382e64"
+        },
+        "cycle": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "cbf6ed5cb1c51ffaac7f3deb164cbc0129f06c7da3e5289255ca005c83eb8a4d",
+          "directions": "ba06b07f12937680d42e32f749c61569f12cf01eeb0fcdc2cdb9857b2d7e9fed"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "d72a9cd1c810d9c071c9246d424efb0586dafc76846f53bc7a1c0542bed78de2",
+          "directions": "35c04b5bea9d38f73172166acccfdfdbd839f0e41bf91213d2ed699304bbab2e"
+        }
+      }
+    },
+    {
+      "id": "f82094831f952598",
+      "title": "三EMA排列时价格穿越中线入场，中慢线反向交叉退出",
+      "entry": "Pine_FMZ_Stack",
+      "path": "多重均线趋势跟踪交易策略-Multi-EMA-Trend-Following-Trading-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/多重均线趋势跟踪交易策略-Multi-EMA-Trend-Following-Trading-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "三EMA排列时价格穿越中线入场，中慢线反向交叉退出。FMZ示例周期1d，按日线逐根计算。目标一股。日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "2e1e3b15e43d2880226301b75eb102feee87f46f96ebdfff1f90ac28a93c9e5c",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © banyat6913\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/多重均线趋势跟踪交易策略-Multi-EMA-Trend-Following-Trading-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_Stack(bt.Strategy):\n    orders_graph = [(True, 1, ('and', ('and', ('and', ('gt', ('ema', ('close',), 10), ('ema', ('close',), 30)), ('gt', ('ema', ('close',), 30), ('ema', ('close',), 50))), ('crossover', ('close',), ('ema', ('close',), 30))))), (False, 1, ('and', ('crossunder', ('ema', ('close',), 30), ('ema', ('close',), 50)))), (True, -1, ('and', ('and', ('and', ('gt', ('ema', ('close',), 50), ('ema', ('close',), 30)), ('gt', ('ema', ('close',), 30), ('ema', ('close',), 10))), ('crossunder', ('close',), ('ema', ('close',), 30))))), (False, -1, ('and', ('crossover', ('ema', ('close',), 30), ('ema', ('close',), 50))))]\n    percent_size = False\n\n    def __init__(self):\n        self.series = {}\n        self.smoothing = {}\n\n    def value(self, node):\n        history = self.series.setdefault(node, [])\n        if len(history) < len(self):\n            history.append(self.compute(node))\n        return history[-1]\n\n    def compute(self, node):\n        op, *args = node\n        d = self.data\n        if op in ('num','bool'):\n            return args[0]\n        if op == 'month':\n            return d.datetime.date(0).month\n        if op == 'position':\n            return self.position.size\n        if not args:\n            return dict(open=d.open[0], high=d.high[0], low=d.low[0],\n                        close=d.close[0], volume=d.volume[0])[op]\n        # Advance every child even when another guard is false.\n        values = [self.value(x) for x in args if isinstance(x, tuple)]\n        a = values[0]\n        h = self.series[args[0]]\n        if op in ('lag','mom'):\n            n = args[1]\n            if len(h) <= n:\n                return None\n            prev = h[-1-n]\n            if op == 'lag':\n                return prev\n            return None if prev is None or a is None else a-prev\n        if op == 'na':\n            return a is None\n        if op == 'and':\n            return all(values)\n        if op == 'or':\n            return any(values)\n        if None in values:\n            return None\n        if op == 'not':\n            return not a\n        if op == 'ema':\n            n = args[1]\n            if node not in self.smoothing:\n                if len(h)<n or None in h[-n:]:\n                    return None\n                self.smoothing[node] = sum(h[-n:])/n\n            else:\n                last = self.smoothing[node]\n                self.smoothing[node] = last + (2/(n+1))*(a-last)\n            return self.smoothing[node]\n        if op == 'rsi':\n            n = args[1]\n            if len(h) <= n or None in h[-n-1:]:\n                return None\n            if node not in self.smoothing:\n                changes = [h[i]-h[i-1] for i in range(-n,0)]\n                up = sum(max(x,0) for x in changes)/n\n                down = sum(max(-x,0) for x in changes)/n\n            else:\n                up, down = self.smoothing[node]\n                up = (up*(n-1)+max(a-h[-2],0))/n\n                down = (down*(n-1)+max(h[-2]-a,0))/n\n            self.smoothing[node] = up,down\n            if down <= 1e-10:\n                return 100.0\n            return 0.0 if up <= 1e-10 else 100-100/(1+up/down)\n        if op in ('highest','lowest','stdev','sma','cci'):\n            n = args[1]\n            w = h[-n:]\n            if len(w)<n or None in w:\n                return None\n            if op == 'highest':\n                return max(w)\n            if op == 'lowest':\n                return min(w)\n            mean = sum(w)/n\n            if op == 'sma':\n                return mean\n            if op == 'cci':\n                dev = sum(abs(x-mean) for x in w)/n\n                return (a-mean)/(0.015*dev) if dev else None\n            return (sum((x-mean)**2 for x in w)/n)**0.5\n        b = values[1]\n        if op in ('crossover','crossunder'):\n            other = self.series[args[1]]\n            if len(h)<2 or h[-2] is None or other[-2] is None:\n                return False\n            if op == 'crossover':\n                return a>b and h[-2]<=other[-2]\n            return a<b and h[-2]>=other[-2]\n        if op == 'div':\n            return a/b if b else None\n        if op == 'mul':\n            return a*b\n        if op == 'add':\n            return a+b\n        if op == 'sub':\n            return a-b\n        if op == 'avg':\n            return (a+b)/2\n        return dict(gt=a>b,lt=a<b,ge=a>=b,le=a<=b,eq=a==b)[op]\n\n    def next(self):\n        current = (self.position.size>0)-(self.position.size<0)\n        target = current\n        for entering, side, signal in self.orders_graph:\n            if self.value(signal):\n                if entering:\n                    target = side\n                elif current == side and target == side:\n                    target = 0\n        if current != target:\n            if self.percent_size:\n                self.order_target_percent(target=target)\n            else:\n                self.order_target_size(target=target)\n",
+      "fingerprint": "692a311cf93f8b20d22aafa90c7eceadf3b27dfbe7e91ed8b7d0cc2e8ccbe215",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 123,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "5b71b209d2245ae6b9a65491416f0b5196484f3c4e9215a4d484a27e33bd0a0f",
+          "directions": "14c046cf514b5421e265bac43daec4caf0b7d5d070e019adbe2f942cf938645e"
+        },
+        "cycle": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "a9143f20e4529618e0a351c23bf0a851779c3528bca7bd85a2df2abaa69ad262",
+          "directions": "5dfd625e55231c32eeb1bdf335a34d5f9241962c5da30143e983381eef87481a"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "ac071f8d67ca00299e8f2d0b80517c59e94a8c90177ed7bad3f32c14045feb2f",
+          "directions": "b3f53b7f8fcfd31bfe88b008fb8c2dd1c9302ec6ebeac82e69cde119b8f8563f"
+        }
+      }
+    }
+  ]
+}

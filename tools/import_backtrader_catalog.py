@@ -257,7 +257,9 @@ def validate(row):
         row["status"] = "validated" if row["fills"] else "no_trades"
         row["reason"] = "隔离回测通过。" if row["fills"] else "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。"
         if result["rejected"]:
-            row["note"] += f" 合成回测中出现 {result['rejected']} 次拒单或保证金不足。"
+            warning = f" 合成回测中出现 {result['rejected']} 次拒单或保证金不足。"
+            if not row["note"].endswith(warning):
+                row["note"] += warning
     except (studio.StudioError, ValueError) as exc:
         row["status"] = "excluded"
         row["reason"] = str(exc)[:300]
