@@ -22,6 +22,7 @@ import import_daily35 as daily35
 import import_daily36 as daily36
 import import_daily37 as daily37
 import import_daily38 as daily38
+import import_daily39 as daily39
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -88,7 +89,7 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
-    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily34.PROJECTS, *daily35.PROJECTS, daily36.OWNER, *daily37.PROJECTS, *daily38.PROJECTS):
+    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily34.PROJECTS, *daily35.PROJECTS, daily36.OWNER, *daily37.PROJECTS, *daily38.PROJECTS, daily39.X):
         parser.add_argument(owner, type=Path)
     parser.add_argument("ampyfin", type=Path)
     a = parser.parse_args()
@@ -113,7 +114,8 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily35.importer(owner)) for owner in daily35.PROJECTS if owner not in daily36.PROJECTS),
             *((getattr(a, owner), daily36.importer(owner)) for owner in daily36.PROJECTS),
             *((getattr(a, owner), daily37.importer(owner)) for owner in daily37.PROJECTS),
-            *((getattr(a, owner), daily38.importer(owner)) for owner in daily38.PROJECTS),
+            *((getattr(a, owner), daily38.importer(owner)) for owner in daily38.PROJECTS if owner != daily38.R),
+            *((getattr(a, owner), daily39.importer(owner)) for owner in daily39.PROJECTS),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),

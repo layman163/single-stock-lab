@@ -35,6 +35,15 @@ class CatalogTests(unittest.TestCase):
         else:
             self.assertEqual(len(result["fills"]), row["fills"])
 
+    @unittest.skipUnless(studio.available(), "requires the isolated Studio runtime")
+    def test_qsp_historical_count_and_current_partial_cover(self):
+        row = next(r for r in DATA["entries"] if r["id"] == "99d6c54687edb6a3")
+        self.assertEqual(row["entry"], "QSP_ts_momentum")
+        self.assertIn("308/160", row["note"])
+        result = studio.handle(dict(DATA["verification"], action="run",
+            code=row["code"], entry=row["entry"], params=row["params"]))
+        self.check_demo_fills(row, result)
+
     def test_inventory_and_provenance(self):
         rows = DATA["entries"]
         self.assertEqual(DATA["schema"], 1)
@@ -178,7 +187,7 @@ assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://githu
 
     @unittest.skipUnless(studio.available(), "requires the original safe studio runtime")
     def test_representative_strategies_run_in_actual_sandbox(self):
-        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu", "Pine", "ta4j", "vn.py", "Gekko", "quantstrat", "ai_quant_trade", "py-trade-signal", "trading-utils", "Gekko-Strategies", "Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket", "quant-100", "minibt", "AmpyFin", "solo-quant", "Hypothiq", "Bitrush", "Benchmarking", "Wasabi", "Finbot", "AlgoT", "ThirdCandle", "FiboRange", "RanMACD", "KevyQuant", "MSB", "Anson", "SoloSource", "Regime", "OptionsLab", "Sma3", "JustMACD", "Terminal", "StockForge", "DailyTA", "Quantdom", "Eterna", "EwmaVT", "QuantTools", "SysStrat", "QuantApp", "StratPy", "Falsify", "TGTBT", "WRG", "Monagan", "HuyQuant", "Voleti", "Xiao", "XiaoResearch", "XiaoDaily", "Ozsoy", "QSP", "QuantiHack", "Saraid", "HackDaily", "Rohith", "Gowda", "Finlib", "OrchDaily"):
+        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu", "Pine", "ta4j", "vn.py", "Gekko", "quantstrat", "ai_quant_trade", "py-trade-signal", "trading-utils", "Gekko-Strategies", "Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket", "quant-100", "minibt", "AmpyFin", "solo-quant", "Hypothiq", "Bitrush", "Benchmarking", "Wasabi", "Finbot", "AlgoT", "ThirdCandle", "FiboRange", "RanMACD", "KevyQuant", "MSB", "Anson", "SoloSource", "Regime", "OptionsLab", "Sma3", "JustMACD", "Terminal", "StockForge", "DailyTA", "Quantdom", "Eterna", "EwmaVT", "QuantTools", "SysStrat", "QuantApp", "StratPy", "Falsify", "TGTBT", "WRG", "Monagan", "HuyQuant", "Voleti", "Xiao", "XiaoResearch", "XiaoDaily", "Ozsoy", "QSP", "QuantiHack", "Saraid", "HackDaily", "Rohith", "Gowda", "Finlib", "OrchDaily", "FinlibDaily", "StocksX"):
             row = next(r for r in DATA["entries"] if r["framework"] == framework
                        and r["status"] == "validated")
             with self.subTest(framework=framework, entry=row["entry"]):

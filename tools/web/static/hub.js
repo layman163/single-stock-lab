@@ -191,7 +191,7 @@ function field(parent, text, value, rows = 0) {
   return input;
 }
 // Keep display-only notices outside the versioned execution snapshot.
-const researchNotes = new Set(["SysStrat", "QuantApp", "StratPy", "Falsify", "TGTBT", "WRG", "Monagan", "HuyQuant", "Voleti", "Xiao", "XiaoResearch", "XiaoDaily", "Ozsoy", "QSP", "QuantiHack", "Saraid", "HackDaily", "Rohith", "Gowda", "Finlib", "OrchDaily"]);
+const researchNotes = new Set(["SysStrat", "QuantApp", "StratPy", "Falsify", "TGTBT", "WRG", "Monagan", "HuyQuant", "Voleti", "Xiao", "XiaoResearch", "XiaoDaily", "Ozsoy", "QSP", "QuantiHack", "Saraid", "HackDaily", "Rohith", "Gowda", "Finlib", "OrchDaily", "FinlibDaily", "StocksX"]);
 let riskNotes;
 async function riskFor(row) {
   if (row.origin !== "oss" || !row.tags.some(tag => researchNotes.has(tag))) return "";
@@ -202,7 +202,7 @@ async function riskFor(row) {
     if (!response.ok) throw Error("无法读取研究回放风险说明");
     const data = await response.json();
     riskNotes = new Map(data.entries.filter(x => researchNotes.has(x.framework))
-      .map(x => ["oss:" + x.id, {entry: x.entry, note: x.note}]));
+      .map(x => ["oss:" + x.id, {entry: x.entry, note: window.stockLabLedgerNote(x)}]));
   }
   const item = riskNotes.get(row.uid);
   if (!item?.note || item.entry !== row.entry) throw Error("研究回放风险说明与策略不匹配");

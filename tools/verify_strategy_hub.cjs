@@ -50,6 +50,7 @@ s.stdout.once("data", async (port) => {
     }
     const p = await connect();
     const batches = [
+      ["--risk39", ["FinlibDaily","StocksX"], 23],
       ["--risk38", ["Finlib","OrchDaily"], 13],
       ["--risk37", ["Rohith","Gowda"], 20],
       ["--risk36", ["Saraid","HackDaily"], 15],
@@ -68,23 +69,43 @@ s.stdout.once("data", async (port) => {
       const catalog = await (await p.request.get(new URL("/opensource-strategies.json", url).href)).json();
       const rows = catalog.entries.filter(r => frameworks.includes(r.framework));
       assert.equal(rows.length, expected);
+      if (flag === "--risk39") {
+        rows.push(...catalog.entries.filter(r => r.framework === "Finlib" || r.id === "99d6c54687edb6a3"));
+        assert.equal(rows.length, expected + 9);
+      }
       const studio = await p.context().newPage();
       for (const row of rows) {
         await p.fill("#query", "oss:" + row.id);
         await p.click(".item button");
         const notice = p.locator("#fields .oss-risk");
         await notice.waitFor({state: "visible"});
-        assert.equal(await notice.innerText(), row.note);
+        const shown = await notice.innerText();
+        if (row.id === "99d6c54687edb6a3") {
+          assert.match(shown, /历史验收值 308 笔.*修复版 309 笔.*不重复扣费/);
+          assert.ok(shown.endsWith(row.note));
+        } else if (row.framework === "Finlib") {
+          assert.match(shown, /旧账本历史验收值.*修复版已记录/);
+          assert.ok(!shown.includes("可能漏记"));
+        } else assert.equal(shown, row.note);
         if (flag !== "--risk28") assert.match(row.note, /标准化研究回放.*原成本及收益不可直接比较.*不代表可投资业绩/);
         else assert.match(row.note, /不模拟借券.*强平.*持续偏离目标.*不能当作可投资业绩/);
         await p.click("#dismiss");
         await studio.goto(new URL("/studio?opensource=" + row.id, url).href);
         const banner = studio.locator("#ossRisk");
         await banner.waitFor({state: "visible",timeout:12000});
-        assert.equal(await banner.innerText(), row.note);
+        assert.equal(await banner.innerText(), shown);
         await studio.click("#new");
         assert.equal(await banner.isVisible(), false);
         console.log("Visible", row.entry);
+      }
+      if (flag === "--risk39") {
+        await studio.goto(new URL("/#opensource", url).href);
+        await studio.fill("#search", "QSP_ts_momentum");
+        const summary = studio.locator(".python-row .library-summary");
+        await summary.waitFor({ state: "visible", timeout: 12000 });
+        assert.match(await summary.innerText(), /历史验收 308 笔.*修复版 309 笔/);
+        assert.match(await summary.getAttribute("title"), /不重复扣费/);
+        console.log("Visible", await summary.innerText());
       }
       await p.fill("#query", "native:w75");
       await p.click(".item button");

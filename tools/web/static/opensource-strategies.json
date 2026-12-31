@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 737,
-    "validated": 598,
-    "noTrades": 87,
+    "total": 760,
+    "validated": 620,
+    "noTrades": 88,
     "excluded": 52
   },
   "verification": {
@@ -4032,6 +4032,12 @@
       "commit": "7013c56fc3a27165aae03edd4956b04bb4965fd0",
       "license": "MIT",
       "scope": "arnavryie · single-symbol daily directions"
+    },
+    {
+      "repository": "https://github.com/iiooiioo888/StocksX_V0",
+      "commit": "21220e21bffb47e314da01924db0138f076b1afd",
+      "license": "MIT",
+      "scope": "StocksX Team · single-symbol daily directions"
     }
   ],
   "chunks": [
@@ -4222,6 +4228,10 @@
     {
       "file": "opensource-strategies-047.json",
       "sha256": "71d77d5520303c4dda2484988e86d15fbf337bdd3dac62bdf4d971000ef96636"
+    },
+    {
+      "file": "opensource-strategies-048.json",
+      "sha256": "2b433be478fdd1e3dee4fe440f6920fc9f23c740ee72a4b37584bec4b943f0a1"
     }
   ]
 }

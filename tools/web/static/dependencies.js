@@ -39,3 +39,15 @@ window.StockLabDependencies = {
     return data.custom;
   },
 };
+
+// Display corrections only. Preserve catalog evidence and frozen execution versions.
+window.stockLabLedgerNote = function (row) {
+  if (row.id === "99d6c54687edb6a3" && row.fills === 308) {
+    return "10万演示历史验收值 308 笔（第35批旧账本）。修复版 309 笔，拒单仍为 160 次。补列 2024-04-15 平空 625 股，费用已扣，不重复扣费。以下为历史验收记录。" + row.note;
+  }
+  if (row.framework === "Finlib") {
+    return row.note.replace("空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。",
+      "第38批数据为旧账本历史验收值。空翻多遇跳空可能仅平空、开多被拒。修复版已记录该平空成交，费用只扣一次。");
+  }
+  return row.note;
+};
