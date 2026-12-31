@@ -9,6 +9,7 @@ from pathlib import Path
 
 import import_fmz_signals as fmz
 import import_pine_signals as pine
+from pine_daily import daily
 from pine_stateful import parse
 from pine_subset import compile_signals, require
 
@@ -48,7 +49,24 @@ def classify(script, compiler=compile_signals):
     return "syntax pass only"
 
 
-def scan(pine_root, fmz_root, stateful=False):
+def category(block):
+    source = re.sub("//.*", "", re.sub(r"/\*.*?\*/", "", block, flags=re.DOTALL))
+    for key, regex in (
+        (
+            "external",
+            r"\bsecurity\s*\(|request\.|lookahead|\b(hour|minute|session|timeframe|second)\b",
+        ),
+        ("orders", r"strategy\.(exit|order|cancel)|\b(limit|stop|qty)\s*="),
+        ("dates", r"\b(time|timestamp)\b"),
+        ("state", r"=>|:="),
+        ("ternary", r"\?"),
+    ):
+        if re.search(regex, source, re.IGNORECASE):
+            return key
+    return "other"
+
+
+def scan(pine_root, fmz_root, stateful=False, comparison=False):
     reference = (Path(__file__).resolve().parents[1] / "docs/oss-round2.md").read_text(
         encoding="utf8"
     )
@@ -58,7 +76,8 @@ def scan(pine_root, fmz_root, stateful=False):
             path = line.split(pine.COMMIT + "/")[1].split(")")[0]
             pending[path] = "signal" if "待逐条" in line else "order"
     for path, source in blobs(pine_root, pine.COMMIT, pending):
-        yield pending[path], path, classify(source, parse if stateful else compile_signals)
+        if not comparison:
+            yield pending[path], path, classify(source, parse if stateful else compile_signals)
     names = (
         subprocess.check_output(
             ["git", "-C", str(fmz_root), "ls-tree", "-z", "--name-only", fmz.COMMIT]
@@ -71,6 +90,25 @@ def scan(pine_root, fmz_root, stateful=False):
             if not all(
                 marker in block for marker in ("Mozilla Public License 2.0", "©", "strategy.entry(")
             ):
+                continue
+            if comparison:
+                header, sep, script = block.partition("*/")
+
+                def status(compiler, script=script, sep=sep, header=header):
+                    return (
+                        classify(script, compiler)
+                        if sep and "/*backtest" in header
+                        else "Unknown header"
+                    )
+
+                yield (
+                    category(block),
+                    path,
+                    status(parse),
+                    status(daily),
+                    path in (fmz.STATEFUL | fmz.REVIEWED),
+                    path in fmz.DAILY,
+                )
                 continue
             if stateful:
                 header, sep, script = block.partition("*/")
@@ -92,19 +130,35 @@ if __name__ == "__main__":
     parser.add_argument("fmz", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--candidates", type=Path)
-    parser.add_argument("--stateful", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stateful", action="store_true")
+    mode.add_argument("--daily", action="store_true")
     args = parser.parse_args()
     if args.candidates:
         entries = [
             r
-            for r in ([] if args.stateful else pine.collect(args.pine)["entries"])
+            for r in ([] if args.stateful or args.daily else pine.collect(args.pine)["entries"])
             if r["entry"].removeprefix("Pine_") in pine.SUBSET
         ]
-        selected = fmz.STATEFUL if args.stateful else fmz.REVIEWED
+        selected = fmz.DAILY if args.daily else fmz.STATEFUL if args.stateful else fmz.REVIEWED
         entries.extend(r for r in fmz.collect(args.fmz)["entries"] if r["path"] in selected)
         args.candidates.write_text(
             json.dumps({"entries": entries}, ensure_ascii=False), encoding="utf8"
         )
-    rows = list(scan(args.pine, args.fmz, args.stateful))
+    rows = list(scan(args.pine, args.fmz, args.stateful, args.daily))
     args.output.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf8")
-    print(Counter((kind, result == "syntax pass only") for kind, _, result in rows))
+    if args.daily:
+        print("group total previous previous_published current new_reviewed")
+        for kind in sorted({r[0] for r in rows}):
+            group = [r for r in rows if r[0] == kind]
+            prev = [r for r in group if r[2] == "syntax pass only"]
+            print(
+                kind,
+                len(group),
+                len(prev),
+                sum(r[4] for r in prev),
+                sum(r[3] == "syntax pass only" for r in group),
+                sum(r[5] for r in group),
+            )
+    else:
+        print(Counter((kind, result == "syntax pass only") for kind, _, result in rows))

@@ -39,7 +39,7 @@ def audit(root, importer, published):
             if expected[key] != row[key]:
                 raise ValueError(f"{row['entry']} differs from generated {key}")
         raw = subprocess.check_output(
-            ["git", "-C", str(root), "show", importer.COMMIT + ":" + row["path"]]
+            ["git", "-C", str(root), "cat-file", "blob", importer.COMMIT + ":" + row["path"]]
         )
         if hashlib.sha256(raw).hexdigest() != row["sourceSha256"]:
             raise ValueError("Source digest mismatch")

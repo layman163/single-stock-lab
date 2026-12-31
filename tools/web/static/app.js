@@ -970,7 +970,7 @@ function drawOpenSourceRows(q){
     add(row,'python-open',canRun?'打开策略 →':'查看源码 ↗');cards.append(row);
   }
   const n=data.summary;
-  $('libraryContext').textContent=q?'找到 '+rows.length+' 条':n.total+' 条来源记录 · '+data.rules.total+' 组可运行规则（按代码去重，含 '+data.rules.noTrades+' 组无成交） · '+n.excluded+' 条未兼容';
+  $('libraryContext').textContent=q?'找到 '+rows.length+' 条':n.total+' 条来源记录 · '+data.rules.total+' 组可运行规则（按代码及已核对同源信号去重，含 '+data.rules.noTrades+' 组无成交） · '+n.excluded+' 条未兼容';
   if(!rows.length)add(cards,'empty-library','没有匹配的开源策略。');
 }
 function drawCards() {

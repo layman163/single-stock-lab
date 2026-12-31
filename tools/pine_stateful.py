@@ -130,8 +130,9 @@ class Stateful(Compiler):
             super().block([n], guards)
 
 
-def parse(source):
-    require(re.findall(r"//@version=(\d+)", source) in (["4"], ["5"]), "Version")
+def parse(source, compiler=Stateful):
+    allowed = (["4"], ["5"]) if compiler is Stateful else (["4"], ["5"], ["6"])
+    require(re.findall(r"//@version=(\d+)", source) in allowed, "Version")
     lines = []
     states = []
     updates = set()
@@ -161,10 +162,10 @@ def parse(source):
             line = f"{match[1]} ({match[3]}) if ({match[2]}) else ({match[4]})"
         lines.append(line + (":" if re.match(r"^\s*if\b", line) else ""))
     require(len(states) == len(set(states)), "Repeated state write")
-    c = Stateful(states)
+    c = compiler(states)
     c.updates = updates
     c.block(ast.parse("\n".join(lines)).body)
-    if c.bracket or c.layers > 1:
+    if (c.bracket and not getattr(c, "fixed_exit", False)) or c.layers > 1:
         require(list(c.ids.values()) == [1] and not c.percent, "Single long only")
     if c.layers > 1:
         require(

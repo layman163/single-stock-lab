@@ -235,9 +235,18 @@ def render(source, row, *, stateful=False):
         from pine_state_runtime import STATE_TEMPLATE
         from pine_stateful import parse
 
+        if stateful == "daily":
+            from pine_daily import DAILY_TEMPLATE, daily
+
+            parse = daily
+            STATE_TEMPLATE = DAILY_TEMPLATE
         orders, percent, states, layers, quantity, bracket = parse(source)
         fp = family_key(orders, states + (bracket or ()))
         template = STATE_TEMPLATE.replace("EXTRA_GRAPH", repr((states, layers, quantity, bracket)))
+        if bracket and orders[0][1] == -1:
+            template = template.replace(
+                "self.sell(size=self.position.size", "self.buy(size=-self.position.size"
+            )
         size = f"每次{quantity}股，最多{layers}笔同向持仓。"
         if bracket:
             size += "持仓确认后挂互斥止损与止盈限价单，同日双触发按工作台先检查止损。"
@@ -258,7 +267,13 @@ def render(source, row, *, stateful=False):
         .replace("PERCENT_SIZE", repr(percent))
     )
     row.update(code=code, fingerprint=fp)
-    row["note"] += ("目标权益100%，跳空或费用可能导致拒单。" if percent else size) + (
+    if percent:
+        size = "目标权益100%，跳空或费用可能导致拒单。" + (
+            "持仓确认后挂互斥止损与止盈限价单，同日双触发按工作台先检查止损。"
+            if stateful and bracket
+            else ""
+        )
+    row["note"] += size + (
         "日线收盘判断，次日开盘执行市价单，使用工作台费率。"
         if stateful
         else "日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。"

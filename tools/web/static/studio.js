@@ -413,7 +413,7 @@ async function openOss(){
     if(!$('modal').open||$('modalTitle').textContent!=='开源策略目录')return;
     b.replaceChildren();
     const n=data.summary;
-    b.append(el('p',n.total+' 条来源记录 · '+data.rules.total+' 组可运行规则（按代码去重，含 '+data.rules.noTrades+' 组无成交） · '+n.excluded+' 条未兼容。各条保留原许可证和出处。'));
+    b.append(el('p',n.total+' 条来源记录 · '+data.rules.total+' 组可运行规则（按代码及已核对同源信号去重，含 '+data.rules.noTrades+' 组无成交） · '+n.excluded+' 条未兼容。各条保留原许可证和出处。'));
     const search=el('input');search.placeholder='搜索名称、策略类、出处、兼容性';search.setAttribute('aria-label','搜索开源策略');
     const actions=el('div',null,'row');actions.append(button('批量导入可运行策略',()=>importOss(data),'primary'));
     const results=el('div');

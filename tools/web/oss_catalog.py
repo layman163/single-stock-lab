@@ -35,13 +35,37 @@ def rule_key(code):
     return hashlib.sha256(ast.dump(tree, include_attributes=False).encode()).hexdigest()
 
 
+# Same upstream signal families under different adapters (docs/oss-round5.md).
+# Match the exact reviewed source bytes, independent of Python AST dump versions.
+# Map identical ASTs to that family too, even if comments or labels differ.
+SIGNAL_FAMILIES = {
+    # Pine_7GmXKfig
+    "ad24d761e0a09ae5512d5bc4bb11acce4c059f1bb9644c1b86642c10b0512017": "bobbarker-vote",
+    # Pine_AHxkEMXm
+    "cdd706de4df8039ec9ad6e43b72e2e90dcbee3724f1be85b649ebb649b44c490": "racer8-dip",
+    # Pine_FMZ_TwoVotes
+    "fba6610de99302212e058844a70ea32feebc09dfc5064ef5bc1a84bd5c956230": "bobbarker-vote",
+    # Pine_FMZ_DipBracket
+    "df81a5885665756cb15fa9ff1bb90998d547f94d92bcfbccc7824c0e31bbc988": "racer8-dip",
+}
+
+
 def distinct(entries):
-    rules = {}
+    # Keep the AST identity fallback for all other catalog entries.
+    by_ast = {}
+    aliases = {}
     for row in entries:
         if row["status"] == "excluded":
             continue
         key = rule_key(row["code"])
-        rules[key] = rules.get(key, False) or row["status"] == "validated"
+        source = hashlib.sha256(row["code"].encode()).hexdigest()
+        if source in SIGNAL_FAMILIES:
+            aliases[key] = SIGNAL_FAMILIES[source]
+        by_ast[key] = by_ast.get(key, False) or row["status"] == "validated"
+    rules = {}
+    for key, active in by_ast.items():
+        family = aliases.get(key, key)
+        rules[family] = rules.get(family, False) or active
     filled = sum(rules.values())
     return dict(total=len(rules), validated=filled, noTrades=len(rules) - filled)
 
