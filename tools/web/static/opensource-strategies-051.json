@@ -416,57 +416,6 @@
       }
     },
     {
-      "id": "a6d03c965f148a39",
-      "title": "StocksXSignal · 量加权中枢偏离回归",
-      "entry": "StocksXSignal_XVWAPReversion",
-      "path": "src/strategies/trend/trend_complete.py",
-      "sourceUrl": "https://github.com/iiooiioo888/StocksX_V0/blob/21220e21bffb47e314da01924db0138f076b1afd/src/strategies/trend/trend_complete.py",
-      "framework": "StocksXSignal",
-      "license": "MIT",
-      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原 StrategyScorer 的日线目标（+1多、−1空、0清仓），原评分用次日收盘收益、不扣费，未调用波动仓位函数。源文件第497–539行。20日典型价量加权均值上下两倍未加权典型价样本标准差，收盘越界逆向。仅日线代理。1万、10万演示及趋势、周期、冲击的成交/拒单分别为140/2、123/23、157/33、80/36、94/78。两档演示最低权益约4973、54376，三组10万探针最低约46622。部分场景拒单频繁，现金约束显著影响回放。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 23 次拒单或保证金不足。",
-      "status": "validated",
-      "reason": "隔离回测通过。",
-      "author": "StocksX Team",
-      "sourceLines": [
-        497,
-        539
-      ],
-      "sourceSha256": "9d0191312a8730fcbbd517f25386728a158a4a5519040d62ecabd329951ae49e",
-      "sourceFiles": {
-        "LICENSE": "3e3c6b691e303602fdadd5b679dc7ba680cdeb6c20cdbdde06ecd8140242cdb8",
-        "src/strategies/base_strategy.py": "417f3ba012db3009ac21f362b0e041d1696aff940315a66116da047384431d90",
-        "src/analytics/strategy_scorer.py": "e576fbab4bffd762c0377cc933b5b80caf45ffdb5160a127d1522e42b56031ed",
-        "src/strategies/trend/trend_complete.py": "9d0191312a8730fcbbd517f25386728a158a4a5519040d62ecabd329951ae49e"
-      },
-      "fingerprint": "af15cc95f667234d2e08edfeca4369876f91ea83d07b812ab5a7af8300c8a4c1",
-      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/iiooiioo888/StocksX_V0/blob/21220e21bffb47e314da01924db0138f076b1afd/src/strategies/trend/trend_complete.py#L497-L539\n# Author: StocksX Team\n# Modified for StockLab: XVWAPReversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2024 StocksX Team\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.slow.append((h+l+c)/3)\n        if i<19 or not sum(s.vols[-20:]):return 0\n        x=s.slow[-20:]\n        m=np.average(x,weights=s.vols[-20:])\n        d=2*np.std(x,ddof=1)\n        return 1 if c<m-d else -1 if c>m+d else 0\n\nclass StocksXSignal_XVWAPReversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
-      "fills": 123,
-      "rejected": 23,
-      "shortBars": 75,
-      "bars": 1005,
-      "params": {},
-      "prefixChecks": {
-        "trend": {
-          "fills": 157,
-          "rejected": 33,
-          "sha256": "5122cb5e6aa43ad21bd2bb0e4dcd8af01b73604a541243893db45599c02efe93",
-          "directions": "8983696dab7591383fad8d22b57dcbe92cc08e1b4dbad5c0dae920d9826e3dda"
-        },
-        "cycle": {
-          "fills": 80,
-          "rejected": 36,
-          "sha256": "46f4440b63a1c11cecd3e9cbfff1d9078010a293fd750d30485cf4c6e827a7c8",
-          "directions": "c5ddd61fbab4473dfb85d3f4affd5bb4612d30dcbcc7bb2748ed526bae400fe1"
-        },
-        "shock": {
-          "fills": 94,
-          "rejected": 78,
-          "sha256": "62041fe0afd73b860c2bcfd262c4326f878db0eebcb11e32e8d3aa1396bf1f04",
-          "directions": "c0db8d357fc60e13c2c883e53669d462e7007fe919b54c4b515227629e4a5c0d"
-        }
-      }
-    },
-    {
       "id": "0845010f7da84f6b",
       "title": "StocksXSignal · 日内区间跨指数均线",
       "entry": "StocksXSignal_XElderRay",
@@ -718,57 +667,6 @@
           "rejected": 36,
           "sha256": "49ab1bc896988c077ec0aa7bb6a2b5d13fc0ab17f9c9ab4cd41b8f1cf777d52c",
           "directions": "16a9dcc1c94fb9bb03b9fad2dc1158ae1c1904fc35770986970cfd042d712251"
-        }
-      }
-    },
-    {
-      "id": "b127bac7e0a96415",
-      "title": "StocksXSignal · 滞后收窄后的突破",
-      "entry": "StocksXSignal_XWedgePattern",
-      "path": "src/strategies/pattern/pattern_strategies.py",
-      "sourceUrl": "https://github.com/iiooiioo888/StocksX_V0/blob/21220e21bffb47e314da01924db0138f076b1afd/src/strategies/pattern/pattern_strategies.py",
-      "framework": "StocksXSignal",
-      "license": "MIT",
-      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原 StrategyScorer 的日线目标（+1多、−1空、0清仓），原评分用次日收盘收益、不扣费，未调用波动仓位函数。源文件第284–340行。30日前结束的30日高低幅度不足10%，收盘突破此前30日高低才顺向。1万、10万演示及趋势、周期、冲击的成交/拒单分别为33/3、32/11、0/0、0/0、9/0。两档演示最低权益约10000、100000，三组10万探针最低约100000。部分样本成交稀疏。 合成回测中出现 11 次拒单或保证金不足。",
-      "status": "validated",
-      "reason": "隔离回测通过。",
-      "author": "StocksX Team",
-      "sourceLines": [
-        284,
-        340
-      ],
-      "sourceSha256": "4439e36bab0d4bb4f1e1b5da24b1f0ce8620779d9a0defd61cb6a43d7161a8b8",
-      "sourceFiles": {
-        "LICENSE": "3e3c6b691e303602fdadd5b679dc7ba680cdeb6c20cdbdde06ecd8140242cdb8",
-        "src/strategies/base_strategy.py": "417f3ba012db3009ac21f362b0e041d1696aff940315a66116da047384431d90",
-        "src/analytics/strategy_scorer.py": "e576fbab4bffd762c0377cc933b5b80caf45ffdb5160a127d1522e42b56031ed",
-        "src/strategies/pattern/pattern_strategies.py": "4439e36bab0d4bb4f1e1b5da24b1f0ce8620779d9a0defd61cb6a43d7161a8b8"
-      },
-      "fingerprint": "95a6e5b08d954845a89756305b4476f18763acaa5526eb71a0542df59b35a544",
-      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/iiooiioo888/StocksX_V0/blob/21220e21bffb47e314da01924db0138f076b1afd/src/strategies/pattern/pattern_strategies.py#L284-L340\n# Author: StocksX Team\n# Modified for StockLab: XWedgePattern, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2024 StocksX Team\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<59 or (max(H[-60:-30])-min(L[-60:-30]))/min(L[-60:-30])>=0.1:return 0\n        return 1 if c>max(H[-31:-1]) else -1 if c<min(L[-31:-1]) else 0\n\nclass StocksXSignal_XWedgePattern(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
-      "fills": 32,
-      "rejected": 11,
-      "shortBars": 22,
-      "bars": 1005,
-      "params": {},
-      "prefixChecks": {
-        "trend": {
-          "fills": 0,
-          "rejected": 0,
-          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
-          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
-        },
-        "cycle": {
-          "fills": 0,
-          "rejected": 0,
-          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
-          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
-        },
-        "shock": {
-          "fills": 9,
-          "rejected": 0,
-          "sha256": "f5c16941d944cd2518d59e45f962724616649267adbe45f22c9fc92eb87e79eb",
-          "directions": "d4dc2601964241f4cdf0941485611f0e282ab5a9ec7dfa2c65f5b7698effa47a"
         }
       }
     },
