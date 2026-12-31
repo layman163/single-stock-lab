@@ -1,0 +1,869 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "5cbf121bd0921538",
+      "title": "XiaoDaily · 收益对自身平滑值的敏感度",
+      "entry": "XiaoDaily_BetaFactor",
+      "path": "src/quant_portfolio/strategies/factor/beta_factor.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/factor/beta_factor.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。仅用本股20日平均收益为代理，60日回归系数低于0.7多，高于1.3空。两档演示各成交68笔，合成趋势、周期、冲击分别成交94、7、79笔。样本稀疏。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "8d33812009ddbfa6c7123a8b98a37b70485653d4cc8e9fbd605eeecfdc1f22be",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/factor/beta_factor.py": "8d33812009ddbfa6c7123a8b98a37b70485653d4cc8e9fbd605eeecfdc1f22be"
+      },
+      "fingerprint": "93a8a80504bbc127dd004813b07662537a15b16d717e04d8fc4ee93bb2bb53c2",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/factor/beta_factor.py\n# Modified for StockLab: BetaFactor, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<20:\n            return 0\n        s.slow.append(np.mean(s.vols[-20:]))\n        if len(s.slow)<60:\n            return 0\n        x=np.array(s.slow[-60:])\n        y=np.array(s.vols[-60:])\n        beta=np.sum((x-x.mean())*(y-y.mean()))/(60-1)/(np.var(x,ddof=1)+1e-10)\n\n        return 1 if beta<.7 else -1 if beta>1.3 else 0\n\n\nclass XiaoDaily_BetaFactor(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 68,
+      "rejected": 0,
+      "shortBars": 60,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 94,
+          "rejected": 0,
+          "sha256": "7ae0e69ed96bdee992598941481728d153287d6eac5a4f85faa3be20de9da7da",
+          "directions": "79ba0883ad3fd730358f26d88a8794a328d07519903dfd94b82eef386cfd36ec"
+        },
+        "cycle": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "a57814676709329af8313e536a6cd7534d3a39fae6f99f93ff0fbeaea21abe1d",
+          "directions": "588847fc0cca069c50288b55197b4c404ef4f6a5c5a4a3e23fe7945c196fd5df"
+        },
+        "shock": {
+          "fills": 79,
+          "rejected": 0,
+          "sha256": "855cca1970ab5c30032deec39c5c55349c2816e4928557d7b11d4b64fae5eda7",
+          "directions": "45a14d3166a41294693bc940820dd43cc0ad183b3851c9516e5919332c4dd022"
+        }
+      }
+    },
+    {
+      "id": "ba466a411baa12ee",
+      "title": "XiaoDaily · 年化收益和波动双门槛",
+      "entry": "XiaoDaily_DividendYield",
+      "path": "src/quant_portfolio/strategies/factor/dividend_yield.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/factor/dividend_yield.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。60日年化均值超2%且波动低于20%多，均值低于负2%或波动超50%空。未使用股息数据。两档演示各成交23笔，合成趋势、周期、冲击分别成交16、38、23笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "80c86a75877702733b54f04c8da6282cb297cd5afb7878e55df98c0bbcf85e2f",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/factor/dividend_yield.py": "80c86a75877702733b54f04c8da6282cb297cd5afb7878e55df98c0bbcf85e2f"
+      },
+      "fingerprint": "72e09c7357769c3b6328c9c430058b0e261469810fb4bbe2717b55206c520007",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/factor/dividend_yield.py\n# Modified for StockLab: DividendYield, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<60:\n            return 0\n        a=s.vols[-60:]\n        r=np.mean(a)*252\n        vol=np.std(a,ddof=1)*np.sqrt(252)\n        return 1 if r>.02 and vol<.2 else -1 if r<-.02 or vol>.5 else 0\n\n\nclass XiaoDaily_DividendYield(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 23,
+      "rejected": 0,
+      "shortBars": 445,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "e2b12ac3031160c3d6cad61e341d1d3b165e8683a280b4d8b5b04f97607881d1",
+          "directions": "a64dff687ef6bf5a36c3adc7e38f79a8cbac155be0fde2cf4b0bb6714e90a123"
+        },
+        "cycle": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "0cc9ad45efef31575c4466c64792cbbd08863f1c6ba094c68bbadd132b5339be",
+          "directions": "713ac99632c36788f6d9245e1f8e0ece814427e768896ecbe2b401fee981d251"
+        },
+        "shock": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "eaff1a06fdf195a174903af940fbf35100327b86eaa3dabf42d981d776d74e42",
+          "directions": "78c1182bbe3870e01ad4b5a75c125f0b8019ff37a70204b94b08e40c0e8028fb"
+        }
+      }
+    },
+    {
+      "id": "fa42e9ad50009182",
+      "title": "XiaoDaily · 三均线合成价差反转",
+      "entry": "XiaoDaily_CointegrationBasket",
+      "path": "src/quant_portfolio/strategies/mean_reversion/cointegration_basket.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/mean_reversion/cointegration_basket.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。本股10、20、50日均价等权合成，价差偏离自身60日均值两倍标准差时反向。无跨股协整检验。两档演示各成交88笔，合成趋势、周期、冲击分别成交50、16、40笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "089821ee4841f3b8b61168f97b7961646dca2a8404239c6aaca0a9ad58794f13",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/mean_reversion/cointegration_basket.py": "089821ee4841f3b8b61168f97b7961646dca2a8404239c6aaca0a9ad58794f13"
+      },
+      "fingerprint": "e1f130f11985297b1dd9483def5a57854263c7e9307aca0ed2d44553b801697e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/mean_reversion/cointegration_basket.py\n# Modified for StockLab: CointegrationBasket, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<49:\n            return 0\n        s.slow.append(c-sum(np.mean(C[-n:]) for n in (10,20,50))/3)\n        if len(s.slow)<60:\n            return 0\n        a=s.slow[-60:]\n        z=(a[-1]-np.mean(a))/(np.std(a,ddof=1)+1e-10)\n        return 1 if z< -2 else -1 if z>2 else 0\n\n\nclass XiaoDaily_CointegrationBasket(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 88,
+      "rejected": 0,
+      "shortBars": 91,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 50,
+          "rejected": 0,
+          "sha256": "5dd60c2c8f48c7bb9b211ee5c8a0f7393a45c84d99f36db7df4089b111999780",
+          "directions": "fc84bab99a21b776a074cc5063458e76bd43a0a397940f85f8265cdf1b427c76"
+        },
+        "cycle": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "17f7fafc97af8f9e6f675405d6398eb1e6e33cd8e20d7fd965f6f86ec8c4e378",
+          "directions": "f5a913fa150887974b274800561c0c1c0327ef10146dbeed3c80b002b11f3937"
+        },
+        "shock": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "eedfa7724368f63c83a5e2af3e1b179a708a90b890d69fe903faf8dec87815a9",
+          "directions": "ceeda198503ccc0fd3b68eb9a9a6f3e490f4f6f1b9c4155b80ea4424dd447809"
+        }
+      }
+    },
+    {
+      "id": "e4ab52a17236db83",
+      "title": "XiaoDaily · 三周期标准分反向",
+      "entry": "XiaoDaily_MeanReversionPortfolio",
+      "path": "src/quant_portfolio/strategies/mean_reversion/mean_reversion_portfolio.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/mean_reversion/mean_reversion_portfolio.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。本股5、20、60日价格标准分的均值超过正负1.5时反向。两档演示各成交97笔，合成趋势、周期、冲击分别成交156、96、106笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "be9adaacfbf807ba7e64a1525928852076cf51d1b63315fa7e1f5e8b75f8676a",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/mean_reversion/mean_reversion_portfolio.py": "be9adaacfbf807ba7e64a1525928852076cf51d1b63315fa7e1f5e8b75f8676a"
+      },
+      "fingerprint": "de2d6fc40fb458c2db401c0d1e44ba8a4a41187740b9142b735e4bec83dd485f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/mean_reversion/mean_reversion_portfolio.py\n# Modified for StockLab: MeanReversionPortfolio, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<59:\n            return 0\n        z=sum((c-np.mean(C[-n:]))/(np.std(C[-n:],ddof=1)+1e-10) for n in (5,20,60))/3\n        return 1 if z< -1.5 else -1 if z>1.5 else 0\n\n\nclass XiaoDaily_MeanReversionPortfolio(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 97,
+      "rejected": 0,
+      "shortBars": 137,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 156,
+          "rejected": 0,
+          "sha256": "d0441666452b5cbb656c46a4ecb36f9af1c14ae4a615bf9477277d07516c391b",
+          "directions": "6c3db0c6ac336a9fb6a072488ac4f204bae5ffe2c60b8cd8b83e472616cb1745"
+        },
+        "cycle": {
+          "fills": 96,
+          "rejected": 0,
+          "sha256": "7a26e030dde6d21809b86aa154e789e6fb40dc1d4341fdb7e71ae9678672e445",
+          "directions": "ee7e87b532016f446d1966b4f3d11e45120b62a53a5c5f7ec8d56c610be3f8f1"
+        },
+        "shock": {
+          "fills": 106,
+          "rejected": 0,
+          "sha256": "3f09c368cb339d9622b77b5fa79322b9c882168d340768f25c572d605b91d63f",
+          "directions": "f7c5dca29fe2c914fc69f1511985d006644a277906c2ec901c29eb7f40c5cca9"
+        }
+      }
+    },
+    {
+      "id": "46d58e405843304e",
+      "title": "XiaoDaily · 收益历史分位动量",
+      "entry": "XiaoDaily_CrossSectionalMomentum",
+      "path": "src/quant_portfolio/strategies/momentum/cross_sectional_momentum.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/cross_sectional_momentum.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。原版只对本股60日涨幅做252期历史分位，高于70%多，低于30%空，无跨股排序。两档演示各成交45笔，合成趋势、周期、冲击分别成交29、49、30笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "ddd21f5cb6cb20802f4ff8f366feb32db5df8192613c1975358471704776ef31",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/momentum/cross_sectional_momentum.py": "ddd21f5cb6cb20802f4ff8f366feb32db5df8192613c1975358471704776ef31"
+      },
+      "fingerprint": "80f0731c8e148bc8ce863cf6283acac07ce0389323c0cc184d4bbcba3ad4807c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/cross_sectional_momentum.py\n# Modified for StockLab: CrossSectionalMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<60:\n            return 0\n        s.slow.append(c/C[-61]-1)\n        if len(s.slow)<252:\n            return 0\n        a=s.slow[-252:]\n        rank=(sum(t<a[-1] for t in a)+(1+sum(t==a[-1] for t in a))/2)/252\n        return 1 if rank>.7 else -1 if rank<.3 else 0\n\n\nclass XiaoDaily_CrossSectionalMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 45,
+      "rejected": 0,
+      "shortBars": 187,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "b40dbda42cd70517ec5d9b800e46355790a09a0b7ee65a0eb940637798c4d5ae",
+          "directions": "be3d281b279b24498bae68a66fb21c3abca0ff39a6f6d3c505b8c599199b3ca9"
+        },
+        "cycle": {
+          "fills": 49,
+          "rejected": 0,
+          "sha256": "069cc28ae67894e79dc2ca52b00a9ae014f8cab3dd77abe239b980660129fce6",
+          "directions": "74b8ad75d093853dc674269d54681d5d0b803d58dedf55152d1e29f6b61726da"
+        },
+        "shock": {
+          "fills": 30,
+          "rejected": 0,
+          "sha256": "ebccd232c300a0d6dc0b027bd5dd1d03f5740091a9e86dffcc90fd46efd6318f",
+          "directions": "ed4e42032c7bab3943fdeb74e773d8521119c362fc29c029514fdb0b3274ce49"
+        }
+      }
+    },
+    {
+      "id": "4d5a97f9fa5a3cb8",
+      "title": "XiaoDaily · 异常放量五日趋势",
+      "entry": "XiaoDaily_EarningsMomentum",
+      "path": "src/quant_portfolio/strategies/momentum/earnings_momentum.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/earnings_momentum.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。成交量超过20日均量的1.5倍时跟随五日涨跌，未使用财报。两档演示均无成交，合成趋势、周期、冲击分别成交88、88、89笔。样本稀疏。这五组回放均无拒单或非正权益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "ab23657eaabfe0b3b6cf18eae5739c680e9c86ba2de73654713ecfa1c5579241",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/momentum/earnings_momentum.py": "ab23657eaabfe0b3b6cf18eae5739c680e9c86ba2de73654713ecfa1c5579241"
+      },
+      "fingerprint": "7ed8801328f598b578c56c9c8f0d885ad636b0997c251edbe1a368632506aea3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/earnings_momentum.py\n# Modified for StockLab: EarningsMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.vols.append(v)\n        if i<19 or v/(sum(s.vols[-20:])/20+1e-10)<=1.5:\n            return 0\n        score=c/C[-6]-1\n\n        return 1 if score>0 else -1 if score<0 else 0\n\n\nclass XiaoDaily_EarningsMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 88,
+          "rejected": 0,
+          "sha256": "dbbaaedc6a50fc43fc9dc863068939789889e6d84480978c107e924a9d0ac077",
+          "directions": "56300a72bd172f8ec89d2ffd54e9cf9a6c5538110f1fd2df134727d1e9b64b0f"
+        },
+        "cycle": {
+          "fills": 88,
+          "rejected": 0,
+          "sha256": "09a900dd5ba369a56fd17625867eafbbc8c9c74067f979f09d3258972151b47b",
+          "directions": "d3028d6f796ffe95deb19c44cb328bd3334f1aca5b9deca5db4d61f17c2524ca"
+        },
+        "shock": {
+          "fills": 89,
+          "rejected": 0,
+          "sha256": "47579c8bbfb110d91738249c0bbf35eb283f67f839571066f0e3097c40ae1f62",
+          "directions": "838951e4436755df7e21705a894d16519162d2d699e8287528430616914ce19d"
+        }
+      }
+    },
+    {
+      "id": "51e1421c21f9af5f",
+      "title": "XiaoDaily · 平滑收益残差趋势",
+      "entry": "XiaoDaily_IdiosyncraticMomentum",
+      "path": "src/quant_portfolio/strategies/momentum/idiosyncratic_momentum.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/idiosyncratic_momentum.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。日收益对自身20日均值做120日滚动回归，按60日累计残差方向交易。两档演示各成交58笔，合成趋势、周期、冲击分别成交33、31、32笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "6ea2cfe2f34823a47a734820133cdd4a974cc76aa0ccaf0e0704a9b8e2690313",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/momentum/idiosyncratic_momentum.py": "6ea2cfe2f34823a47a734820133cdd4a974cc76aa0ccaf0e0704a9b8e2690313"
+      },
+      "fingerprint": "ede7efe0e3e79f32fbe0f34e16d135e6d0885e9ed6301db81a2e3f7b4b47e9a7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/idiosyncratic_momentum.py\n# Modified for StockLab: IdiosyncraticMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<20:\n            return 0\n        s.slow.append(np.mean(s.vols[-20:]))\n        if len(s.slow)<120:\n            return 0\n        x=np.array(s.slow[-120:])\n        y=np.array(s.vols[-120:])\n        beta=np.sum((x-x.mean())*(y-y.mean()))/(120-1)/(np.var(x,ddof=1)+1e-10)\n\n        if len(s.slow)==120:\n            s.resids=[]\n        s.resids.append(y[-1]-beta*x[-1])\n        if len(s.resids)<60:\n            return 0\n        score=sum(s.resids[-60:])\n\n        return 1 if score>0 else -1 if score<0 else 0\n\n\nclass XiaoDaily_IdiosyncraticMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 58,
+      "rejected": 0,
+      "shortBars": 429,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "af6a4b62cb246341c1234744e3bccb54d8e9b7a86a5a2faf7db422970ff4e021",
+          "directions": "e3201b19069e89a800823ccacefaa81828d83370fccd24b8ccab77ece9b6ed60"
+        },
+        "cycle": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "924a77a2ed4abf6a5aba6282570c609ebfa948e184db4285eb365aaa8aa0a23d",
+          "directions": "b262dc80b4dc96587e75e5991290fc480047f903900523f32a28f2b1748e155b"
+        },
+        "shock": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "752a184aa2fdec2955fbd0a3bd22e5b3515a2bed7cdf092e6c10ed78563ce8c1",
+          "directions": "dd03472762c09e3a4b1614d016ad6a94d0b3492a9fd29097107c419264feae48"
+        }
+      }
+    },
+    {
+      "id": "1af902f2f20db1a9",
+      "title": "XiaoDaily · 长均线相对强度变化",
+      "entry": "XiaoDaily_RelativeStrength",
+      "path": "src/quant_portfolio/strategies/momentum/relative_strength.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/relative_strength.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。股价高于200日均线且价格均线比过去50日上升做多，两者相反做空。两档演示各成交35笔，合成趋势、周期、冲击分别成交35、37、37笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "b3a440efd224f7027e55d9be59f006eeeeefee9bd568a0e2c758a6662e947492",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/momentum/relative_strength.py": "b3a440efd224f7027e55d9be59f006eeeeefee9bd568a0e2c758a6662e947492"
+      },
+      "fingerprint": "f6b0882e137caf3eea16fef4f40ab7183b6eed9ff01acbe4196c767f76092255",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/momentum/relative_strength.py\n# Modified for StockLab: RelativeStrength, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<199:\n            return 0\n        ma=np.mean(C[-200:])\n        s.slow.append(c/(ma+1e-10))\n        if len(s.slow)<51:\n            return 0\n        r=s.slow[-1]/s.slow[-51]-1\n        return 1 if c>ma and r>0 else -1 if c<ma and r<0 else 0\n\n\nclass XiaoDaily_RelativeStrength(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 35,
+      "rejected": 0,
+      "shortBars": 269,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "1900ebce1a4527f1b5b71a75900f3404793ee0191cfaec9850c23f1fba21f545",
+          "directions": "bcda2fda0811875a31af3cca14f47e684a9f9365739a93e1fe1354c0acd7e714"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "32558b5ade0e06c840c947085176617c27de54060a8069ca1b48df610854c91c",
+          "directions": "b5fdba3137788a5b075a9a37ad44cc867addd9d4020ad57229b1b1b70560d562"
+        },
+        "shock": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "44d6f309180a2f84237ebcdb32d316067529bd7b86ddb194cb34cadee0b93327",
+          "directions": "00106fe38643db036fb7ef2cc936094584925fdcef8a316528997865b515297a"
+        }
+      }
+    },
+    {
+      "id": "765627f3372fe195",
+      "title": "XiaoDaily · 收益与均线比联合尾部",
+      "entry": "XiaoDaily_CopulaArb",
+      "path": "src/quant_portfolio/strategies/stat_arb/copula_arb.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/copula_arb.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。日收益和5日与20日均线比同时处于各自经验分布的极端一成时，逆日收益分位交易。两档演示各成交106笔，合成趋势、周期、冲击分别成交109、62、69笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "1a22a5047b275836bd92e60bfd791b48efe13ef6030a21a23ad0565859ddc8fc",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/stat_arb/copula_arb.py": "1a22a5047b275836bd92e60bfd791b48efe13ef6030a21a23ad0565859ddc8fc"
+      },
+      "fingerprint": "0a7e1051e616bf129ef9b9127f6307b9141bd16686a520855855767c7ea87ff0",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/copula_arb.py\n# Modified for StockLab: CopulaArb, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.slow.append(np.mean(C[-5:])/np.mean(C[-20:])-1)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<60:\n            return 0\n        a,b=s.vols[-61:],s.slow[-61:]\n        u=sum(t<=a[-1] for t in a)/len(a)\n        w=sum(t<=b[-1] for t in b)/len(b)\n        if .1<=w<=.9:\n            return 0\n        return 1 if u<.1 else -1 if u>.9 else 0\n\n\nclass XiaoDaily_CopulaArb(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 106,
+      "rejected": 0,
+      "shortBars": 33,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 109,
+          "rejected": 0,
+          "sha256": "4ad923e20290ed56b979359d3ff1b7d870a8af2864b44a0b7be4e5463a33b9cc",
+          "directions": "ceb009ccb4086433bf367cb405f6892eef358db63b5e2d2b0bb84954ec6f68c6"
+        },
+        "cycle": {
+          "fills": 62,
+          "rejected": 0,
+          "sha256": "a10e6c339223c5cf81fa05ce479e965d81a51b3cf7ce2e4fb5e30f72350db253",
+          "directions": "39c9b01dc2d2cb014c6aefcb6f0092c61f13c3eb1bda3314dc0c37c48b1a1314"
+        },
+        "shock": {
+          "fills": 69,
+          "rejected": 0,
+          "sha256": "8971cb187fbe4c4de2f3f3224b98f314f4e752bea59e1ce32d93bb69a3a10efc",
+          "directions": "fefc3c53e0918093aae6231f708d9c9a4a3de6ee1b6b190bdaf7601f4c9828aa"
+        }
+      }
+    },
+    {
+      "id": "67199f8eb293f621",
+      "title": "XiaoDaily · 已实现波动相对均值反向",
+      "entry": "XiaoDaily_DispersionTrading",
+      "path": "src/quant_portfolio/strategies/stat_arb/dispersion_trading.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/dispersion_trading.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。20日年化波动低于自身60期均值的三分之二多，超过1.5倍空。仅用本股。两档演示均无成交，合成趋势、周期、冲击分别成交16、4、61笔。样本稀疏。这五组回放均无拒单或非正权益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "71a5b5adc6d592ccae01a1657752ff2263a9a3f7e99f1c12911e37d6fac2e260",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/stat_arb/dispersion_trading.py": "71a5b5adc6d592ccae01a1657752ff2263a9a3f7e99f1c12911e37d6fac2e260"
+      },
+      "fingerprint": "d375d977afd5f156710ae69869e59642d2576283192961cfe2d189a1d79f1bda",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/dispersion_trading.py\n# Modified for StockLab: DispersionTrading, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<20:\n            return 0\n        s.slow.append(np.std(s.vols[-20:],ddof=1)*np.sqrt(252))\n        if len(s.slow)<60:\n            return 0\n        r=s.slow[-1]/(np.mean(s.slow[-60:])+1e-10)\n        return 1 if r<1/1.5 else -1 if r>1.5 else 0\n\n\nclass XiaoDaily_DispersionTrading(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "860c83d523c78ada62d21087b8148960c0180278953e799ca61af9e3c3f3847f",
+          "directions": "59e8d426abe470e8f180f35b8df31a6862717630ee0e26610220155dc0300dda"
+        },
+        "cycle": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "9d1d7f04d5e580de7364bbed63353b6b0bb5b3ac732641333231d2d315872496",
+          "directions": "6e75fc6971bacf06d3aae1a493bfd4fa14c81a688843a5cf52973fa16c217c4e"
+        },
+        "shock": {
+          "fills": 61,
+          "rejected": 0,
+          "sha256": "0b3434b09e2565ad97ac147dfdf8121324f96d49b8f6f51d737ec1205de4ae36",
+          "directions": "dd413d2677059a6d1fc224a0d7075754386f92f5ac17eceb239283006f137ce9"
+        }
+      }
+    },
+    {
+      "id": "30b259be1916f709",
+      "title": "XiaoDaily · 累计残差极值反向",
+      "entry": "XiaoDaily_FactorNeutralArb",
+      "path": "src/quant_portfolio/strategies/stat_arb/factor_neutral_arb.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/factor_neutral_arb.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。日收益对自身20日均值做60日回归，累计60日残差除以自身60期标准差，超过正负1.5时反向。两档演示各成交105笔，合成趋势、周期、冲击分别成交47、27、64笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "12b4bdcb5504a827cd9239a073b8e879e126f638a4fde20dafc97a349b977852",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/stat_arb/factor_neutral_arb.py": "12b4bdcb5504a827cd9239a073b8e879e126f638a4fde20dafc97a349b977852"
+      },
+      "fingerprint": "2716d9f983a9442131707bcb0d0ee0b6c3736ed62cd4cfa07ba765f34845d563",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/factor_neutral_arb.py\n# Modified for StockLab: FactorNeutralArb, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<20:\n            return 0\n        s.slow.append(np.mean(s.vols[-20:]))\n        if len(s.slow)<60:\n            return 0\n        x=np.array(s.slow[-60:])\n        y=np.array(s.vols[-60:])\n        beta=np.sum((x-x.mean())*(y-y.mean()))/(60-1)/(np.var(x,ddof=1)+1e-10)\n\n        if len(s.slow)==60:\n            s.resids=[]\n        s.resids.append(y[-1]-beta*x[-1])\n        if len(s.resids)<60:\n            return 0\n        score=sum(s.resids[-60:])\n\n        if len(s.resids)==60:\n            s.totals=[]\n        s.totals.append(score)\n        if len(s.totals)<60:\n            return 0\n        z=score/(np.std(s.totals[-60:],ddof=1)+1e-10)\n        return 1 if z< -1.5 else -1 if z>1.5 else 0\n\n\nclass XiaoDaily_FactorNeutralArb(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 105,
+      "rejected": 0,
+      "shortBars": 125,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 47,
+          "rejected": 0,
+          "sha256": "aa0d08317b74e44efaa9f033df9b2f1c2c6b49470ce5e9acfbc823dce96c3675",
+          "directions": "637c2b09481eca60ef0c3fa36e4e5f48799c812367f11c57aaafb83f5855d8c8"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "471ea34ec4bc6275b36e3b221a4527a6d040a3d9fb876833f8a0db902377b667",
+          "directions": "cf9d88e53052b8bb3e1da05980aaeb6cd69b1878e6864a77a8e244af0cdac9d3"
+        },
+        "shock": {
+          "fills": 64,
+          "rejected": 0,
+          "sha256": "c5de8451de9c13236516d121feb6f70a5317032e5ef8972c19f185dcb1afd513",
+          "directions": "3958d1799ef85d04702678e32bb8a46bfca1fb1d8cb14dc04bcbc9142fc0cbdf"
+        }
+      }
+    },
+    {
+      "id": "effe67f7b497f1ba",
+      "title": "XiaoDaily · 收益自相关方向",
+      "entry": "XiaoDaily_LeadLag",
+      "path": "src/quant_portfolio/strategies/stat_arb/lead_lag.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/lead_lag.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。用20日滞后一阶相关系数乘昨日收益，正多负空。两档演示各成交152笔，合成趋势、周期、冲击分别成交360、275、367笔。换手频繁，成本敏感。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "e991e2a8cc8bd7067c4fb0db8e8b1f90cecc85da22aceb070b8a8e8320573eea",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/stat_arb/lead_lag.py": "e991e2a8cc8bd7067c4fb0db8e8b1f90cecc85da22aceb070b8a8e8320573eea"
+      },
+      "fingerprint": "c9a0a04475f578d928fc13a168037c461e1a903eb9436dbdffb5d8d0e8395f33",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/lead_lag.py\n# Modified for StockLab: LeadLag, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<21:\n            return 0\n        a,b=np.array(s.vols[-20:]),np.array(s.vols[-21:-1])\n        if a.max()==a.min() or b.max()==b.min():\n            return 0\n        score=s.vols[-2]*np.sum((a-a.mean())*(b-b.mean()))\n\n        return 1 if score>0 else -1 if score<0 else 0\n\n\nclass XiaoDaily_LeadLag(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 152,
+      "rejected": 0,
+      "shortBars": 478,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 360,
+          "rejected": 0,
+          "sha256": "27afdd8f7e2365a255ce188f68ad3744788a1f236a7994aa5dbe3c77bf8aaee0",
+          "directions": "d85727e50a4e87cee8139f786c7c5adc36cf0e068c52376af0acf02d601b7ef8"
+        },
+        "cycle": {
+          "fills": 275,
+          "rejected": 0,
+          "sha256": "fd5d1898973392360cfdf0e41e35ead6f1110773175098aa6207a929d6f9317f",
+          "directions": "90ac06ff646638f8e91ae7e36a084d1fce7d99e2aa2794148dfaa3eb6fc9ecd1"
+        },
+        "shock": {
+          "fills": 367,
+          "rejected": 0,
+          "sha256": "8caa938d3d715d3f75be2a8952527e2d6aded3077205d031a78caaa858bb869e",
+          "directions": "0ddc1543832eb2c5ff77681e31456e3814dcc8e6f55d02436fee4419d43088f5"
+        }
+      }
+    },
+    {
+      "id": "85f1d4baacbfed2c",
+      "title": "XiaoDaily · 单日收益异常反转",
+      "entry": "XiaoDaily_MeanFieldArb",
+      "path": "src/quant_portfolio/strategies/stat_arb/mean_field_arb.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/mean_field_arb.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。单日收益偏离30日均值超过两倍样本标准差时逆向。两档演示均无成交，合成趋势、周期、冲击分别成交68、83、66笔。样本稀疏。这五组回放均无拒单或非正权益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "6531572eb26bb43808c37a9aa9391051c694c6f84abf14e0a73c35fcf29bebf0",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/stat_arb/mean_field_arb.py": "6531572eb26bb43808c37a9aa9391051c694c6f84abf14e0a73c35fcf29bebf0"
+      },
+      "fingerprint": "9a13b48d9dd6d56a7d53a3506f9f618709ad4581e7d9dce96344bed804bd2691",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/mean_field_arb.py\n# Modified for StockLab: MeanFieldArb, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        s.vols.append(c/C[-2]-1)\n\n        if i<30:\n            return 0\n        a=s.vols[-30:]\n        z=(a[-1]-np.mean(a))/(np.std(a,ddof=1)+1e-10)\n        return 1 if z< -2 else -1 if z>2 else 0\n\n\nclass XiaoDaily_MeanFieldArb(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 68,
+          "rejected": 0,
+          "sha256": "5d277179e07d8191d463637279da588882ac42576c12b88eb2a30fb7206ae853",
+          "directions": "25dd841ae2d107da419a8c74aa607c779a48bfb718b6fa3ff7cf13fc45d0ac90"
+        },
+        "cycle": {
+          "fills": 83,
+          "rejected": 0,
+          "sha256": "cdf7103e244cf9ab44baa12bd91f084428c8a4754182df16d786491aa9182377",
+          "directions": "4dd1756b3a423d8103c97a4ed66b5f23350cf88b8d1f93a6603ab1e2d7b570dc"
+        },
+        "shock": {
+          "fills": 66,
+          "rejected": 0,
+          "sha256": "60e2fc852736407ff1793d22a20b78a93c8b3b2b1feb41ae9e708b660b7181af",
+          "directions": "f850c3d8bae75845a06267b12bc55227c3f7b519ff379348f441fb1b0dd06913"
+        }
+      }
+    },
+    {
+      "id": "8eb5c26da0d4cc7d",
+      "title": "XiaoDaily · 指数均线比值极端回归",
+      "entry": "XiaoDaily_RelativeValue",
+      "path": "src/quant_portfolio/strategies/stat_arb/relative_value.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/relative_value.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。价格与50日指数均线的比值偏离自身30日均值超过两倍标准差时反向。两档演示各成交110笔，合成趋势、周期、冲击分别成交64、34、60笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "bef8f19343360cfca28408fb0876b74ce6ff143e7cf6cd10b027c7ed198f41ae",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/stat_arb/relative_value.py": "bef8f19343360cfca28408fb0876b74ce6ff143e7cf6cd10b027c7ed198f41ae"
+      },
+      "fingerprint": "adc9a36521537c66282ba0007b27704c73a609b7958804cfbf2b04f659117a81",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/stat_arb/relative_value.py\n# Modified for StockLab: RelativeValue, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.prev=c if not i else s.prev*49/51+c*2/51\n        s.slow.append(c/(s.prev+1e-10))\n        if i<29:\n            return 0\n        a=s.slow[-30:]\n        z=(a[-1]-np.mean(a))/(np.std(a,ddof=1)+1e-10)\n        return 1 if z< -2 else -1 if z>2 else 0\n\n\nclass XiaoDaily_RelativeValue(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 110,
+      "rejected": 0,
+      "shortBars": 76,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 64,
+          "rejected": 0,
+          "sha256": "4f7462a78042ac66a7db6f022b1d12b43ad1b3881ac75e49b9f46efe8b288969",
+          "directions": "6e1fcc6902e60d29aa1b7553ac568a27acc9f44142a7721dccfa2eeae9d1fb2e"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "788d95093f1a827c4e23c8806b37fdfa0512bdb6de32fce74b08c43e885153be",
+          "directions": "a8b8f93592030d3f1d8d4ef4be8b0c3e09faaad7069540e0758feecc199433d3"
+        },
+        "shock": {
+          "fills": 60,
+          "rejected": 0,
+          "sha256": "ecc3d472625ab1787368205216a4829e56bb6d600b88049bb28c39ffad460f80",
+          "directions": "15b2cf1aaa60bf00bfc2ee0e4d74ab2faabf46620cf3980ed9ebea11aa404ebd"
+        }
+      }
+    },
+    {
+      "id": "e2f3529d4673ba04",
+      "title": "XiaoDaily · 递推条件波动偏离",
+      "entry": "XiaoDaily_GARCHVol",
+      "path": "src/quant_portfolio/strategies/volatility/garch_vol.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/volatility/garch_vol.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。前60根不交易，首20根收益方差初始化。条件波动低于60期均值三分之二多、超过1.5倍空。两档演示均无成交，合成趋势、周期、冲击分别成交32、16、78笔。样本稀疏。这五组回放均无拒单或非正权益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "a4d1c0125c6eebcfc480374325b4062e590169347c8c5e75cede5d1f38076bc9",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/volatility/garch_vol.py": "a4d1c0125c6eebcfc480374325b4062e590169347c8c5e75cede5d1f38076bc9"
+      },
+      "fingerprint": "dbbf86688701a216329a5b32f9097b203c43876cc1b75c8ce0aa788a9aac888f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/volatility/garch_vol.py\n# Modified for StockLab: GARCHVol, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.vols.append(c/C[-2]-1 if i else 0.)\n        if i<60:\n            return 0\n        if i==60:\n            s.flow=np.var(s.vols[:20])\n        for r in (s.vols[:-1] if i==60 else s.vols[-2:-1]):\n            s.flow=.000001+.1*r**2+.85*s.flow\n            s.slow.append(np.sqrt(s.flow))\n        ratio=s.slow[-1]/np.mean(s.slow[-60:])\n        return 1 if ratio<1/1.5 else -1 if ratio>1.5 else 0\n\n\nclass XiaoDaily_GARCHVol(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "6abb3a260cf5c654e411511de95394ef27d16f279197c419b8fba70b00d4eaf6",
+          "directions": "ddf774d7c36228f34dfc8367a528f1b0306b1c91433b6e76a524064f556f0c42"
+        },
+        "cycle": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "2f2ff9d481b5c79dcee996e8eacc3e939bdeea0167dc4d0d2c198abe3d24934f",
+          "directions": "47721cb31208e21ea1567945797e1f2b674035e1342338b1982cbb6382f666e3"
+        },
+        "shock": {
+          "fills": 78,
+          "rejected": 0,
+          "sha256": "48d0884dfcbe78cb6682f72fd1c5a53035f5a14d8008ef3ccf80d85ba622558f",
+          "directions": "44f187a23041285c6f44f3c339069c5ac93e6cdda1071effcdbd95f6d6ecdd6f"
+        }
+      }
+    },
+    {
+      "id": "acbd293fe3137c62",
+      "title": "XiaoDaily · 累积量价线与自身均线",
+      "entry": "XiaoDaily_AccumulationDistribution",
+      "path": "src/quant_portfolio/strategies/technical/accumulation_distribution.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/technical/accumulation_distribution.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。日内收盘位置加权成交量累加，与20日均值比较，高多低空。两档演示各成交100笔，合成趋势、周期、冲击分别成交48、53、71笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "d063719d2f3f0ad8924802d43c3af6d250b9468266e01f0977f005daaee4fccb",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/technical/accumulation_distribution.py": "d063719d2f3f0ad8924802d43c3af6d250b9468266e01f0977f005daaee4fccb"
+      },
+      "fingerprint": "860dfc5b2fa698dda62c0bb198e602419515bed98723ea646a65b62a729bb689",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/technical/accumulation_distribution.py\n# Modified for StockLab: AccumulationDistribution, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.flow+=((c-l)-(h-c))/(h-l+1e-10)*v\n        s.slow.append(s.flow)\n        if i<19:\n            return 0\n        score=s.flow-np.mean(s.slow[-20:])\n\n        return 1 if score>0 else -1 if score<0 else 0\n\n\nclass XiaoDaily_AccumulationDistribution(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 100,
+      "rejected": 0,
+      "shortBars": 538,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 48,
+          "rejected": 0,
+          "sha256": "e009d1f7c21d2ec3b074298dde6e2c07688a71aeb0bdf9809dcc70226016af5b",
+          "directions": "c9bdf680bd51ecf1a4d5b9b4ecde9a2ba85a31e979d0d059bd7f9030d32459cc"
+        },
+        "cycle": {
+          "fills": 53,
+          "rejected": 0,
+          "sha256": "0f270a1c5ff4b98a8efd19c88e0ac9fe2c2a6d597114db1df1e01dec1b1ebea6",
+          "directions": "bfec858f4316a5a50584f59aa9cdeaf871b8f51da14f1fb361e435ca51b70760"
+        },
+        "shock": {
+          "fills": 71,
+          "rejected": 0,
+          "sha256": "0bd68eede62844af6ee838d5dd6f977da22627c4195e7e0639f15df90227ee66",
+          "directions": "88e654a1cbed0243768b0e716243d0756b62d3ca608f5e4d42caaeafd9b64082"
+        }
+      }
+    },
+    {
+      "id": "4748f96476e04eec",
+      "title": "XiaoDaily · 随机极值区快慢线确认",
+      "entry": "XiaoDaily_StochasticOscillator",
+      "path": "src/quant_portfolio/strategies/technical/stochastic_oscillator.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/technical/stochastic_oscillator.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。14日随机值在20下且高于三日均值做多，在80上且低于三日均值做空。其余空仓。两档演示各成交176笔，合成趋势、周期、冲击分别成交237、258、190笔。换手频繁，成本敏感。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "36db75e0fd69b88a8172abf45eadb3946a683fcda84418f76c4ada24f1aa4839",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/technical/stochastic_oscillator.py": "36db75e0fd69b88a8172abf45eadb3946a683fcda84418f76c4ada24f1aa4839"
+      },
+      "fingerprint": "70dfe793ff63c2985a24d2697c68d2ffa623f8a2eb26f327dfef8936c4783e74",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/technical/stochastic_oscillator.py\n# Modified for StockLab: StochasticOscillator, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<13:\n            return 0\n        lo=min(L[-14:])\n        k=100*(c-lo)/(max(H[-14:])-lo+1e-10)\n        s.slow.append(k)\n        if i<15:\n            return 0\n        d=sum(s.slow[-3:])/3\n        return 1 if k>d and k<20 else -1 if k<d and k>80 else 0\n\n\nclass XiaoDaily_StochasticOscillator(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 176,
+      "rejected": 0,
+      "shortBars": 84,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 237,
+          "rejected": 0,
+          "sha256": "baba5f5ba3f8344c8fdf5c549fa09463f4bbdb71c6d3b38d698258ed9eec9ae6",
+          "directions": "b2c63b6f86f09c6e9f95159d9f6230c3e6163ab4d40001d0a53062672e73072b"
+        },
+        "cycle": {
+          "fills": 258,
+          "rejected": 0,
+          "sha256": "ede3d9b3517d3ee0828b999c33b3e0ef8a48e1e8eee7be374dd607268df5b019",
+          "directions": "fe02d93f6b2ac7814fe71fd737ac41aca02b8513fa8c2ad8685c9e39eda97647"
+        },
+        "shock": {
+          "fills": 190,
+          "rejected": 0,
+          "sha256": "8a05fa3f2f547a19c75d889117c3d64124c17dc3c0fd6e4d8a182dd2af411057",
+          "directions": "2c1d4e58d7aaed48460510e125e765ef00b7602880202f1c2dc47b9575600551"
+        }
+      }
+    },
+    {
+      "id": "6b81471706f8d999",
+      "title": "XiaoDaily · 当日云带与双线方向",
+      "entry": "XiaoDaily_Ichimoku",
+      "path": "src/quant_portfolio/strategies/trend_following/ichimoku.py",
+      "sourceUrl": "https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/trend_following/ichimoku.py",
+      "framework": "XiaoDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。原版按收盘收益、换仓佣金0.1%和滑点0.05%计算。平台将每日方向映射为正负一股或空仓，次开成交、单边0.05%。原成本及收益不可直接比较。不模拟滑点、借券和强平，资金不足可拒单并偏离目标，不代表可投资业绩。9日线高于26日线且收盘在当日云上做多，反向做空。52日线尚缺时仅用第一条云线。两档演示各成交57笔，合成趋势、周期、冲击分别成交31、91、93笔。这五组回放均无拒单或非正权益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Wenhao Xiao",
+      "sourceSha256": "2e29798817dba86231708eeb0e7b23f0bdd685abc26c309f440e2151e7da4cd7",
+      "sourceFiles": {
+        "LICENSE": "bc99d5749cb34e3a98943a3f6a9cc9c4c9e0ea98b0957fe4a1323052017ab4df",
+        "src/quant_portfolio/strategies/base.py": "9dbef1ede5042e57e986d65988b49f1ae0a5a66c980d11a8797fc62ad896cc6e",
+        "src/quant_portfolio/backtesting/metrics.py": "98b96cc1a1f65b54a6ab9fc435a236ab006422202777efbebe95dcce9190873e",
+        "src/quant_portfolio/backtesting/engine.py": "c9eb19aed0b070ddb82042ab5ae6954b7d2ad95b717262987734f7bc6a49adfd",
+        "src/quant_portfolio/strategies/trend_following/ichimoku.py": "2e29798817dba86231708eeb0e7b23f0bdd685abc26c309f440e2151e7da4cd7"
+      },
+      "fingerprint": "d4ebe2c2ebfce76f7110e73cd34e3fccfc8f9d49a6d513785a0bf6775d84d0d9",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/riversxiao/portforlio_construction/blob/131a9e82b52dfb1f9d1ce009de819b87330de7ed/src/quant_portfolio/strategies/trend_following/ichimoku.py\n# Modified for StockLab: Ichimoku, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2020 Wenhao Xiao\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<25:\n            return 0\n        a,b=[(max(H[-n:])+min(L[-n:]))/2 for n in (9,26)]\n        x=(a+b)/2\n        y=(max(H[-52:])+min(L[-52:]))/2 if i>=51 else x\n        return 1 if a>b and c>max(x,y) else -1 if a<b and c<min(x,y) else 0\n\n\nclass XiaoDaily_Ichimoku(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 57,
+      "rejected": 0,
+      "shortBars": 395,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "d482840364cb22e3bca5dbe0bd4afd4507b0df8f9b768d7062a50c0ee578a6a8",
+          "directions": "c0fd6bd13827315c1e417044a54541887971b540ab6cd89aeb430760df351cb6"
+        },
+        "cycle": {
+          "fills": 91,
+          "rejected": 0,
+          "sha256": "a4d4f09dfae7fc0dbe49b0203348f5fda3573df8d4a25a04abf9cb73191e3594",
+          "directions": "f8ac88ef407b4e15dc87b2079ebc97a34e173a2320364f99e38b8d72b9aec301"
+        },
+        "shock": {
+          "fills": 93,
+          "rejected": 0,
+          "sha256": "efd0490fed1f5f4eedc1466bc7d12e1ebe3a00cf8c309b8bbd612d4c080e22cc",
+          "directions": "f9242464f9db7cfdc4d0756689d2ac70d934d30a4eec806c8cdf8d40aa7927a0"
+        }
+      }
+    }
+  ]
+}

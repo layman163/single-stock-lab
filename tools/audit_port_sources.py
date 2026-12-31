@@ -17,7 +17,7 @@ import import_daily28 as daily28
 import import_daily29 as daily29
 import import_daily30 as daily30
 import import_daily31 as daily31
-import import_daily33 as daily33
+import import_daily34 as daily34
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -84,7 +84,7 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
-    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily33.PROJECTS):
+    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily34.PROJECTS):
         parser.add_argument(owner, type=Path)
     parser.add_argument("ampyfin", type=Path)
     a = parser.parse_args()
@@ -105,7 +105,7 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily29.importer(owner)) for owner in daily29.PROJECTS),
             *((getattr(a, owner), daily30.importer(owner)) for owner in daily30.PROJECTS),
             *((getattr(a, owner), daily31.importer(owner)) for owner in daily31.PROJECTS),
-            *((getattr(a, owner), daily33.importer(owner)) for owner in daily33.PROJECTS),
+            *((getattr(a, owner), daily34.importer(owner)) for owner in daily34.PROJECTS),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),

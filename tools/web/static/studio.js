@@ -377,7 +377,7 @@ function item(label,i,fn,on=false){
   b.append(icon(i),el('span',label));return b;
 }
 let ossCatalog=null;
-const researchNotes=new Set(['SysStrat','QuantApp','StratPy','Falsify','TGTBT','WRG','Monagan','HuyQuant','Voleti','Xiao','XiaoResearch']);
+const researchNotes=new Set(['SysStrat','QuantApp','StratPy','Falsify','TGTBT','WRG','Monagan','HuyQuant','Voleti','Xiao','XiaoResearch','XiaoDaily']);
 const ossUsable=r=>r.status==='validated'||r.status==='no_trades';
 async function ossData(){
   if(ossCatalog)return ossCatalog;
