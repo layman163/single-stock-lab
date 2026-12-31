@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 365,
-    "validated": 270,
+    "total": 374,
+    "validated": 279,
     "noTrades": 43,
     "excluded": 52
   },
@@ -3696,6 +3696,18 @@
       "commit": "bb80be4a8e0bdd7afb8e50d46b4d8ef01af8c800",
       "license": "MPL-2.0",
       "scope": "Only explicitly licensed Pine bodies with matching attribution, excluding page text"
+    },
+    {
+      "repository": "https://github.com/askmike/gekko",
+      "commit": "ff5698f1ae6329bab5729f145c35a74161e82bac",
+      "license": "MIT",
+      "scope": "Reviewed advice rules with pinned indicator and configuration files"
+    },
+    {
+      "repository": "https://github.com/braverock/quantstrat",
+      "commit": "1114e4a1a8a3b68d2fb7a62b52d743cbc5e4b39f",
+      "license": "GPL-3.0-only",
+      "scope": "demo/macd.R only, per DESCRIPTION and file header"
     }
   ],
   "chunks": [
@@ -3766,6 +3778,14 @@
     {
       "file": "opensource-strategies-017.json",
       "sha256": "2a552244471882a70d995daf9f2131d4666117bbcec52f82071362b95d4c972d"
+    },
+    {
+      "file": "opensource-strategies-018.json",
+      "sha256": "1965f3c9d71636d1f5b2cfd030c05d74d226a25dd41a0dec75282dd829a3737a"
+    },
+    {
+      "file": "opensource-strategies-019.json",
+      "sha256": "138208b4b8110b35b078a9bf83272a3c41012edba1869ad8ead12721dd7d4766"
     }
   ]
 }

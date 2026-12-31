@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "eaff11653f0bc464",
+      "title": "quantstrat · 百分比 MACD 信号线过零",
+      "entry": "Quantstrat_SignalZero",
+      "path": "demo/macd.R",
+      "sourceUrl": "https://github.com/braverock/quantstrat/blob/1114e4a1a8a3b68d2fb7a62b52d743cbc5e4b39f/demo/macd.R",
+      "framework": "quantstrat",
+      "license": "GPL-3.0-only",
+      "note": "日线收盘价 12、26 根 EMA 的百分比差再做 9 根 EMA。信号线由非正转正买 100 股，由非负转负清仓。按 TTR 用首段均值初始化。工作台下一开盘撮合和费率，未复制 R 的默认成交价格、初始资金及数据调整。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/braverock/quantstrat/blob/1114e4a1a8a3b68d2fb7a62b52d743cbc5e4b39f/demo/macd.R\n# Copyright (c) 2009-2012 Peter Carl, Dirk Eddelbuettel, Brian G. Peterson, Jeffrey Ryan, and Joshua Ulrich\n# Modified for daily StockLab execution. GPL v3 in repository LICENSE. No warranty.\n\nimport backtrader as bt\n\nclass Quantstrat_SignalZero(bt.Strategy):\n    def __init__(self):\n        self.fast=self.slow=self.signal=None\n        self.percent=[]\n\n    def next(self):\n        d=self.data.close\n        if len(self)<12:\n            return\n        self.fast=sum(d.get(size=12))/12 if self.fast is None else 2/13*d[0]+11/13*self.fast\n        if len(self)<26:\n            return\n        self.slow=sum(d.get(size=26))/26 if self.slow is None else 2/27*d[0]+25/27*self.slow\n        pct=100*(self.fast/self.slow-1)\n        if self.signal is None:\n            self.percent.append(pct)\n            if len(self.percent)==9:\n                self.signal=sum(self.percent)/9\n            return\n        previous=self.signal\n        self.signal=.2*pct+.8*previous\n        if previous<=0 and self.signal>0:\n            self.buy(size=100)\n        elif previous>=0 and self.signal<0 and self.position:\n            self.close()\n",
+      "author": "Peter Carl, Dirk Eddelbuettel, Brian G. Peterson, Jeffrey Ryan, and Joshua Ulrich",
+      "sourceSha256": "258ccffddf4c37e7868950c870852909396c182369675d4abf37f024c386e968",
+      "sourceFiles": {
+        "DESCRIPTION": "4650b3fc81519b918ff72798366072ce782206a35ae5d555bfa01009b9043ed3",
+        "R/signals.R": "ba23be911aa3004768f8c02569554459439a57f17a5769995873495c7dec0043",
+        "R/ruleOrderProc.R": "8bbf32690aacf3fb11459b1a99f80509ea51fdd0405cc0f77975454623bebd48"
+      },
+      "fingerprint": "e78d545208d729b8ba51f84147814afb83c1af42a5e7f38dde808ffeb2791467",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "4e0bbe52b9ed937eef36ad4ddef12e2abe8b63872f03422a020b1b3ae19f37fc",
+          "directions": "f625f57eb025bcadb60652a05d839b1685876f9f1dec994551d5e4fdba0ae979"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "826f0ee8013687b11a2d62ed1dd7c08b43aecdafd45a0e7596c8ee5011c6457f",
+          "directions": "78cff19bf70fc73c91c5ee861374ebe88afbf916f4f1efab8ce59636d4e9328b"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "16aedc552557ee4b4138dee9ed259b6e863aaf7e6bd9a30cf3b0a734d2af307b",
+          "directions": "6950f592a047b7b5322a8ee014cd5d1456db725d0fa12cb02341c3e20943356c"
+        }
+      }
+    }
+  ]
+}

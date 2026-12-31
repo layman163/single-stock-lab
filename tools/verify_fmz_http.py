@@ -33,6 +33,12 @@ def check(conn, host):
         selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in HISTORY}
     if "--pending" in sys.argv:
         selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in PENDING}
+    if "--daily10" in sys.argv:
+        import import_gekko_signals as gekko
+        import import_quantstrat_signals as quantstrat
+
+        selected = {f"{gekko.REPO}/blob/{gekko.COMMIT}/strategies/{key}.js" for key in gekko.RULES}
+        selected.add(f"{quantstrat.REPO}/blob/{quantstrat.COMMIT}/demo/macd.R")
     remaining = selected.copy()
     for row in catalog["entries"]:
         path = row["sourceUrl"]

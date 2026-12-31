@@ -1,0 +1,416 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "0b2323d717860eb0",
+      "title": "Gekko · SMA 减双指数均线",
+      "entry": "Gekko_DEMA",
+      "path": "strategies/DEMA.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/DEMA.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "21 根 SMA 减 21 根 DEMA，严格高于 0.025 买入，低于 -0.025 退出。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/DEMA.js\n# Mike van Rossum, Paulovms | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_DEMA(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        def ema(key,x,n):\n            k=2/(n+1)\n            value=x*k+self.state.get(key,x)*(1-k)\n            self.state[key]=value\n            return value\n\n        inner=ema('inner',c,21)\n        delta=sum(d.close.get(size=min(len(self),21)))/min(len(self),21)-(2*inner-ema('outer',inner,21))\n        side=1 if delta>.025 else -1 if delta<-.025 else 0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==1 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "Mike van Rossum, Paulovms",
+      "sourceSha256": "c5f7e63386cac332de3569b4a967604c674202ece87d0b6752ed696f15971dae",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/DEMA.toml": "cc5e60afee3930496247225f1d9494f2d98c58d09e32ed3c2f6471cd279d30ae",
+        "strategies/indicators/DEMA.js": "adc3c4a848c82582f1297d26b6ae15dc686d1ffdfe1532b077a03b352461d478",
+        "strategies/indicators/EMA.js": "c8ff11a587b2f4d5198bcd8646b3d556aaa8d1f43f3e3c4cc2006e362efeae83",
+        "strategies/indicators/SMA.js": "591d05d9405c11cbc0286af906fc26c49147754f0a33aae7cd9aa6b9cb99cfac"
+      },
+      "fingerprint": "133c84bb5062dc822378bf35a7baea36056845d64d1b4d27e2ed0bf7db8d41b5",
+      "fills": 17,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "e7dd37c7e386ab529532dcb66699fccc940576d47f97d819baaacc0457e3f393",
+          "directions": "2184bc28f0ce410773431255a0d865c2c9220f8c53407bd765bc7c72bc144618"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "40c2685efd6cddb49c7f63cc1df12d5ab2768921ba5eea8c0a5fe77c1ee27405",
+          "directions": "81a6fde852933ed7255255a43c0d2de19aa37f11b926b23a8056c1bb8f5138c4"
+        },
+        "shock": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "b053fd784123cf41bfc3bce870cf4c203f70b155fe4323c20aa7baa36cfed7d1",
+          "directions": "7f418d8ded38caee77ca6cf48468c31c0153ee1669a215abe34c04ef0c322e53"
+        }
+      }
+    },
+    {
+      "id": "3d6bae5db28d841c",
+      "title": "Gekko · 百分比振荡持续确认",
+      "entry": "Gekko_PPO",
+      "path": "strategies/PPO.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/PPO.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "cykedev 的 PPO(12,26,9) 柱值超过 ±0.025 两次确认，中性日保留计数，反向重置。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/PPO.js\n# Christian Eiden (cykedev) | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_PPO(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        def ema(key,x,n):\n            k=2/(n+1)\n            value=x*k+self.state.get(key,x)*(1-k)\n            self.state[key]=value\n            return value\n\n        slow=ema('slow',c,26)\n        ppo=100*((ema('fast',c,12)-slow)/slow)\n        hist=ppo-ema('signal',ppo,9)\n\n        side=1 if hist>.025 else -1 if hist<-.025 else 0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==2 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "Christian Eiden (cykedev)",
+      "sourceSha256": "26116ba2b710dc8a4c9729d89ecf87c30c7b311fd6c14af0315a1b06fef243bb",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/PPO.toml": "d495c7f22fe03f1e0d3b02d58a194f69b2215ac7ed59d651b6b2bdd44b5443f2",
+        "strategies/indicators/PPO.js": "e30d55e30bddf200b813637f53681daeeb0fd24fc2ff60e2fa5e4a658158a286",
+        "strategies/indicators/EMA.js": "c8ff11a587b2f4d5198bcd8646b3d556aaa8d1f43f3e3c4cc2006e362efeae83"
+      },
+      "fingerprint": "e04f7720ba7a3b4e2f415f90f95483efaeecfa54b595bbfa1e85c2e5db564137",
+      "fills": 82,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "9c0fb7b59d85b9b25ed806760a1b7b2c90a7a40e671a69d8097e297290863aba",
+          "directions": "dd6f268fea93a561e6c737b57d34f0a9cb73d6a7a3455b1dd2fbd424301234ff"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "96788bc026903da4fd4c244a2d42b0846530e0c70afe313ea12bd7a96be9c5b0",
+          "directions": "1b911ee59b75cf62ff70abec901aa215e1f9bf16526f6ae2edb383508615399f"
+        },
+        "shock": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "f2061559482071e03b4bd9cf4024586c7eb12c90262ba8300e511fbcf416bfc1",
+          "directions": "6372bd068d8b9c182a12e06e18254ee7a6fc7e9419e2318ff22768e907c4bff1"
+        }
+      }
+    },
+    {
+      "id": "ca04122e7a3293ba",
+      "title": "Gekko · 双平滑动量回归",
+      "entry": "Gekko_TSI",
+      "path": "strategies/TSI.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/TSI.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "变动及绝对值分别用 25、13 根 EMA 串联平滑，TSI 低于 -25 买入，高于 25 退出。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/TSI.js\n# Niklas Buschmann | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_TSI(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        def ema(key,x,n):\n            k=2/(n+1)\n            value=x*k+self.state.get(key,x)*(1-k)\n            self.state[key]=value\n            return value\n\n        if len(self)<2:\n            return\n        diff=c-d.close[-1]\n        change=ema('outer',ema('inner',diff,25),13)\n        scale=ema('absouter',ema('absinner',abs(diff),25),13)\n        if not scale:\n            return\n        tsi=100*change/scale\n\n        side=1 if tsi< -25 else -1 if tsi>25 else 0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==1 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "Niklas Buschmann",
+      "sourceSha256": "735d8edb4d2258e9409c5e37f61a73b37626dc751464b4411b0830ba6cae33e5",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/TSI.toml": "b7907270c148b1e92266e9a5a95309e8b607154fa7b9da2190f725614f34b971",
+        "strategies/indicators/TSI.js": "704e3c82fe0ba01ebc4b851700981d49dd330b3af9f021e0d0b8fb017a617cc2",
+        "strategies/indicators/EMA.js": "c8ff11a587b2f4d5198bcd8646b3d556aaa8d1f43f3e3c4cc2006e362efeae83"
+      },
+      "fingerprint": "8951abb63273deffdb815721545446460577419daa707937b4a73aad254b3889",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "560090a157b810f36a6001653c3ac0c51286a7705c585aa2d634b2d04affddd3",
+          "directions": "b222b08f99d13bbd99652c91f9289e198a57eec9befc762673a011c0bb3da4bb"
+        },
+        "cycle": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "79735d2925c2f32869caaad7fe3dc9afc50b3545e9f4a120ef06f7c4a0426502",
+          "directions": "93b55c2ce349f2193910f4124b90f827b9c79400b172d3c3a594aba3157ca112"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "83a2eb9bdc13fa7e5bc02b29375c637afc4629411b758a9864d91190e240bcf1",
+          "directions": "4391ece217739d222d12cfbd699853e25cba9285b73e486b262a749d47e7b272"
+        }
+      }
+    },
+    {
+      "id": "c958526c5afb4cde",
+      "title": "Gekko · PPO 调节 TSI 阈值",
+      "entry": "Gekko_varPPO",
+      "path": "strategies/varPPO.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/varPPO.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "按 PPO(12,26,9) 柱值动态移动 TSI(25,13) 阈值，低于 -25+120×柱值买入，高于 25−120×柱值退出，重叠时买入优先。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/varPPO.js\n# Niklas Buschmann | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_varPPO(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        def ema(key,x,n):\n            k=2/(n+1)\n            value=x*k+self.state.get(key,x)*(1-k)\n            self.state[key]=value\n            return value\n\n        slow=ema('slow',c,26)\n        ppo=100*((ema('fast',c,12)-slow)/slow)\n        hist=ppo-ema('signal',ppo,9)\n\n        if len(self)<2:\n            return\n        diff=c-d.close[-1]\n        change=ema('outer',ema('inner',diff,25),13)\n        scale=ema('absouter',ema('absinner',abs(diff),25),13)\n        if not scale:\n            return\n        tsi=100*change/scale\n\n        side=1 if tsi< -25+120*hist else -1 if tsi>25-120*hist else 0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==1 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "Niklas Buschmann",
+      "sourceSha256": "a89f4d945eb81aea48340b0286f856847b35f2409a28e5a9ec552e4b1a16804b",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/varPPO.toml": "7e79d3d5049fd0109845e763879fe32ef7810ec9eb4a73440377a1f08a0402ff",
+        "strategies/indicators/PPO.js": "e30d55e30bddf200b813637f53681daeeb0fd24fc2ff60e2fa5e4a658158a286",
+        "strategies/indicators/TSI.js": "704e3c82fe0ba01ebc4b851700981d49dd330b3af9f021e0d0b8fb017a617cc2",
+        "strategies/indicators/EMA.js": "c8ff11a587b2f4d5198bcd8646b3d556aaa8d1f43f3e3c4cc2006e362efeae83",
+        "config/strategies/TSI.toml": "b7907270c148b1e92266e9a5a95309e8b607154fa7b9da2190f725614f34b971",
+        "config/strategies/PPO.toml": "d495c7f22fe03f1e0d3b02d58a194f69b2215ac7ed59d651b6b2bdd44b5443f2"
+      },
+      "fingerprint": "1999c8e682da980256e94b11cec16bba28c6b3fd89e3c2e56ebd06198a823343",
+      "fills": 35,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "9540f0b16d9bcd6d0f0542ad31e2e828d9385150abc0a76a6630039ca79c36a3",
+          "directions": "5f4ae60d7bfd5c9328ecdfb9eb2b00cc148f2fe923518629d7d93e5999939cbf"
+        },
+        "cycle": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "41962a069e99ec53fd6de7486512f03c590540bcfaf4d449d20e8b6789bb1541",
+          "directions": "6b2438e3a5cace099e00c5518fa69209233d16bdae6546a82049a9ceb63dea0d"
+        },
+        "shock": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "eb5bef9379a0fd2b5ed093b67fed4253cf63f2489cf0aee258cf252d47865cff",
+          "directions": "10fa7d49b64268403115ee07577af7ed57f110cef7ea1df09e30e5cb1eab9150"
+        }
+      }
+    },
+    {
+      "id": "f10cf13eca349bd0",
+      "title": "Gekko · 三均线错位退出",
+      "entry": "Gekko_TMA",
+      "path": "strategies/TMA.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/TMA.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "7、25、99 根 SMA 严格多头排列买入，两对相邻均线方向相反时退出。保留预热期的部分窗口。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/TMA.js\n# Benny Neugebauer | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_TMA(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        def mean(n):\n            size=min(n,len(self))\n            return sum(d.close.get(size=size))/size\n        a,b,z=mean(7),mean(25),mean(99)\n        side=1 if a>b>z else -1 if a<b>z or a>b<z else 0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==1 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "Benny Neugebauer",
+      "sourceSha256": "c4fa6c7eef1afd31f89849b421f2b0fc89c699710c2a542187d3680b6ee89113",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/TMA.toml": "3f3e878957eb6eab021cb399b78451579aadf33ecd6550321e8992e0d595dfd1",
+        "strategies/indicators/SMA.js": "591d05d9405c11cbc0286af906fc26c49147754f0a33aae7cd9aa6b9cb99cfac"
+      },
+      "fingerprint": "780b2ec0c41dade3082d6e32d94aa9a2a6bbeea4bc384ea7b58df049ed96c997",
+      "fills": 24,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "ba6b19f3e2b62dd76224400711773b3a295315c1febbcdf78026985d7adb4feb",
+          "directions": "6d21aeae5c9a2d1deb3a987b526176256c93a7f91682574abd3314a5e30dd077"
+        },
+        "cycle": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "ade1b1d37fe310b81eb33318bf80f7ac6a725a3e7015d8d5365b0eb817787cf5",
+          "directions": "b2d18bab48ac97f08b09172b2f704864926290c81f31e0a8039ea2b9dd283ec6"
+        },
+        "shock": {
+          "fills": 14,
+          "rejected": 0,
+          "sha256": "fc57d4fca09ffc6aba2ef62273f26327b4e0c83f4f0d07b7a7a3211aa171491d",
+          "directions": "e7f8922e64afad815ba0857783b6807fa47e41e91a9c02ee5300883f03baf457"
+        }
+      }
+    },
+    {
+      "id": "c7bbfba961633898",
+      "title": "Gekko · 典型价偏离回归",
+      "entry": "Gekko_CCI",
+      "path": "strategies/CCI.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/CCI.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "90 根典型价均值与平均绝对偏差，CCI 不高于 -100 买入，不低于 100 退出。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/CCI.js\n# consp | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_CCI(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        self.window=(self.window+[(d.high[0]+c+d.low[0])/3])[-90:]\n        if len(self.window)<90:\n            return\n        mean=sum(self.window)/90\n        dev=sum(abs(x-mean) for x in self.window)/90\n        if not dev:\n            return\n        cci=(self.window[-1]-mean)/(.015*dev)\n        side=1 if cci<=-100 else -1 if cci>=100 else 0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==1 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "consp",
+      "sourceSha256": "915d92b2d5be34f3a1d4ffa0bfc272fe54c97d9d6c873b6b5d1b5494f5b31d2c",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/CCI.toml": "ba477b8ae37576e2eba9c9df94594112e801a71a58cd285bac67f4c6361c1ee0",
+        "strategies/indicators/CCI.js": "66f4cdd3ebd594b929b384098f6ef886b18c37ebce15f9c7e26190ba9a89d714"
+      },
+      "fingerprint": "c53d9d730cf29a0831b256fb9f3c801d29286c7faa47c00e7e040a7ad539f449",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "3db5b7096814a0e7467a3317da0c85345a7f6c28dd57322af12028f0d2faa622",
+          "directions": "c301a64181bd631f2deb639c3daea384ce5a60a717a1d999354e9c67c7d38513"
+        },
+        "cycle": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "5cbe3d39d80b9dfd76375c242cee4d7f363719593aed3e777d73a8607965a36b",
+          "directions": "c859d6cd638c7ec6a913e3ff315457602e76d75d7bf50c2b89fc0deb44c70fda"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "3885cdc345ecbd5a799e67a4fe7b16b87b9230576858ac50bbc35cd6b1dc3546",
+          "directions": "08db7387e5c126e08ac38d3d72fbabf0342eac634181e95a7941fcda3d7ca3b8"
+        }
+      }
+    },
+    {
+      "id": "8b3ebbf22501b021",
+      "title": "Gekko · 连续随机强弱极值",
+      "entry": "Gekko_StochRSI",
+      "path": "strategies/StochRSI.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/StochRSI.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "SamThomp、askmike 的 3 根 Wilder RSI 在 3 根内归一化，连续三次低于 20 买入或高于 80 退出，中性重置。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/StochRSI.js\n# Samuel Thompson (SamThomp), askmike | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_StochRSI(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        if len(self)<2:\n            return\n        diff=c-d.close[-1]\n        for key,v in [('gain',max(diff,0)),('loss',max(-diff,0))]:\n            total=self.state.get(key,0)\n            self.state[key]=total+v if len(self)<4 else (total+v)/3 if len(self)==4 else (2*total+v)/3\n        u,l=self.state['gain'],self.state['loss']\n        rsi=100-100/(1+u/l) if l else 100 if u else 0\n        self.window=(self.window+[rsi])[-3:]\n        lo,hi=min(self.window),max(self.window)\n        value=(rsi-lo)/(hi-lo)*100 if hi>lo else 50\n        side=1 if value<20 else -1 if value>80 else 0\n        if not side:\n            self.count=0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==3 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "Samuel Thompson (SamThomp), askmike",
+      "sourceSha256": "288a8596504a1f09e3a9e6db39308f30c158671e4a0a71b9642ec53cfaa4fd32",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/StochRSI.toml": "cbcd370dd7b8c90dccbf8ef258aec9f1152bb31a7fbd77a2e0e8827cfe1517b8",
+        "strategies/indicators/RSI.js": "e9f144c42e86e7af2e1a85e4cca5971c048c1c263f2151015efa9693f36288d8",
+        "strategies/indicators/SMMA.js": "91d8f3bde523e6fa32f396fa20c6e206a19c943d929157e95acfb743672f95a2",
+        "strategies/indicators/SMA.js": "591d05d9405c11cbc0286af906fc26c49147754f0a33aae7cd9aa6b9cb99cfac"
+      },
+      "fingerprint": "aaaafe2ffed1f91ebd2a1ca3ee0bc51792a274ca6712fdc002a80441295a8abe",
+      "fills": 147,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 44,
+          "rejected": 0,
+          "sha256": "e847c7578c961f9f1242fd98f6af202c5b01a2bc63f957fea52c4cb3b54dd3ef",
+          "directions": "15b61a8537ca1c13a23341c702f003290351747d5c92f9d0928e35220abd453d"
+        },
+        "cycle": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "c307e50fbe9ce66b1923c8d11eaeda22bbbdc97f4c909bb3f6b4dad2355bad5f",
+          "directions": "0aaef7cc94f40c7acf67cef85282a0ab04ff567b935c2cf5a7548d25f1a55a20"
+        },
+        "shock": {
+          "fills": 65,
+          "rejected": 0,
+          "sha256": "c56257aa4944d1a9d30d5a58691ad02adc8630bb42c08e870759681e178f41c8",
+          "directions": "90961e266e3b956319bb9fc52c95625e26521b638815269e251201ce63dac746"
+        }
+      }
+    },
+    {
+      "id": "ab1559c60b0b9245",
+      "title": "Gekko · 多周期买压回归",
+      "entry": "Gekko_UO",
+      "path": "strategies/UO.js",
+      "sourceUrl": "https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/UO.js",
+      "framework": "Gekko",
+      "license": "MIT",
+      "note": "买压与真实范围按 7、14、28 根分别求比，以 4、2、1 加权。低于 30 买入，高于 70 退出，首次前收按原实现取零。 仅移植 Gekko 方向建议。原 60 分钟改为单股日线，自第 25 根检查。long 买入一股，short 平仓，次日开盘按平台费率撮合。未模拟交易所、原钱包或滑点，收益不可对比。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/askmike/gekko/blob/ff5698f1ae6329bab5729f145c35a74161e82bac/strategies/UO.js\n# Niklas Buschmann | Daily advice port, one share at next open.\n# The MIT License (MIT)\n\n# Copyright (c) 2014-2017 Mike van Rossum mike [at] mvr.me\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\nimport backtrader as bt\n\nclass Gekko_UO(bt.Strategy):\n    def __init__(self):\n        self.window=[]\n        self.state={}\n        self.count=self.last=self.advised=0\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        prev=d.close[-1] if len(self)>1 else 0\n        low=min(prev,d.low[0])\n        self.window=(self.window+[(c-low,max(prev,d.high[0])-low)])[-28:]\n        def ratio(n):\n            values=self.window[-n:]\n            width=sum(x[1] for x in values)\n            return sum(x[0] for x in values)/width if width else None\n        a,b,z=ratio(7),ratio(14),ratio(28)\n        if a is None or b is None or z is None:\n            return\n        value=100*(4*a+2*b+z)/7\n        side=1 if value<30 else -1 if value>70 else 0\n\n        if len(self)<25 or not side:\n            return\n        self.count=self.count+1 if side==self.last else 1\n        self.last=side\n        if self.count==1 and side!=self.advised:\n            self.advised=side\n            if side==1 and not self.position:\n                self.buy(size=1)\n            elif side==-1 and self.position:\n                self.close()\n",
+      "author": "Niklas Buschmann",
+      "sourceSha256": "7b3a866d2066dae7d5abb096f583298297e49d075569ee17bc40c6c20fb0fc9f",
+      "sourceFiles": {
+        "LICENSE": "6ead04e170c9d6325009cb6bb1e747031ec75658ca4d30a49d953753efa8d8e5",
+        "config/plugins/paperTrader.toml": "71e6240b7e397bb24ef54e67561ebb59d30db2f98befe252c90aeb7decda02fc",
+        "plugins/paperTrader/paperTrader.js": "2f8804cb565bfc655a249061c4a7603ed54954ab90fb5ed6890a1b3f26cce330",
+        "plugins/tradingAdvisor/baseTradingMethod.js": "afce47251907fa404eb4e81e4069f38a748e6ddaa292f836113bab977720b973",
+        "config/plugins/tradingAdvisor.toml": "06652274eb124b26d6fec2ad03be0cb86001780e1eab249b0d295fe61f6b5bb6",
+        "config/strategies/UO.toml": "97ffec44b9aa2644e71c79a11ef772e8c72854099a927e2b73f579ef226cef09",
+        "strategies/indicators/UO.js": "5d2423dc937ae7c28c60618b82970b078dc8fc4db6349774af472aed40ad3811",
+        "strategies/indicators/SMA.js": "591d05d9405c11cbc0286af906fc26c49147754f0a33aae7cd9aa6b9cb99cfac"
+      },
+      "fingerprint": "df36854eb5bbb397f8f7b461e834529e73de923c14731a261438281107e4586e",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "30fcbd85f18dcda25b3ca889698ac7238daa734696c78161b627d5b4d5efe236",
+          "directions": "7190204f08cc12706e0054e719ea098304937892d820a57b459b39a103527671"
+        },
+        "cycle": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "f247f3252d116468af7b0a8207a1b3d3cf74c08cdd44c6b7c5904cf1afd5edfb",
+          "directions": "d5a766b3bf0fa1a6f670152587709a5d6cc6c4a88c9c2ad2076cfd0959eafccf"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "3d1bc56b32df48fff929e0e517bf1bf83513f8045042a1642278560db316084b",
+          "directions": "543d6d113ecd27be45470a3daabe95e120b037b485509b9c4524b66a9af7daee"
+        }
+      }
+    }
+  ]
+}

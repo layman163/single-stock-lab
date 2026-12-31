@@ -1,0 +1,85 @@
+// Exercise the workbench links and isolated Studio runs using only local demo data.
+const { chromium } = require("playwright"),
+  { spawn } = require("child_process"),
+  assert = require("assert/strict");
+const s = spawn(
+  process.env.PYTHON || "python",
+  [
+    "-c",
+    'import server,tempfile\nwith tempfile.TemporaryDirectory() as d, server.ThreadingHTTPServer(("127.0.0.1",0),server.Handler) as h:\n h.hub_root=d; print(h.server_port,flush=True); h.serve_forever()',
+  ],
+  { env: { ...process.env, PYTHONPATH: "tools/web" } },
+);
+s.stderr.pipe(process.stderr);
+let started = false;
+s.once("exit", () => {
+  if (!started) process.exitCode = 1;
+});
+s.stdout.once("data", async (port) => {
+  started = true;
+  let b;
+  try {
+    const url = "http://127.0.0.1:" + String(port).trim();
+    b = await chromium.launch({
+      executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+    });
+    const ctx = await b.newContext();
+    await ctx.route("**/*", (r) =>
+      new URL(r.request().url()).origin === url ? r.continue() : r.abort(),
+    );
+    const p = await ctx.newPage();
+    ctx.on("weberror", (e) => {
+      console.error(e.error().message);
+      process.exitCode = 1;
+    });
+    await p.goto(url);
+    await p.click("#libTab");
+    await p.click('[data-cat="开源策略"]');
+    await p.waitForSelector('#cards a[href*="opensource="]');
+    const data = await (
+      await p.request.get(url + "/opensource-strategies.json")
+    ).json();
+    const selected = data.entries.filter((r) =>
+      ["Gekko", "quantstrat"].includes(r.framework),
+    );
+    assert.equal(selected.length, 9);
+    for (const r of selected) {
+      await p.fill("#search", r.entry);
+      const anchor = p.locator('#cards a[href*="' + r.id + '"]');
+      const u = new URL(await anchor.getAttribute("href"), url);
+      assert.equal(u.origin, url);
+      assert.equal(u.pathname, "/studio");
+      const q = await ctx.newPage();
+      try {
+        await q.goto(u.href);
+        await q.waitForFunction(
+          (x) => document.querySelector("#entry").value === x,
+          r.entry,
+        );
+        await q.selectOption("#source", "demo");
+        await q.click('#range [data-years="0"]');
+        const reply = q.waitForResponse(
+          (res) =>
+            res.url().endsWith("/api/studio") &&
+            res.request().postDataJSON().action === "run",
+        );
+        await q.click("#run");
+        const response = await reply;
+        assert.equal(response.status(), 200);
+        const result = await response.json();
+        assert.equal(result.fills.length, r.fills);
+        assert.equal(result.rows.length, 1005);
+        console.log(r.entry, result.fills.length);
+      } finally {
+        await q.close();
+      }
+    }
+    console.log("9/9 Chromium OK");
+  } catch (e) {
+    console.error(e);
+    process.exitCode = 1;
+  } finally {
+    if (b) await b.close();
+    s.kill();
+  }
+});

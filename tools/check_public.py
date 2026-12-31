@@ -27,6 +27,7 @@ ROOT_FILES = {
     "tools/web/static/studio.html",
     "tools/verify_strategy_hub.cjs",
     "tools/verify_hub_remote.cjs",
+    "tools/verify_daily_ui.cjs",
     "tools/web/static/dependencies.js",
     "tools/web/static/hub.html",
     "tools/web/static/hub.css",
