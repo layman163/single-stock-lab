@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 567,
-    "validated": 449,
-    "noTrades": 66,
+    "total": 572,
+    "validated": 453,
+    "noTrades": 67,
     "excluded": 52
   },
   "verification": {
@@ -3906,6 +3906,18 @@
       "commit": "e05304006d3805f941d5f1033135730287b447e6",
       "license": "Apache-2.0",
       "scope": "Constverum · Quantdom daily signals"
+    },
+    {
+      "repository": "https://github.com/EternaHybridExchange/tradingview-strategies",
+      "commit": "882564096838e7a449d4666dd9f8771891b293ae",
+      "license": "MIT",
+      "scope": "Eterna Hybrid Exchange · Eterna daily signals"
+    },
+    {
+      "repository": "https://github.com/carlosrtarque-arch/spy-volatility-targeting",
+      "commit": "d3116ae320a240136b2c1be2f75d1ccb8dbd14a3",
+      "license": "MIT",
+      "scope": "Carlos del Río Tarque · EwmaVT daily signals"
     }
   ],
   "chunks": [
@@ -4044,6 +4056,10 @@
     {
       "file": "opensource-strategies-034.json",
       "sha256": "4793d781345622a3ce220512bc67ffe4e06bceb66528dce7996a8c39c5e8f18b"
+    },
+    {
+      "file": "opensource-strategies-035.json",
+      "sha256": "1d04bfcd90c952b5466d21e614015092490d02995e81f634fd68c4163830bf52"
     }
   ]
 }
