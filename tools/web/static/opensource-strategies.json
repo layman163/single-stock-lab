@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 374,
-    "validated": 279,
-    "noTrades": 43,
+    "total": 388,
+    "validated": 291,
+    "noTrades": 45,
     "excluded": 52
   },
   "verification": {
@@ -3708,6 +3708,18 @@
       "commit": "1114e4a1a8a3b68d2fb7a62b52d743cbc5e4b39f",
       "license": "GPL-3.0-only",
       "scope": "demo/macd.R only, per DESCRIPTION and file header"
+    },
+    {
+      "repository": "https://github.com/charliedream1/ai_quant_trade",
+      "commit": "a74136f52631936665865433f4e5e785c4ddb3ed",
+      "license": "Apache-2.0",
+      "scope": "Reviewed daily orders and directional signals"
+    },
+    {
+      "repository": "https://github.com/bbeale/py-trade-signal",
+      "commit": "d43fc119a223b3bba301c66c640bf689996b2754",
+      "license": "MIT",
+      "scope": "Reviewed single-frame buy/sell signals"
     }
   ],
   "chunks": [
@@ -3786,6 +3798,10 @@
     {
       "file": "opensource-strategies-019.json",
       "sha256": "138208b4b8110b35b078a9bf83272a3c41012edba1869ad8ead12721dd7d4766"
+    },
+    {
+      "file": "opensource-strategies-020.json",
+      "sha256": "94e0126595ef7d31afc82117cf18df09147570d54f9c29c4391f179ad301f131"
     }
   ]
 }

@@ -11,6 +11,7 @@ import import_gekko_signals
 import import_pine_archive
 import import_pine_signals
 import import_quantstrat_signals
+import import_research_signals as research
 import import_ta4j_signals
 import import_vnpy_signals
 
@@ -63,6 +64,8 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("gekko", type=Path)
     parser.add_argument("quantstrat", type=Path)
+    parser.add_argument("ai", type=Path)
+    parser.add_argument("pts", type=Path)
     a = parser.parse_args()
     rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
     total = sum(
@@ -75,6 +78,8 @@ if __name__ == "__main__":
             (a.archive, import_pine_archive),
             (a.gekko, import_gekko_signals),
             (a.quantstrat, import_quantstrat_signals),
+            (a.ai, research.importer(research.AI)),
+            (a.pts, research.importer(research.PTS)),
         )
     )
     if total != len(rows) or total == 0:

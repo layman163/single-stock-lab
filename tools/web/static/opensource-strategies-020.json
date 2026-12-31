@@ -1,0 +1,626 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "6ea2af61fa9a62a3",
+      "title": "ai_quant_trade · 放量收盘突破",
+      "entry": "AQT_VolumeHigh",
+      "path": "egs/examples/strategy_examples/momentum_volume_breakout_strategy.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/momentum_volume_breakout_strategy.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "收盘突破此前 20 根最高收盘且成交量至少为前期均量 1.2 倍买入，跌破含当日的 5 日均线清仓。 保留原 100 股买单、不重复加仓、数量为零的卖单清仓。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "src/engine/backtest/engines.py": "75bc5782f373a5e5a405ead0afe6c14e67c1dceab17e6224c6a5518e766a41a7"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/momentum_volume_breakout_strategy.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_VolumeHigh(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n<=20:\n            return\n        enter=c>max(d.close.get(ago=-1,size=20)) and v>=sum(d.volume.get(ago=-1,size=20))/20*1.2\n        leave=c<sum(d.close.get(size=5))/5\n\n        if enter and not self.position:\n            self.buy(size=100)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "181d3ff485debdaa227d42f3f2961e984d9029f2d05af0a19816f58d6898844b",
+      "fingerprint": "09009a8bd98fed635acb409ff6c0cf30181b1f304faea21e958182c9e2ef9d8c",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "811cbea53664e1f69e3b2c46b2eccefa2ab2ce70addf21224974d5453d0b47c6",
+          "directions": "622521b3a2e70b7802590061f1f0407a2c2e3323df61f88a1ebe4250cb6576c5"
+        },
+        "cycle": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "30883b8b50dfb611698bc461b0689b3c709cecb8b1f33d4b18290107bf42b72f",
+          "directions": "93723df57f02b64c51683c92796b3107da69d733b67103f286615fdec6ea5696"
+        },
+        "shock": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "fe00675de8442047976ee2dd58ed90ed1148fb35bd71d17ff51881106b1735e4",
+          "directions": "034043f4fd636dcf3c5d5536293413d3da55489edb9e6e1a646351586972def0"
+        }
+      }
+    },
+    {
+      "id": "842fefcb681e5af7",
+      "title": "ai_quant_trade · 上轨突破中轨退出",
+      "entry": "AQT_UpperBand",
+      "path": "egs/examples/strategy_examples/bollinger_breakout_strategy.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/bollinger_breakout_strategy.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "20 根含当日的总体标准差，收盘高于均值加两倍标准差买入，低于均值退出。 保留原 100 股买单、不重复加仓、数量为零的卖单清仓。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "src/engine/backtest/engines.py": "75bc5782f373a5e5a405ead0afe6c14e67c1dceab17e6224c6a5518e766a41a7"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/bollinger_breakout_strategy.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_UpperBand(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n<20:\n            return\n        xs=d.close.get(size=20)\n        mean=sum(xs)/20\n        enter=c>mean+2*(sum((x-mean)**2 for x in xs)/20)**.5\n        leave=c<mean\n\n        if enter and not self.position:\n            self.buy(size=100)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "97e5e2ccb997c0cbbe8308bbd3779934b90aee520170c3fc37b94de0f2443353",
+      "fingerprint": "c4ad2bdcd156d865b50afe06fd2bf899b341ff8b6d3716a902d6e2ff92a367e0",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "3d5ed1f221091483922cd723441685a15e3cb5b733cd369350879a13bc205047",
+          "directions": "e909d4a3cf4896576ad79fd8ad75d86783f76a1cb114970361d78d38c1f91b64"
+        },
+        "cycle": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "895fbc578b363ccf912317099ea2c665db2b54bfe9ee28ad24e004169ca88a69",
+          "directions": "064a4dfc57364c43febca1bf9e2f04bcadf8149864077f78941a5198a8353dd3"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "a842ad0b262fbd23341b81c67441a78be37e3aafafd299cf33bc1a1774478b38",
+          "directions": "fc9ced820acb98914cf29ee8d2866f779b45d9c4a8c2cff4466c21009c4c0d68"
+        }
+      }
+    },
+    {
+      "id": "3276ba2a93865e5f",
+      "title": "ai_quant_trade · 简单均线差与信号线交叉",
+      "entry": "AQT_SimpleDif",
+      "path": "egs/examples/strategy_examples/macd_trend_strategy.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/macd_trend_strategy.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "12 和 26 根简单均线差与其 9 根均值比较。第 35 根记录初始关系，严格上穿买入，转为小于等于时退出。 保留原 100 股买单、不重复加仓、数量为零的卖单清仓。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "src/engine/backtest/engines.py": "75bc5782f373a5e5a405ead0afe6c14e67c1dceab17e6224c6a5518e766a41a7"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/macd_trend_strategy.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_SimpleDif(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n<35:\n            return\n        def average(width,ago):\n            return sum(d.close.get(size=width,ago=-ago))/width\n        values=[average(12,i)-average(26,i) for i in range(9)]\n        above=values[0]>sum(values)/9\n        prior=self.memo.get('above',above)\n        self.memo['above']=above\n        enter=above and not prior\n        leave=not above and prior\n\n        if enter and not self.position:\n            self.buy(size=100)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "c6b1e94d99a40e27b2b10993e72814655d83ecb2d64d7834faed822e1ff2c1a9",
+      "fingerprint": "e6419ec8e19268d748b16c31b2a20685134c0ae9e6bac2721979ae1659160bfc",
+      "fills": 52,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "1b2a4164fb6d833358e82ba8a0fb5857e66dddc50fe1c8ba419147c9a8e767b4",
+          "directions": "ba75840fa79ea85ae9c7f36bd8b7e8654045bbd9830888e93ad017365b609f1c"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "0b2c94af446801e326d07d3892248ab02649f057dcb91d9e08806661eaf7362e",
+          "directions": "67e540773592b8cb773a31a80e10102773dec7539e9563cfa543d8b4dd0e9901"
+        },
+        "shock": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "488fe1ad7a6be2f7743cb3b83dc9754eb564753fed1abca5711f660a4756a18e",
+          "directions": "c1bf3cfb21ea418a724b4cc091f2f9f05146dc4856a78cc5de805fd2c9a37b3f"
+        }
+      }
+    },
+    {
+      "id": "bdc0da6e9e5e508c",
+      "title": "ai_quant_trade · 滚动涨跌幅强弱回归",
+      "entry": "AQT_SimpleStrength",
+      "path": "egs/examples/strategy_examples/rsi_mean_reversion_strategy.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/rsi_mean_reversion_strategy.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "近 14 次价格变化的简单平均涨跌比，零损失取 100。强弱值不高于 30 买入，不低于 70 清仓。 保留原 100 股买单、不重复加仓、数量为零的卖单清仓。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "src/engine/backtest/engines.py": "75bc5782f373a5e5a405ead0afe6c14e67c1dceab17e6224c6a5518e766a41a7"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/rsi_mean_reversion_strategy.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_SimpleStrength(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n<=14:\n            return\n        xs=d.close.get(size=15)\n        changes=[xs[i+1]-xs[i] for i in range(14)]\n        u=sum(max(x,0) for x in changes)/14\n        loss=sum(max(-x,0) for x in changes)/14\n        r=100-100/(1+u/loss) if loss else 100\n        enter=r<=30\n        leave=r>=70\n\n        if enter and not self.position:\n            self.buy(size=100)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "3c25f5d032f9afd0a557ae993a91bd1f2e30f33cb74141fa97ce31636bf0373b",
+      "fingerprint": "afb21d0d89071b25a63192257f8c93619c65ead0d1683596182110e754699c60",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "a06d335f4d6c9787bf4f48e809aee418cda061b82b50308d1a6a88db221e397a",
+          "directions": "d73c919be8419114ac927e86109be1b1c8a9a9cf41e99330f45951eb2eb2115a"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "c69a3bb1e51819ef7903bb20851f866b92379234d43ac9db2bac0677bff7a178",
+          "directions": "16aa6ef285d7d866fe600aa86d5fc6301e38450e52bd439b780ebdd4c927c20b"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "743386a7e9d9079c15c7d123ef967b420a0ae2a32912f1aee9890334533c4d0e",
+          "directions": "0b022b6490290b5a33944bd622cb9cc9c6c16fe0d62fbfd7481b2e64f5622835"
+        }
+      }
+    },
+    {
+      "id": "b70cd4f809470a58",
+      "title": "ai_quant_trade · 延迟趋势定期决策",
+      "entry": "AQT_DelayedTrend",
+      "path": "egs/examples/strategy_examples/etf_trend_allocation_strategy.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/etf_trend_allocation_strategy.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "原 ETF 规则独立应用于单股。每第 20 根以昨日收盘与更早的 60 根均值比较，大于等于买入，否则清仓，保留一日延迟。 保留原 100 股买单、不重复加仓、数量为零的卖单清仓。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "src/engine/backtest/engines.py": "75bc5782f373a5e5a405ead0afe6c14e67c1dceab17e6224c6a5518e766a41a7"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs/examples/strategy_examples/etf_trend_allocation_strategy.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_DelayedTrend(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n%20 or n<=61:\n            return\n        enter=d.close[-1]>=sum(d.close.get(size=60,ago=-2))/60\n        leave=not enter\n\n        if enter and not self.position:\n            self.buy(size=100)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "4e78705fbbb46a251749428d439a38452358746b389b1297e5aed63e1b68d8c0",
+      "fingerprint": "729f9f45de6b0481f0721ce409891fce2e38940087230fc1f97f67528d1ca6fe",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "0fcf3907e938b0ea8ba43f2b82855869ba73640435b4e66fbf2f6645c6165b10",
+          "directions": "3973766be5a572f5e17533cd3dd2abcf9ce8832a3a0fa378c30c9580a3cb357d"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "9521d4bc598728de93f92c45c9a08cdbaaa32c874bc162edec71e3d1e2740245",
+          "directions": "065a6ffb9baa8c0c6154a8c20887b8b484bb750c61aff6cfcf0be36035818ebe"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "3f6e75f68e684d89854958bd5fea38ccac817441eb2876c94be9ba068faa7748",
+          "directions": "992936682c14f3a5b7d551f1af618f20e7f897374d636745c71a8e439d962753"
+        }
+      }
+    },
+    {
+      "id": "0dbb73418bf1f15c",
+      "title": "ai_quant_trade · 云带双重确认",
+      "entry": "AQT_CloudCross",
+      "path": "egs_skill/vibe_trading_skills/ichimoku/example_signal_engine.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/ichimoku/example_signal_engine.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "9 与 26 根通道中值交叉，要求价格在云带外且云带方向一致。云带两线均引用 26 根之前的值。 仅移植原方向信号。平台将正负方向映射为目标多空各一股，观望不下单。未模拟融券限制及借券成本。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/ichimoku/example_signal_engine.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_CloudCross(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n<78:\n            return\n        def mid(width,offset):\n            return (max(d.high.get(size=width,ago=-offset))+min(d.low.get(size=width,ago=-offset)))/2\n        a=(mid(9,26)+mid(26,26))/2\n        b=mid(52,26)\n        gap=mid(9,0)-mid(26,0)\n        prior=mid(9,1)-mid(26,1)\n        enter=gap>0 and prior<=0 and c>a>b\n        leave=gap<0 and prior>=0 and c<a<b\n\n        side=1 if enter else -1 if leave else 0\n        if side and self.position.size!=side:\n            self.order_target_size(target=side)\n",
+      "sourceSha256": "18313c0e3c034f683b752552c64d6752b615a230261b0a61d81ea238057040e2",
+      "fingerprint": "c69681cf098e6ddbc806029e9110e50ea846e4e220f7467a59a1f1163e181ae7",
+      "fills": 2,
+      "rejected": 0,
+      "shortBars": 271,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "1260a54b5a9b94a163f319770d54200bff51d7e204701f9b47966cdcdaaea214",
+          "directions": "4356e5cb9411096d3a1ffa84945597f4b11ac26c79c7c9b36455df40a0e97ba4"
+        },
+        "cycle": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "e8a29d8ee2157229c7c15d4777c9e09dc24c24a86eba2c3da7c6aa47e379e8c9",
+          "directions": "c671a115c7bd8e079168893d7c3b057a159fa0b6e1fc9f38335c4c78e650980c"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "4f6030997d6a0b04f154b454bc249c1a37fd92560ef112c6277a3c7670196c48",
+          "directions": "b5550ad6cacdfe01fb844ac98ce419fc6c46d816d518c675ac6fe258942ea857"
+        }
+      }
+    },
+    {
+      "id": "264901f8c393a8bf",
+      "title": "ai_quant_trade · 跨年季节方向",
+      "entry": "AQT_Seasonal",
+      "path": "egs_skill/vibe_trading_skills/seasonal/example_signal_engine.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/seasonal/example_signal_engine.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "按日线月份，11 至次年 3 月多，5 至 9 月空，4 和 10 月无新指令。原默认不启用星期过滤。 仅移植原方向信号。平台将正负方向映射为目标多空各一股，观望不下单。未模拟融券限制及借券成本。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/seasonal/example_signal_engine.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_Seasonal(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        month=d.datetime.date(0).month\n        enter=month in (11,12,1,2,3)\n        leave=5<=month<=9\n\n        side=1 if enter else -1 if leave else 0\n        if side and self.position.size!=side:\n            self.order_target_size(target=side)\n",
+      "sourceSha256": "cec0da168c5c8fa494eaed8ef20e3d0cf5bf04fe39526b38b2a26b9429bf3dfa",
+      "fingerprint": "6237a2e8c52e3f18b9314d49e5104cbebdcada0c24dda0e464fdfcbb0f30e09f",
+      "fills": 9,
+      "rejected": 0,
+      "shortBars": 510,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "934285110c44d1756aa215e45182908d76aea4e31406551f29b13044223d779e",
+          "directions": "b10cfa35fa337160e125a906188e2af619a6c61c63f894e5ec175ae8f528c1cc"
+        },
+        "cycle": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "a0dbb18312cb007e80cb9e694a7ca7407fcb09694cb83143d4b2ddce720a89d6",
+          "directions": "b10cfa35fa337160e125a906188e2af619a6c61c63f894e5ec175ae8f528c1cc"
+        },
+        "shock": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "7ffe6e9761169fee5fac0bf609a79baec5cd1b74cabd509ece36b6be45cf6e67",
+          "directions": "b10cfa35fa337160e125a906188e2af619a6c61c63f894e5ec175ae8f528c1cc"
+        }
+      }
+    },
+    {
+      "id": "fbbd4e212e4452ac",
+      "title": "ai_quant_trade · 历史波动率分位",
+      "entry": "AQT_VolRank",
+      "path": "egs_skill/vibe_trading_skills/volatility/example_signal_engine.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/volatility/example_signal_engine.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "20 根简单收益率样本标准差年化，在最近 120 个波动率中按平均秩排名，低于 20% 多，高于 80% 空。 仅移植原方向信号。平台将正负方向映射为目标多空各一股，观望不下单。未模拟融券限制及借券成本。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/volatility/example_signal_engine.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_VolRank(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n<=20:\n            return\n        prices=d.close.get(size=21)\n        changes=[prices[i+1]/prices[i]-1 for i in range(20)]\n        mean=sum(changes)/20\n        hv=(sum((x-mean)**2 for x in changes)/19*252)**.5\n        self.window=(self.window+[hv])[-120:]\n        if len(self.window)<120:\n            return\n        rank=sum(x<hv for x in self.window)+(1+sum(x==hv for x in self.window))/2\n        enter=rank<24\n        leave=rank>96\n\n        side=1 if enter else -1 if leave else 0\n        if side and self.position.size!=side:\n            self.order_target_size(target=side)\n",
+      "sourceSha256": "b9d5d52fd4a2afdaa9a30dbab0e29a95feea22d5b5d8b97c381b72dc8b37a0bb",
+      "fingerprint": "6722a9af0d45a514e04ace463ffdcdbd3d731040bf6874bbb5596131c8081139",
+      "fills": 106,
+      "rejected": 0,
+      "shortBars": 475,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "8c01c16467d905adc9f7252a060592686caca4172501ef079a1a505077fa6db2",
+          "directions": "a30c5ac6072e014a4e7548aa4f5441288b9176267bd25c9c949b761a0a9dec25"
+        },
+        "cycle": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "e696181035025f77682d23925ea04abc48929b091150cf324baca0b0c841bfa6",
+          "directions": "ad2c561b261d3decc7dafd34f5b9f2a3a430509bda11158dc03851d059b2ce86"
+        },
+        "shock": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "1ac1ce6add6dbc86824c2c4706118b0d5b7e062d80fb0e54cfcb18ef43cb1746",
+          "directions": "05e6c6b8c32a7d1e3f5015085ab84625b2d8e6da778bcc521c4ac27d3be7c0a5"
+        }
+      }
+    },
+    {
+      "id": "66d2bea43e9718a1",
+      "title": "ai_quant_trade · 趋势与超跌双路径量能确认",
+      "entry": "AQT_TrendVolume",
+      "path": "egs_skill/vibe_trading_skills/technical-basic/example_signal_engine.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/technical-basic/example_signal_engine.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "12/26 EMA 加 ADX 趋势或 20 根布林带加 14 根强弱反转，OBV 对 20 根均值确认并排除相反极端。 仅移植原方向信号。平台将正负方向映射为目标多空各一股，观望不下单。未模拟融券限制及借券成本。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/technical-basic/example_signal_engine.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_TrendVolume(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        def ew(key,x,k):\n            a,b=self.memo.get(key,(0,0))\n            a,b=a*(1-k),b*(1-k)\n            if x is not None:\n                a+=x\n                b+=1\n            self.memo[key]=(a,b)\n            return a/b if b else None\n\n        prev=d.close[-1] if n>1 else c\n        up=h-d.high[-1] if n>1 else 0\n        down=d.low[-1]-l if n>1 else 0\n        pos=up if up>max(0,down) else 0\n        neg=down if down>max(0,up) else 0\n        tr=max(h,prev)-min(l,prev)\n\n        for key,k in [('fast',2/13),('slow',2/27)]:\n            self.memo[key]=self.memo.get(key,c)*(1-k)+c*k\n        a=ew('pos',pos,1/14)\n        b=ew('neg',neg,1/14)\n        width=ew('width',tr,1/14)\n        dx=100*abs(a-b)/(a+b) if n>=14 and width and a+b else None\n        adx=ew('adx',dx,1/14)\n        self.memo['valid']=self.memo.get('valid',0)+int(dx is not None)\n        strong=self.memo['valid']>=14 and adx>25\n        u=ew('u',max(c-prev,0) if n>1 else None,1/14)\n        loss=ew('loss',max(prev-c,0) if n>1 else None,1/14)\n        self.memo['obv']=self.memo.get('obv',0)+(v if c>prev else -v if c<prev else 0)\n        obv=self.memo['obv']\n        self.window=(self.window+[obv])[-20:]\n        if n<20:\n            return\n        prices=d.close.get(size=20)\n        mean=sum(prices)/20\n        band=2*(sum((x-mean)**2 for x in prices)/19)**.5\n        r=100*u/(u+loss) if u+loss else 50\n        cheap=c<mean-band and r<30\n        rich=c>mean+band and r>70\n        enter=((strong and self.memo['fast']>self.memo['slow']) or cheap) and obv>sum(self.window)/20 and not rich\n        leave=((strong and self.memo['fast']<self.memo['slow']) or rich) and obv<sum(self.window)/20 and not cheap\n\n        side=1 if enter else -1 if leave else 0\n        if side and self.position.size!=side:\n            self.order_target_size(target=side)\n",
+      "sourceSha256": "739f3d1d3cd49677ea55a5818fb6e82fc0741fd6317dfedf28ca1d5aff518669",
+      "fingerprint": "ed82794145db2112c31053dc80f602e93cff0ee6b951e53445aee11cb0adb149",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 493,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "356b00a7b7d7ff01924d185820796eabe67b0df8d57cc2afa2c60a8d9259c4d7",
+          "directions": "9d5ee598ee4041107dc0e874979bfcd961c8e95781e947dd63f8fb8983f88374"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "c70f645d6298719f27a9be2575158af60d095b91af9389156624dbe634f65198",
+          "directions": "cf1e53eedcc3e1dc235394e00431e092b68068234714b5e72dcbf9486168017a"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "d3cd7c26808b550b839391bf9ce2bc60dea9af4dac4bc3f0fc72cd1008fab9f9",
+          "directions": "50dfa368862705092bb301cd8028af563e55ad29ccc809e523db338399d48222"
+        }
+      }
+    },
+    {
+      "id": "b21a0b28da8314be",
+      "title": "ai_quant_trade · 十三种蜡烛形态投票",
+      "entry": "AQT_CandleVote",
+      "path": "egs_skill/vibe_trading_skills/candlestick/example_signal_engine.py",
+      "sourceUrl": "https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/candlestick/example_signal_engine.py",
+      "framework": "ai_quant_trade",
+      "license": "Apache-2.0",
+      "note": "锤形、射击之星、吞没、孕线、刺透、乌云、晨昏星及三连线按原始符号合计。十字和纺锤中性，倒锤与射击之星可抵消。 仅移植原方向信号。平台将正负方向映射为目标多空各一股，观望不下单。未模拟融券限制及借券成本。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "charliedream1",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/charliedream1/ai_quant_trade/blob/a74136f52631936665865433f4e5e785c4ddb3ed/egs_skill/vibe_trading_skills/candlestick/example_signal_engine.py\n# Author: charliedream1 and contributors. Modified for daily bars in Single Stock Lab.\n# Licensed under Apache License 2.0 (see docs/licenses/Apache-2.0.txt).\n# https://www.apache.org/licenses/LICENSE-2.0\n# Modified daily adaptation for Single Stock Lab. Provided AS IS, without warranties.\nimport backtrader as bt\n\nclass AQT_CandleVote(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        o=d.open[0]\n        body=abs(c-o)\n        bottom=min(o,c)\n        top=max(o,c)\n        lower=bottom-l\n        upper=h-top\n        score=int(body>0 and lower>=2*body and upper<body and h>l)\n        inverted=body>0 and upper>=2*body and lower<body\n        score+=int(inverted)\n        if n>=2:\n            a,b=d.open[-1],d.close[-1]\n            score+=int(a>b and c>o and c>=a and o<=b)-int(a<b and c<o and c<=a and o>=b)\n            if abs(a-b)>body and top<=max(a,b) and bottom>=min(a,b):\n                score+=1 if a>b else -1\n            score+=int(a>b and c>o and o<d.low[-1] and c>(a+b)/2)\n            score-=int(a<b and c<o and o>d.high[-1] and c<(a+b)/2)\n        if n>=3:\n            x,y=d.open[-2],d.close[-2]\n            score-=int(inverted and b>y)\n            span=d.high[-1]-d.low[-1]\n            if span and abs(a-b)/span<.3:\n                score+=int(y<x and d.high[-1]<d.low[-2] and c>o and c>(x+y)/2)\n                score-=int(y>x and d.low[-1]>d.high[-2] and c<o and c<(x+y)/2)\n            score+=int(x<y and a<b and o<c and y<b<c and x<=a<=y and a<=o<=b)\n            score-=int(x>y and a>b and o>c and y>b>c and x>=a>=y and a>=o>=b)\n        enter=score>0\n        leave=score<0\n\n        side=1 if enter else -1 if leave else 0\n        if side and self.position.size!=side:\n            self.order_target_size(target=side)\n",
+      "sourceSha256": "587902e3e0917ad456068b359e16e00bc76840b29f93e654a2bd8b04728a9cbb",
+      "fingerprint": "ecd738a9fb0976ac0ba4464014f718ddb8d66b432dbe2f8500eaada3fce912da",
+      "fills": 68,
+      "rejected": 0,
+      "shortBars": 456,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 109,
+          "rejected": 0,
+          "sha256": "7237cdf2583811f2c3fbc416402ee15f30e6bdeaeaf285acd4f36aa59426e6fa",
+          "directions": "82b01574004bf69e4a49c6c2d52038b18de649dfc273fa77be016dfef799002b"
+        },
+        "cycle": {
+          "fills": 118,
+          "rejected": 0,
+          "sha256": "65741eb564ec2d526c62de7a98c69e893bb4f463d64c99e0d26df78161cd50b3",
+          "directions": "d2d6f2fe124a4bc0f673d780538923bf0509d1e693dad686f37b694e313dd95d"
+        },
+        "shock": {
+          "fills": 127,
+          "rejected": 0,
+          "sha256": "e311e7965289d5e7421f4cee2d50ca1f5e58d65ec456155fb79e1c0b0d82c8ce",
+          "directions": "7adfb8a3971c85c8d6094a0b288229e97e74c012fb3505588581d1bb1c2e7815"
+        }
+      }
+    },
+    {
+      "id": "5a8e619bac4374c0",
+      "title": "py-trade-signal · 零轴外的反向动量",
+      "entry": "PTS_DivergingMacd",
+      "path": "py_trade_signal/macd.py",
+      "sourceUrl": "https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/macd.py",
+      "framework": "py-trade-signal",
+      "license": "MIT",
+      "note": "调整权重的 12/26 期 MACD 为负且低于信号线，但两期前的六期差为正时买入，镜像退出。 仅使用单数据 buy/sell 条件。平台以一股做多和清仓，历史不足时不交易。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "bbeale",
+      "sourceFiles": {
+        "LICENSE": "393823e918d25427c33d52d2b25d35133388e88760fba15622929e303480c52c"
+      },
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/macd.py\n# Author: bbeale and contributors. Modified for daily bars in Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2019 bbeale\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass PTS_DivergingMacd(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        def ew(key,x,k):\n            a,b=self.memo.get(key,(0,0))\n            a,b=a*(1-k),b*(1-k)\n            if x is not None:\n                a+=x\n                b+=1\n            self.memo[key]=(a,b)\n            return a/b if b else None\n\n        macd=ew('fast',c,2/13)-ew('slow',c,2/27)\n        signal=ew('signal',macd,2/10)\n        self.window=(self.window+[macd])[-9:]\n        if n<9:\n            return\n        enter=macd<0 and macd<signal and self.window[-3]>self.window[0]\n        leave=macd>0 and macd>signal and self.window[-3]<self.window[0]\n\n        if enter and not self.position:\n            self.buy(size=1)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "1cffb461dd13e8491b00810697490f70ddc186abbb4e035a60b50937e1ee3f19",
+      "fingerprint": "0e9ddd4a65b263e2af4ce85b6aae4731a9f08152075377364826298134395312",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "75e77ccfab2420ddc9c09c108a64732fd9fbd85b9fb0d634409ece18ceffc173",
+          "directions": "929e44a1347f4d5e939ef9980927a75793b0db75508d35c742f3d832f34842c5"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "cbef61b5e08145160637992ac3c37146bc52f4683a5372f67d787b7479ed5999",
+          "directions": "b235591008d8e2d00dce0b70dd0a465c57507e76e11da9bcbdd11129e7944b0c"
+        },
+        "shock": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "e87ad9eb6e1ae0bef3a00ef75a47e9992606efe53660499afeeace2c058f7cd3",
+          "directions": "deda9db97293a377d3835c639748a47fe70df211ccba76b5107a11cf3646432b"
+        }
+      }
+    },
+    {
+      "id": "c581dee587a4150d",
+      "title": "py-trade-signal · 量价背离",
+      "entry": "PTS_ObvDivergence",
+      "path": "py_trade_signal/obv.py",
+      "sourceUrl": "https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/obv.py",
+      "framework": "py-trade-signal",
+      "license": "MIT",
+      "note": "收盘五期上涨而 OBV 五期下降时买入，反向退出。平收按 Finta 的向量赋值使用前一根的原始带符号量。 仅使用单数据 buy/sell 条件。平台以一股做多和清仓，历史不足时不交易。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "bbeale",
+      "sourceFiles": {
+        "LICENSE": "393823e918d25427c33d52d2b25d35133388e88760fba15622929e303480c52c"
+      },
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/obv.py\n# Author: bbeale and contributors. Modified for daily bars in Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2019 bbeale\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass PTS_ObvDivergence(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        if n<2:\n            return\n        raw=v if c>=d.close[-1] else -v\n        flow=self.memo.get('raw') if c==d.close[-1] else raw\n        self.memo['raw']=raw\n        total=self.memo.get('total',0)+(flow or 0)\n        self.memo['total']=total\n        self.window=(self.window+[total if flow is not None else None])[-6:]\n        if len(self.window)<6 or flow is None or self.window[0] is None:\n            return\n        enter=c>d.close[-5] and total<self.window[0]\n        leave=c<d.close[-5] and total>self.window[0]\n\n        if enter and not self.position:\n            self.buy(size=1)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "48ddb49db61e17b0d89461ee26b7a2c6460efd0f17b60b7b30f6f2eb087fa449",
+      "fingerprint": "210cae1f5aa498e6c79c8ec447bf630cc1665a9a64b4e71a866dae79d0670694",
+      "fills": 14,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "65b72780cb1eab1c996585c5ef1a987bc2dc3aaac60d6425c1874d2fa60bf468",
+          "directions": "34d746946b3217ae91a8ab1c8060ae49101cfab096349bf517691c6b08d3755b"
+        },
+        "cycle": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "eecd0b44e1c8c1cc5209557f1197ff0ba9e87f82294284fd3b867e2ee0514841",
+          "directions": "31e026f65e43bde0712dc610b343996dd06d78f55bb0ceec966410bdd7a49b2c"
+        },
+        "shock": {
+          "fills": 48,
+          "rejected": 0,
+          "sha256": "6ca27f5d83dc23c12092e259cb1e952822bf05fd0b62c6955141e657992b8c8b",
+          "directions": "44dab599e305e715b3e1c31f433d0d1eed7adbaf3a0232ad6c5c4f97c1647618"
+        }
+      }
+    },
+    {
+      "id": "5d8bca3fa0ab9899",
+      "title": "py-trade-signal · 资金流回穿与前置趋势",
+      "entry": "PTS_FlowRecovery",
+      "path": "py_trade_signal/mfi.py",
+      "sourceUrl": "https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/mfi.py",
+      "framework": "py-trade-signal",
+      "license": "MIT",
+      "note": "以 14 根典型价和成交量计算 MFI，上穿 10 且两期前的七期差为正买入，下穿 90 且前置差为负退出。 仅使用单数据 buy/sell 条件。平台以一股做多和清仓，历史不足时不交易。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "bbeale",
+      "sourceFiles": {
+        "LICENSE": "393823e918d25427c33d52d2b25d35133388e88760fba15622929e303480c52c"
+      },
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/mfi.py\n# Author: bbeale and contributors. Modified for daily bars in Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2019 bbeale\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass PTS_FlowRecovery(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        price=(h+l+c)/3\n        old=self.memo.get('price',price)\n        self.memo['price']=price\n        xs=self.memo.get('xs',[])+[price*v if price>old else -price*v if price<old else 0]\n        xs=xs[-14:]\n        self.memo['xs']=xs\n        if n<14:\n            return\n        a=sum(max(x,0) for x in xs)\n        b=sum(max(-x,0) for x in xs)\n        value=100-100/(1+a/b) if b else 100 if a else None\n\n        self.window=(self.window+[value])[-10:]\n        if len(self.window)<10:\n            return\n        prior=self.window[-2]\n        if None in (value,prior,self.window[-3],self.window[0]):\n            return\n        enter=value>10 and prior<=10 and self.window[-3]>self.window[0]\n        leave=value<90 and prior>=90 and self.window[-3]<self.window[0]\n\n        if enter and not self.position:\n            self.buy(size=1)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "b3e3032269411473d2817571b4b18d1282f33b836c0e105f1537068e6ed4b793",
+      "fingerprint": "771b8d54dfc6415314d17517f64dfede5a7e2efe0122649f2e5bf0140287d1aa",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "99ecca2bdde589e31d807eba18a4f884311b540f96b7e2aed0ba69cf119e3d48",
+          "directions": "bf6d5094ae435d61c182cd3b9b7eac015d0aea17baa5fb86c673eb9998b09d8f"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "d13afe2554d0422b9d4752fc790289e866dbe430d6bc4bb7a7c94ca0300e50ec",
+          "directions": "bbebc2ff7f28e20b05c583f2b00a4064342ad15ecdc0650a39cf2ed6728ff3ca"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "bd771d18823f7bcb",
+      "title": "py-trade-signal · 成交量区间与方向强度",
+      "entry": "PTS_VolumeZone",
+      "path": "py_trade_signal/vzo.py",
+      "sourceUrl": "https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/vzo.py",
+      "framework": "py-trade-signal",
+      "license": "MIT",
+      "note": "VZO 和价格的前置七期趋势同时确认，结合 60 期 EMA 和 ADX 或 DI。按源码买入用 ADX 大于 20，卖出用小于 20。 仅使用单数据 buy/sell 条件。平台以一股做多和清仓，历史不足时不交易。 单股日线收盘计算，下一开盘按工作台费率执行。未模拟上游账户、滑点及交易所限制。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "bbeale",
+      "sourceFiles": {
+        "LICENSE": "393823e918d25427c33d52d2b25d35133388e88760fba15622929e303480c52c"
+      },
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bbeale/py-trade-signal/blob/d43fc119a223b3bba301c66c640bf689996b2754/py_trade_signal/vzo.py\n# Author: bbeale and contributors. Modified for daily bars in Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2019 bbeale\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass PTS_VolumeZone(bt.Strategy):\n    def __init__(self):\n        self.memo={}\n        self.window=[]\n\n    def next(self):\n        n=len(self)\n        d=self.data\n        c,h,l,v=d.close[0],d.high[0],d.low[0],d.volume[0]\n        def ew(key,x,k):\n            a,b=self.memo.get(key,(0,0))\n            a,b=a*(1-k),b*(1-k)\n            if x is not None:\n                a+=x\n                b+=1\n            self.memo[key]=(a,b)\n            return a/b if b else None\n\n        prev=d.close[-1] if n>1 else c\n        up=h-d.high[-1] if n>1 else 0\n        down=d.low[-1]-l if n>1 else 0\n        pos=up if up>max(0,down) else 0\n        neg=down if down>max(0,up) else 0\n        tr=max(h,prev)-min(l,prev)\n\n        ema=ew('ema',c,2/61)\n        vol=ew('vol',v,2/15)\n        flow=ew('flow',v if c>prev else -v if c<prev else 0,2/15)\n        zone=100*flow/vol if vol else None\n        self.window=(self.window+[zone])[-10:]\n        ranges=(self.memo.get('ranges',[])+[tr])[-14:]\n        self.memo['ranges']=ranges\n        if n<14:\n            return\n        atr=sum(ranges)/14\n        a=ew('a',pos/atr if atr else None,1/14)\n        b=ew('b',neg/atr if atr else None,1/14)\n        adx=ew('adx',100*abs(a-b)/(a+b) if a is not None and a+b else None,1/14)\n        if adx is None or None in (zone,self.window[-3],self.window[0]):\n            return\n        enter=zone> -40 and self.window[-3]>self.window[0] and (adx>20 or a>b) and c>ema and d.close[-2]>d.close[-9]\n        leave=zone<40 and self.window[-3]<self.window[0] and (adx<20 or b>a) and c<ema and d.close[-2]<d.close[-9]\n\n        if enter and not self.position:\n            self.buy(size=1)\n        elif leave and self.position:\n            self.close()\n",
+      "sourceSha256": "2dc0920c5483ab1a3f9d414941e00e370c829a682a25ae31d473067bd9247069",
+      "fingerprint": "5744db524d84744d3e4d716ec9a70864c8caab2e445d7404aa4c7e526efb9b96",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "c911bc387c114dbccb150bef15018caec516d7e44098f53ac56624720051d2ec",
+          "directions": "6eebec4ffe8e68d114065bd415550c2f53fc182590ddae4b34fa22a73ed1c55a"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "0b358bae767ff5e0c6fd2b62dc502145157d98ca98975df6d4ba6366f9658b34",
+          "directions": "55855d769540fc9eb76d2329e6884b260620862afa4b97f3bfb2c51f7eed3dd9"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "23b8baf9613de537724994959450fac4b7fef9459963e78dfdf287803b2e6655",
+          "directions": "ca810e8c38db2dab90b6eb1636d4928e970f853d503d8f997c419dce46ced137"
+        }
+      }
+    }
+  ]
+}

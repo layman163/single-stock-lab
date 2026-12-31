@@ -39,6 +39,14 @@ def check(conn, host):
 
         selected = {f"{gekko.REPO}/blob/{gekko.COMMIT}/strategies/{key}.js" for key in gekko.RULES}
         selected.add(f"{quantstrat.REPO}/blob/{quantstrat.COMMIT}/demo/macd.R")
+    if "--research" in sys.argv:
+        selected = {
+            r["sourceUrl"]
+            for r in catalog["entries"]
+            if r["framework"] in ("ai_quant_trade", "py-trade-signal")
+        }
+        if len(selected) != 14:
+            raise ValueError("Unexpected research source set")
     remaining = selected.copy()
     for row in catalog["entries"]:
         path = row["sourceUrl"]

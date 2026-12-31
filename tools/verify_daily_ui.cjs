@@ -39,10 +39,14 @@ s.stdout.once("data", async (port) => {
     const data = await (
       await p.request.get(url + "/opensource-strategies.json")
     ).json();
+    const research = process.argv.includes("--research");
+    const frameworks = research
+      ? ["ai_quant_trade", "py-trade-signal"]
+      : ["Gekko", "quantstrat"];
     const selected = data.entries.filter((r) =>
-      ["Gekko", "quantstrat"].includes(r.framework),
+      frameworks.includes(r.framework),
     );
-    assert.equal(selected.length, 9);
+    assert.equal(selected.length, research ? 14 : 9);
     for (const r of selected) {
       await p.fill("#search", r.entry);
       const anchor = p.locator('#cards a[href*="' + r.id + '"]');
@@ -58,23 +62,39 @@ s.stdout.once("data", async (port) => {
         );
         await q.selectOption("#source", "demo");
         await q.click('#range [data-years="0"]');
-        const reply = q.waitForResponse(
-          (res) =>
-            res.url().endsWith("/api/studio") &&
-            res.request().postDataJSON().action === "run",
-        );
-        await q.click("#run");
-        const response = await reply;
-        assert.equal(response.status(), 200);
-        const result = await response.json();
-        assert.equal(result.fills.length, r.fills);
-        assert.equal(result.rows.length, 1005);
-        console.log(r.entry, result.fills.length);
+        const initial = await q.inputValue("#cash");
+        const standard = String(data.verification.cash);
+        const budgets = research ? new Set([initial, standard]) : [standard];
+        for (const budget of budgets) {
+          await q.fill("#cash", budget);
+          const reply = q.waitForResponse(
+            (res) =>
+              res.url().endsWith("/api/studio") &&
+              res.request().postDataJSON().action === "run",
+          );
+          await q.click("#run");
+          const response = await reply;
+          assert.equal(response.status(), 200);
+          const result = await response.json();
+          const sent = response.request().postDataJSON();
+          assert.equal(sent.entry, r.entry);
+          assert.equal(sent.code.trim(), r.code.trim());
+          for (const [k, v] of Object.entries({
+            ...data.verification,
+            cash: Number(budget),
+          }))
+            assert.equal(sent[k], v, k);
+          console.log(r.entry, budget, result.fills.length, result.rejected);
+          assert.equal(result.rows.length, 1005);
+          if (budget !== standard) continue;
+          assert.equal(result.rejected, r.rejected);
+          assert.equal(result.fills.length, r.fills);
+        }
       } finally {
         await q.close();
       }
     }
-    console.log("9/9 Chromium OK");
+    console.log(selected.length, "Chromium OK");
   } catch (e) {
     console.error(e);
     process.exitCode = 1;

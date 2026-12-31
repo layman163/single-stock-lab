@@ -33,14 +33,14 @@
 
 ## 复验
 
-在支持 Bubblewrap、seccomp 和 Studio 依赖的 Linux 云端，按上述固定提交准备 Git 源码。前五个源码目录沿用第九批。发布前的候选检查可用如下命令。输出文件需要是空路径或与本次内容一致的断点。
+在支持 Bubblewrap、seccomp 和 Studio 依赖的 Linux 云端，按上述固定提交准备 Git 源码。前五个源码目录沿用第九批。当前分支的全目录审计还需[第十一批](oss-round11.md)的 AI 和 PTS 目录。发布前的候选检查可用如下命令。输出文件需要是空路径或与本次内容一致的断点。
 
 ```sh
 python tools/import_gekko_signals.py "$GEKKO" /tmp/g10.json
 python tools/import_quantstrat_signals.py "$QUANTSTRAT" /tmp/q10.json
 python tools/validate_bulk_strategy_catalog.py validate /tmp/g10.json /tmp/q10.json --results /tmp/round10.jsonl --workers 2
 python tools/verify_causal_ports.py /tmp/round10.jsonl
-python tools/audit_port_sources.py "$PYNE" "$VNPY" "$TA4J" "$FMZ" "$ARCHIVE" "$GEKKO" "$QUANTSTRAT"
+python tools/audit_port_sources.py "$PYNE" "$VNPY" "$TA4J" "$FMZ" "$ARCHIVE" "$GEKKO" "$QUANTSTRAT" "$AI" "$PTS"
 python tools/verify_fmz_http.py --daily10
 python tools/verify_daily_hub.py
 node tools/verify_daily_ui.cjs

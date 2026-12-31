@@ -1,4 +1,4 @@
-"""Run the round ten public selection in a temporary HTTPS hub and isolated pull worker."""
+"""Run the selected public selection in a temporary HTTPS hub and isolated pull worker."""
 
 import os
 import subprocess
@@ -30,12 +30,10 @@ def check(site):
     site.wait(execution.ready)
     public = site.post({"action": "public"})
     site.assertFalse(public["remote"]["privateEnabled"])
-    rows = [
-        x
-        for x in public["rows"]
-        if x["origin"] == "oss" and x["tags"][0] in ("Gekko", "quantstrat")
-    ]
-    site.assertEqual(len(rows), 9)
+    research = "--research" in sys.argv
+    frameworks = ("ai_quant_trade", "py-trade-signal") if research else ("Gekko", "quantstrat")
+    rows = [x for x in public["rows"] if x["origin"] == "oss" and x["tags"][0] in frameworks]
+    site.assertEqual(len(rows), 14 if research else 9)
     selection = [{"uid": x["uid"], "hash": x["hash"]} for x in rows]
     job = site.post({**CFG, "action": "start", "selection": selection})
     deadline = time.monotonic() + 600
