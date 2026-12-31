@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "title": "典型股票库",
+  "reference": {
+    "provider": "Alpaca SIP",
+    "frequency": "1Day",
+    "adjustment": "复权日线",
+    "start": "2018-01-02",
+    "end": "2023-12-29",
+    "sessions": 1509,
+    "provenance": "用户提供的 2018–2023 年研究表；波动率、回撤及交易日数为原表记录，未重新计算，不是实时统计或投资建议。"
+  },
+  "stocks": [
+    {"symbol": "NVDA", "name": "英伟达", "characteristic": "高波动、强趋势", "annual_volatility_pct": 51.4, "max_drawdown_pct": -66.3, "strategy_types": ["趋势跟踪", "突破"]},
+    {"symbol": "LMT", "name": "洛克希德·马丁", "characteristic": "频繁穿越均线", "annual_volatility_pct": 25.7, "max_drawdown_pct": -36.7, "strategy_types": ["均线过滤", "震荡交易"]},
+    {"symbol": "LLY", "name": "礼来", "characteristic": "持续上涨、回撤较小", "annual_volatility_pct": 29.7, "max_drawdown_pct": -22.5, "strategy_types": ["长期持有", "移动止盈"]},
+    {"symbol": "AAL", "name": "美国航空", "characteristic": "长期下跌、反弹剧烈", "annual_volatility_pct": 58.3, "max_drawdown_pct": -84.1, "strategy_types": ["抄底", "止损", "空仓机制"]},
+    {"symbol": "MSFT", "name": "微软", "characteristic": "与大盘高度相关", "annual_volatility_pct": 30.1, "max_drawdown_pct": -37.2, "strategy_types": ["大盘择时", "趋势过滤"]},
+    {"symbol": "NEM", "name": "纽蒙特", "characteristic": "黄金矿业、与大盘低相关", "annual_volatility_pct": 33.4, "max_drawdown_pct": -57.7, "strategy_types": ["独立行情", "相对强弱"]},
+    {"symbol": "PG", "name": "宝洁", "characteristic": "低波动、防御性", "annual_volatility_pct": 20.4, "max_drawdown_pct": -23.8, "strategy_types": ["均值回归", "仓位管理"]},
+    {"symbol": "TSLA", "name": "特斯拉", "characteristic": "高波动、频繁跳空", "annual_volatility_pct": 63.7, "max_drawdown_pct": -73.6, "strategy_types": ["动量", "波动率控制"]},
+    {"symbol": "OXY", "name": "西方石油", "characteristic": "周期反转、极端暴跌", "annual_volatility_pct": 61.1, "max_drawdown_pct": -88.4, "strategy_types": ["止损", "危机反转"]},
+    {"symbol": "GME", "name": "游戏驿站", "characteristic": "极端投机、异常波动", "annual_volatility_pct": 135.9, "max_drawdown_pct": -88.3, "strategy_types": ["黑天鹅", "风险控制"]}
+  ]
+}

@@ -133,3 +133,5 @@ python -m stocklab run data/random/RANDMU2D1.csv --benchmark data/random/RANDIND
 ```
 
 同样的代号、起始日和种子生成相同历史前缀。此类无真实信息的随机过程适合做策略的空模型、趋势和风险响应测试，不能单独证明真实股票上的有效性。
+
+[典型股票库](representative-stocks.md)：可从回测工作台与 Python 策略编辑器一键选择研究样本，另可选其统一历史区间。

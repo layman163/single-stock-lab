@@ -17,6 +17,8 @@
   <script defer src="/watch.js"></script>
   <link rel="stylesheet" href="/features.css">
   <script defer src="/features.js"></script>
+  <link rel="stylesheet" href="/representative-stocks.css">
+  <script defer src="/representative-stocks.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -71,6 +73,7 @@
                 <button type="button" data-symbol="00700">00700</button>
                 <button type="button" data-symbol="RANDMU2D1" title="随机日线：每日 -1% 至 +2%">RANDMU2D1</button>
               </div>
+              <button type="button" id="representativeStocksButton" aria-haspopup="dialog"><span>典型股票库</span><span>10 只 &gt;</span></button>
               <label id="offlineLine" hidden><input type="checkbox" id="offlineDaily"> 仅读取本地日线</label>
             </div>
             <div id="fileBox" hidden>

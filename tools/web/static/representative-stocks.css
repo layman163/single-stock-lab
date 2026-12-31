@@ -1,0 +1,48 @@
+/* Shared workbench/editor catalog: same restrained teal and slate tokens. */
+#representativeStocksButton{display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:8px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;color:#087f72;background:#f8fcfb;font-size:12px;font-weight:600}
+#representativeStocksButton span:last-child{color:#66788a;font-weight:500;font-variant-numeric:tabular-nums}
+#representativeStocksButton:hover:not(:disabled){border-color:#8ccdc1;background:#e9f7f3}
+#representativeStockDialog{width:min(1000px,calc(100vw - 32px));max-width:1000px;max-height:calc(100dvh - 40px);margin:auto;padding:20px 22px;border:1px solid #dce5e9;border-radius:12px;background:white;color:#182436;overflow:auto;box-shadow:0 10px 30px #18243624}
+#representativeStockDialog .rep-stock-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#representativeStockDialog h2{font-size:20px;line-height:1.4}
+#representativeStockDialog .rep-stock-close{color:#647489;background:#f5f7fa;border:1px solid #e5e9ee;border-radius:7px;width:34px;height:34px;font-size:23px}
+#representativeStockDialog .rep-stock-meta{margin:12px 0 14px;color:#596b7e;font-size:13px;line-height:1.6}
+#representativeStockDialog .rep-stock-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#representativeStockDialog .rep-stock-controls input[type=search]{flex:1;min-width:170px;height:38px;padding:0 11px;border:1px solid #dce2e8;border-radius:7px;background:white;color:#182436;font:inherit}
+#representativeStockDialog .rep-stock-ref{display:flex;align-items:center;gap:7px;font-size:13px;color:#354255;font-weight:500;white-space:normal}
+#representativeStockDialog .rep-stock-ref input{height:16px;width:16px;accent-color:#087f72;margin:0}
+#representativeStockDialog .rep-stock-status{min-height:20px;margin:10px 0 7px;color:#647489;font-size:12px}
+#representativeStockDialog .rep-stock-scroll{overflow:auto;border:1px solid #e5e9ee;border-radius:8px}
+#representativeStockDialog table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.45;text-align:left;min-width:720px}
+#representativeStockDialog th{background:#f5f7fa;color:#526174;font-size:12px;font-weight:600;padding:9px 10px;white-space:nowrap;text-align:left}
+#representativeStockDialog td{padding:10px;border-top:1px solid #edf0f3;vertical-align:middle;color:#354255;text-align:left}
+#representativeStockDialog tr:hover td{background:#f8fbfa}
+#representativeStockDialog .rep-stock-name{min-width:112px}
+#representativeStockDialog .rep-stock-name strong{display:block;font-weight:700;color:#182436;letter-spacing:.02em}
+#representativeStockDialog .rep-stock-name span{display:block;color:#627185;font-size:12px}
+#representativeStockDialog .rep-stock-number{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+#representativeStockDialog .rep-stock-drawdown{color:#a23932}
+#representativeStockDialog .rep-stock-action{text-align:right}
+#representativeStockDialog .rep-stock-select{border:1px solid #a5d5cd;border-radius:7px;background:#edf8f5;color:#087f72;padding:6px 12px;font-size:13px;font-weight:600;min-height:30px}
+#representativeStockDialog .rep-stock-select:hover{background:#087f72;color:white}
+#representativeStockDialog .rep-stock-note{margin-top:12px;color:#647489;font-size:12px}
+@media(max-width:700px){
+  #representativeStockDialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);padding:14px}
+  #representativeStockDialog .rep-stock-controls input[type=search]{flex-basis:100%}
+  #representativeStockDialog .rep-stock-ref{line-height:1.4}
+  #representativeStockDialog table{display:block;min-width:0}
+  #representativeStockDialog thead{display:none}
+  #representativeStockDialog tbody{display:block}
+  #representativeStockDialog tr{display:grid;grid-template-columns:1fr 1fr auto;grid-template-areas:"name name action" "character character character" "vol dd dd" "strategy strategy strategy";gap:5px 10px;padding:11px 12px;border-bottom:1px solid #e5e9ee}
+  #representativeStockDialog tr:last-child{border-bottom:0}
+  #representativeStockDialog td{border:0;padding:0;text-align:left!important}
+  #representativeStockDialog .rep-stock-name{grid-area:name}
+  #representativeStockDialog .rep-stock-name strong,#representativeStockDialog .rep-stock-name span{display:inline;margin-right:7px}
+  #representativeStockDialog .rep-stock-action{grid-area:action}
+  #representativeStockDialog .rep-stock-character{grid-area:character}
+  #representativeStockDialog td[data-label="年化波动率"]{grid-area:vol}
+  #representativeStockDialog td[data-label="最大回撤"]{grid-area:dd}
+  #representativeStockDialog .rep-stock-strategy{grid-area:strategy}
+  #representativeStockDialog td[data-label]::before{content:attr(data-label) "：";font-size:12px;color:#647489;font-weight:400}
+  #representativeStockDialog tr:hover td{background:transparent}
+}

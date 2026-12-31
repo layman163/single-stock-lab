@@ -414,6 +414,20 @@ function tickerChanged(){
 }
 $('ticker').oninput=tickerChanged;
 $('ticker').onfocus=()=>$('ticker').select();
+StockLabRepresentative.mount($('representativeStocksButton'),(row,reference)=>{
+  if(working)return;
+  $('ticker').value=row.symbol;
+  if(source!=='ticker')setSource('ticker');
+  tickerChanged();
+  if(reference){
+    if(intraday())changePeriod('1Day');
+    years=null;customRange=reference;markYears();
+    // Explicit bounds are displayed before the new ticker's sessions are loaded.
+    dates.set([],reference.start,reference.end,true);
+    dirty();
+  }
+  notify('已选用 '+row.symbol+' '+row.name+'，点击运行回测。');
+});
 all('[data-symbol]').forEach(b=>b.onclick=()=>{
   $('ticker').value=b.dataset.symbol;tickerChanged();run();
 });
@@ -1708,7 +1722,7 @@ function initializeDates(onChange) {
     for (const button of buttons) {
       const value = selected[button.dataset.date];
       button.querySelector("span").textContent = value || (source==='ticker'?(button.dataset.date==='start'?'自动匹配':'最新收盘'):'请选择行情');
-      button.disabled = !value;
+      button.disabled = !value || sessions.length < 2;
       button.setAttribute("aria-expanded", String(button === active));
       button.classList.toggle("open", button === active);
     }
@@ -1723,9 +1737,9 @@ function initializeDates(onChange) {
     if (restore === true) previous?.focus({ preventScroll: true });
   }
 
-  function set(dates, start, end) {
+  function set(dates, start, end, preset=false) {
     sessions = dates;
-    if (dates.length < 2) selected = { start: "", end: "" };
+    if (dates.length < 2) selected = preset && /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && start<end ? {start,end} : { start: "", end: "" };
     else {
       const last = dates.includes(end) && (intraday()||end>dates[0]) ? end : dates.at(-1);
       selected = { start: dates.includes(start) && (intraday()?start<=last:start<last) ? start : dates[0], end: last };

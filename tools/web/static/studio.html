@@ -11,6 +11,8 @@
   <script defer src="/editor/python.js"></script>
   <script defer src="/editor/show-hint.js"></script>
   <script defer src="/echarts.min.js"></script>
+  <link rel="stylesheet" href="/representative-stocks.css">
+  <script defer src="/representative-stocks.js"></script>
   <script defer src="/studio.js"></script>
 </head>
 <body>
@@ -60,7 +62,7 @@
       <form id="config">
         <fieldset id="inputs">
         <label>行情来源<select id="source"><option value="ticker">股票代码</option><option value="demo">合成示例</option><option value="csv">导入 CSV</option></select></label>
-        <div id="tickerRow"><label>股票代码<input id="ticker" value="AAPL" maxlength="20" required autocomplete="off" placeholder="AAPL / 600519 / 00700"></label></div>
+        <div id="tickerRow"><label>股票代码<input id="ticker" value="AAPL" maxlength="20" required autocomplete="off" placeholder="AAPL / 600519 / 00700"></label><button type="button" id="representativeStocksButton" aria-haspopup="dialog"><span>典型股票库</span><span>10 只 &gt;</span></button></div>
         <div id="csvRow" hidden><label>行情文件<input type="file" accept=".csv,text/csv" id="csv"></label><a class="minor" href="/sample/DEMO.csv" download>下载 CSV 模板</a></div>
         <div><span class="label">回测区间</span><div id="range" class="segment" role="group" aria-label="回测区间">
           <button type="button" data-years="1">1 年</button><button type="button" data-years="3">3 年</button><button type="button" data-years="5">5 年</button><button type="button" data-years="0">全部</button><button type="button" data-years="-1">自选</button>

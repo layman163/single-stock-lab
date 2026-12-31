@@ -699,10 +699,16 @@ function markSettings(){
   if(lastRun)$('context').textContent='设置已更新，以下为上一次回测 · '+lastRun.label;
 }
 $('source').onchange=selectSource;
+StockLabRepresentative.mount($('representativeStocksButton'),(row,reference)=>{
+  if(busy)return;
+  $('source').value='ticker';$('ticker').value=row.symbol;selectSource();
+  if(reference){selectRange(-1);$('start').value=reference.start;$('end').value=reference.end;}
+  markSettings();toast('已选用 '+row.symbol+' '+row.name+'，点击运行回测。');
+});
 $('config').oninput=markSettings;
 for(const b of $('range').children)b.onclick=()=>{selectRange(Number(b.dataset.years));markSettings();};
 document.addEventListener('keydown',async e=>{
-  if($('modal').open||e.defaultPrevented)return;
+  if(document.querySelector('dialog[open]')||e.defaultPrevented)return;
   if(e.key==='Escape'&&document.querySelector('.expanded'))expand();
   if(!e.metaKey&&!e.ctrlKey)return;
   const action=e.key.toLowerCase()==='s'?'save':e.key==='Enter'?'run':null;

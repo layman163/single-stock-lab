@@ -12,6 +12,8 @@ artifacts/
 *.json
 # Only the generated public strategy source catalog, not local data.
 !tools/web/static/opensource-strategies.json
+# Public reference ticker metadata only; no price histories or account information.
+!tools/web/static/representative-stocks.json
 *.jsonl
 *.xlsx
 *.log
