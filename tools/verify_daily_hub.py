@@ -37,6 +37,8 @@ def check(site):
         frameworks, expected = ("trading-utils", "Gekko-Strategies"), 4
     if "--users" in sys.argv:
         frameworks, expected = ("Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket"), 14
+    if "--systems" in sys.argv:
+        frameworks, expected = ("quant-100", "minibt"), 22
     rows = [x for x in public["rows"] if x["origin"] == "oss" and x["tags"][0] in frameworks]
     site.assertEqual(len(rows), expected)
     selection = [{"uid": x["uid"], "hash": x["hash"]} for x in rows]

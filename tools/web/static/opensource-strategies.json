@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 406,
-    "validated": 306,
-    "noTrades": 48,
+    "total": 428,
+    "validated": 326,
+    "noTrades": 50,
     "excluded": 52
   },
   "verification": {
@@ -3750,6 +3750,18 @@
       "commit": "092d4c2add39d5c34c628391d88b157fb04c61bb",
       "license": "MIT",
       "scope": "Francisco Solano · reviewed daily single-stock rules"
+    },
+    {
+      "repository": "https://github.com/Essa-Shakeel/quant-100",
+      "commit": "867232b637896097fc461e934878fdc563b70cf4",
+      "license": "MIT",
+      "scope": "Essa Shakeel · reviewed daily signals, single-stream adaptations"
+    },
+    {
+      "repository": "https://github.com/MiniBtMaster/minibt",
+      "commit": "fa765e1c89568f8dba9747487265f73bd2c75dce",
+      "license": "Apache-2.0",
+      "scope": "owen9527 and minibt contributors · reviewed daily signals, single-stream adaptations"
     }
   ],
   "chunks": [
@@ -3840,6 +3852,10 @@
     {
       "file": "opensource-strategies-022.json",
       "sha256": "05573decc4c598c6bc9d75420348815077cea84d1f4ae478ee697e0527a733ca"
+    },
+    {
+      "file": "opensource-strategies-023.json",
+      "sha256": "76edeefa7dfd59ba2fdfca644861be54c3d725ecde195d4d12be00e10c2e539d"
     }
   ]
 }

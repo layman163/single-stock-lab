@@ -1,0 +1,1028 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "4af699ec356b82d5",
+      "title": "quant-100 · 年线双侧缓冲",
+      "entry": "Quant100_005",
+      "path": "strategies/s005_siegel_200d_band.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s005_siegel_200d_band.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "收盘突破 SMA200 的 101% 入，跌破 99% 出。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 33 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "46bdf4066f48a8984077af48f5821efa67aabc1d7cf4897bf9c9b6ec09056c49",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "c5c8b948d4c2f4a18467cd4da02539a4c0b29cf6006bbe09dd711bd2bf00a937",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s005_siegel_200d_band.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        ma=sum(C[-200:])/200 if i>=199 else float('nan')\n        enter=c>1.01*ma\n        leave=c<0.99*ma\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Quant100_005(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 12,
+      "rejected": 33,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 16,
+          "sha256": "62ddff113525d04236e27bb848fcaa01b181fd61acd1bfdc4bf8a0cb0117012f",
+          "directions": "9124aace136ca6f0cbd95be4000ac9de3b1ef16cb6be037bc3d3f2a69e3c7f0d"
+        },
+        "cycle": {
+          "fills": 13,
+          "rejected": 35,
+          "sha256": "ccef9a6c20d9bb01b2d8928d6074dadc37b19c287e5aaaad4f377f07f8421bcd",
+          "directions": "47b9972fab175df8cb59a87a30d94af85338c3f16f724815e9c61901c4a9e7d5"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 79,
+          "sha256": "8a72b1aa604ddbb9080791c57ad99c120b2eca7173dfe98b9536b2c9f1e96f06",
+          "directions": "41b7d30782da19081d886f59842df886947c30ee54fcb70f9cfde03e4f4d0b13"
+        }
+      }
+    },
+    {
+      "id": "86120e3142f0d303",
+      "title": "quant-100 · 两日强弱累计",
+      "entry": "Quant100_032",
+      "path": "strategies/s032_cumulative_rsi2_spy.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s032_cumulative_rsi2_spy.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "站上 SMA200 且两日 RSI2 之和低于35入，RSI2 高于65出。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 121 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "8482b5063241d0c6ac2e9f5919fcda94acf5a9ca38f88890bdf52b4ab7ae2262",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "58dcdd006a8cdc2f7f132bbb8541e2d0c5094e34972283f0d62b3ca260fbe3dd",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s032_cumulative_rsi2_spy.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        ma=sum(C[-200:])/200 if i>=199 else float('nan')\n        if i:\n            diff=c-C[-2]\n            gain=max(0,diff)\n            loss=max(0,-diff)\n            s.gain=(s.gain+gain)/2 if i>1 else gain\n            s.loss=(s.loss+loss)/2 if i>1 else loss\n        r=100*s.gain/(s.gain+s.loss) if i>=2 and s.gain+s.loss else float('nan')\n        enter=c>ma and r+s.prev<35\n        leave=r>65\n        s.prev=r\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Quant100_032(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 39,
+      "rejected": 121,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 11,
+          "sha256": "9c45c65691204f98ba86e3b249e761d9327fcab8866f8cd777a40df212892042",
+          "directions": "7a038fd955067d9db36bba836e07c7369ae9dd56a45a1f3763cd191593b9f6ee"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 41,
+          "sha256": "da7abbec286cf005d0885385cfaf1529e0e0befc3739c7238ee3b4dfd81bff37",
+          "directions": "43f996f67be55093e70e7561adb13fee2e6eab68e494e4223934d694bacb569e"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 6,
+          "sha256": "c508a2512eeddff06ff5776cc7e74706a4cfffe4b1b49a01114be47e855f5761",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "7b35ea28c7ca0cb3",
+      "title": "quant-100 · 日内收盘位置",
+      "entry": "Quant100_033",
+      "path": "strategies/s033_ibs_spy.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s033_ibs_spy.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "收盘在振幅下两成入、上两成出，平盘位置取中点。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 181 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "4cb5546eb1057d66b292f764eeb73b62dabc09aeab10af6b12e4596d35a4b733",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "5cf04a49309bfaabbf8acee25eacc9df1df63b660e95514cfa23894b3a767d29",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s033_ibs_spy.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        ibs=(c-l)/(h-l) if h>l else 0.5\n        enter=ibs<.2\n        leave=ibs>.8\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Quant100_033(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 77,
+      "rejected": 181,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 72,
+          "rejected": 48,
+          "sha256": "3771cb09a06f4e98a6829086c1f2b83b1f5702333f70dee18ffabb152abe162b",
+          "directions": "076942db195208bcc87411419542fdc1180588bd98a8ea52ba7a055eb2b9f0e8"
+        },
+        "cycle": {
+          "fills": 67,
+          "rejected": 39,
+          "sha256": "a1bb6adebbcc7eed9c6d1cf9ca5c8b7533ebb584b04d6536ad33b51d866f566d",
+          "directions": "7d354d13cd48ee029a6bb9ae6483b16a3568c33f0f850528cb63917bdd25c4df"
+        },
+        "shock": {
+          "fills": 67,
+          "rejected": 191,
+          "sha256": "aba59ad77dc26d63d0c90a52ec9f0f4bf849ae50f3396d4316b5dd790bfa4ee9",
+          "directions": "75f1d553ec972394d2eea3a5f9ba260a9dc0d48380f4f9e5977378d5f0a71338"
+        }
+      }
+    },
+    {
+      "id": "c05537bf9e0dd578",
+      "title": "quant-100 · 上升趋势三连跌",
+      "entry": "Quant100_035",
+      "path": "strategies/s035_three_down_days_spy.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s035_three_down_days_spy.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "年线上三连跌入，收涨出。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 100 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "31a010bf20465947eee17746581ab6edb7b8fa015bea8c41a57c7791c8f5366e",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "0bc5ce57de22ab4088a068bbd5e344e3e71dc9dbb3fcd18195411471a296e6b3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s035_three_down_days_spy.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        ma=sum(C[-200:])/200 if i>=199 else float('nan')\n        enter=c>ma and C[-4]>C[-3]>C[-2]>c\n        leave=i and c>C[-2]\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Quant100_035(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 41,
+      "rejected": 100,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 10,
+          "sha256": "4b1dae4daab21c47b31d98ead46153688df3bf18820e8fa5270dec1025d742e0",
+          "directions": "85e6e303e04d5fd81b75c2c5012ac6c0bd799eafbb0d94b7b1ddf20a7c83fc7c"
+        },
+        "cycle": {
+          "fills": 5,
+          "rejected": 23,
+          "sha256": "e6bff5f5f3d0d98176ee91e0a83ee5862910c8a7972ffaf03fe1cdabf75f9048",
+          "directions": "4446e32bdeccc060e2a00654eebd87d6333e78c121d2515d20d331cc0ebc5c03"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 11,
+          "sha256": "b20a0160ef00d8a65447771054c0acebf9ff3ff0c78804a32969681485a193f8",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "2ca66608bdce599c",
+      "title": "quant-100 · 每周首日下跌反转",
+      "entry": "Quant100_064",
+      "path": "strategies/s064_turnaround_tuesday.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s064_turnaround_tuesday.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "每周首个观测日收跌则持有一根。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 90 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "0509c96983408244dbe31a7ed455eed07af5a0a4a5bf26c84a8fd05a36dc6fdf",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "b01f75494e20782109f5df34bfbaf3e7dbad857846ef19e383f0c7cd03460e32",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s064_turnaround_tuesday.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        week=day.isocalendar()[:2]\n        change=i and week!=s.week\n        s.week=week\n        return int(bool(change and c<C[-2]))\n\nclass Quant100_064(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 24,
+      "rejected": 90,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 26,
+          "rejected": 62,
+          "sha256": "5a7bf25c44f2e1132734a68805cd729889c714152aa89dc2199b6ef0de915093",
+          "directions": "efece0e64e90f45220792a098f1ed8ce6f97d0a5801dc32d82b5769656f33628"
+        },
+        "cycle": {
+          "fills": 22,
+          "rejected": 70,
+          "sha256": "c3ccc7c5990257e9c6ab66df7d93a9e6f1bfd85cef712169e8694dcd36676c68",
+          "directions": "1107b4f55108e1172f89fb5fb509ed216c3acf97607e9064a0ae6436c2df1514"
+        },
+        "shock": {
+          "fills": 10,
+          "rejected": 75,
+          "sha256": "bdf6eaeb10fdae8dc15947e422ece639851bcd836bcfaabb0fa893a1436ba150",
+          "directions": "7735278f2cf24a2f8741eb8599ee6da067b4e8fa27b4251662792089132d1b98"
+        }
+      }
+    },
+    {
+      "id": "f8a79aba5c84b873",
+      "title": "quant-100 · 双向收盘通道",
+      "entry": "Quant100_080",
+      "path": "strategies/s080_donchian_20_10_ls_ma9.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s080_donchian_20_10_ls_ma9.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "收盘突破前20日极值开同向，反穿前10日极值平该方向。 仅取九资产中独立一列，保留 1/9 系数，按本账户净值每日折整股，不复现组合。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "cd0167fd3c3ebe4dc97a4beee8f86cf4bb5a3cec1f3407584104d2e6b714759e",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "9cd9c94f961cbfa1f4887040beb61e15bdd0a736ae38f3bac5635d73e2ed8dd7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s080_donchian_20_10_ls_ma9.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i>=20:\n            s.up=(s.up or c>max(C[-21:-1])) and c>=min(C[-11:-1])\n            s.down=(s.down or c<min(C[-21:-1])) and c<=max(C[-11:-1])\n        return (s.up-s.down)/9\n\nclass Quant100_080(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 794,
+      "rejected": 0,
+      "shortBars": 422,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 559,
+          "rejected": 0,
+          "sha256": "ccd2a37dce17b52d57a61067b85109157621cbec42daf32148cc197a02b728a9",
+          "directions": "2aa75ca1330cfb6b7267d675fa98963a0e72ed954b65cea9afd777e77454761d"
+        },
+        "cycle": {
+          "fills": 520,
+          "rejected": 0,
+          "sha256": "7f4f42aeed48ad7e4f2d6e82bd3a2ea83fbd25f7b3a887fd18ee4cda066fb379",
+          "directions": "22345ac796ee48599f755c9e4960317a728c22cf501afacac0adf9ec12409e00"
+        },
+        "shock": {
+          "fills": 518,
+          "rejected": 0,
+          "sha256": "b02dca5a930397348fcdb898caeb64208e5a01c92e5b3290ced44b64e2b976e6",
+          "directions": "cb36b62199388156b11857d302335b3da72b26719ea3670f14440acf0a008832"
+        }
+      }
+    },
+    {
+      "id": "b8ab6547de93fc48",
+      "title": "quant-100 · 波幅通道上破",
+      "entry": "Quant100_083",
+      "path": "strategies/s083_keltner_breakout_qqq.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s083_keltner_breakout_qqq.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "上破 EMA20 加两倍 Wilder ATR20 入，跌破中线出。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 218 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "ded19fabd962d7ec99b241bfd92a22a657c0be6cc141a4f0873e8af7480acaa6",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "23ea2c85e8e7fdb3bd667d41c800482c1da76114ff10bf0311d8a6a18fd9a11a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s083_keltner_breakout_qqq.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i:\n            tr=max(h,C[-2])-min(l,C[-2])\n            s.atr=((1-1/20)*s.atr+tr/20) if i>1 else tr\n        s.mid=c if not i else (19*s.mid+2*c)/21\n        enter=i>=20 and c>s.mid+2*s.atr\n        leave=i>=19 and c<s.mid\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Quant100_083(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 14,
+      "rejected": 218,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 157,
+          "sha256": "81b2b3a27cae32537180fff19833b0d2e426e43007aaa545dda0d7f7c335a631",
+          "directions": "1382ab89385fd1e234179c24dc367e186372a188cf2a4640238dd8785a5eb6d0"
+        },
+        "cycle": {
+          "fills": 31,
+          "rejected": 54,
+          "sha256": "0b853e4b049b73def1a0ae54d59fee4a76dcc18c42277afa4cdf927e28341232",
+          "directions": "02ebbe75134fd3c20778720584c05dfeff512462079009456b8459ed48fc34ee"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 104,
+          "sha256": "4c02d63fd3896ae51bb4d16ac783c0e1ae87e9ff9ea8f86efaadf61498ec74a3",
+          "directions": "26a9fea45a8a040e9fe465d36fa33a8865c9e862784a18ef5c071c2315f15bf4"
+        }
+      }
+    },
+    {
+      "id": "13d3ff866cfec3ce",
+      "title": "quant-100 · 收盘吊灯退出",
+      "entry": "Quant100_084",
+      "path": "strategies/s084_chandelier_exit_spy.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s084_chandelier_exit_spy.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "突破前50日最高收盘入，收盘低于持有期最高价减3倍 ATR22 出。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 196 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "89fddae8ac3c0efae2da9f377d89917d001559a02c0baf7a041240283441dca4",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "8d575ecefd7ee37b129ab438b211c7fe41d2759d781452d8fcb9492473671673",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s084_chandelier_exit_spy.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i:\n            tr=max(h,C[-2])-min(l,C[-2])\n            s.atr=((1-1/22)*s.atr+tr/22) if i>1 else tr\n        enter=i>=50 and c>max(C[-51:-1])\n        s.peak=max(s.peak,h) if s.active else h\n        leave=i>=50 and c<s.peak-3*s.atr\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Quant100_084(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 10,
+      "rejected": 196,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 90,
+          "sha256": "b196ef856c62642f0ef3bb8730420cd646bab7b8cd1a7e7401af36251caac3d3",
+          "directions": "abcbe5283425d70bbfb6b5cd5d91b7a2af5f1e7dca8d413c957a0a50e8fae2a3"
+        },
+        "cycle": {
+          "fills": 15,
+          "rejected": 41,
+          "sha256": "fe4c6ee5747c3e6a36310d97af41657eb093cd7e303cf94db13851ff9dcc0e6f",
+          "directions": "cb6a83aee744d0c1fc5fa020cfae7775547c31c56457cc2199df96c4990ebc90"
+        },
+        "shock": {
+          "fills": 9,
+          "rejected": 56,
+          "sha256": "5c97a6047fcc1c4163443b0e97b20dd358918eef8933bd3ac1ca209992757359",
+          "directions": "c781bcc622206747ba4b4b02380130bd7198feffa9e3cb008d610812fd26c4ea"
+        }
+      }
+    },
+    {
+      "id": "4faf8d11e9019a16",
+      "title": "quant-100 · 窄幅顺势五日",
+      "entry": "Quant100_085",
+      "path": "strategies/s085_nr7_trend_spy.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s085_nr7_trend_spy.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "振幅为近7日最小且收盘高于 SMA200 和当日中点，含触发日在内五日权重为一。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 80 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "f08672d4afe69fbff2859842590c10348158e4010b3464099c310888ab05e4d8",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "3f0fae8fbb2d6d29d3b093eb8f54f298f30e92591024278eaaf1c3caaa954a8d",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s085_nr7_trend_spy.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        ma=sum(C[-200:])/200 if i>=199 else float('nan')\n        if c>ma and c>(h+l)/2 and h-l==min(a-b for a,b in zip(H[-7:],L[-7:])):\n            s.until=i+5\n        return int(i<s.until)\n\nclass Quant100_085(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 28,
+      "rejected": 80,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 11,
+          "sha256": "657cbb512de82652b1c9fd693219725db96ae9bba01d7445aba2fe9a7aa47e98",
+          "directions": "ed5ba03c6abc6671dea22b8bdc29f2cb4b3ee29271280720bd1ed3b92cb59486"
+        },
+        "cycle": {
+          "fills": 4,
+          "rejected": 10,
+          "sha256": "630cc7bd8398e1ba71c3aad807b0f10b9afb03e8ba42c0787fe4cf73b6bd1815",
+          "directions": "10c075590a9f31dac7b8caa3e0757aee19af87968f7ee9b6d505f6ddfbf60812"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 24,
+          "sha256": "16b3bf58f0fa996bfbc2858a42e0bc696f392490e583a08b363aa2b0cb99db5e",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "3c1e7ba2a8301662",
+      "title": "quant-100 · 平滑区间位置配重",
+      "entry": "Quant100_086",
+      "path": "strategies/s086_carver_breakout_ma9.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s086_carver_breakout_ma9.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "160日收盘偏离区间中点除以全距，EMA40 两倍截断至正负一。 仅取九资产中独立一列，保留 1/9 系数，按本账户净值每日折整股，不复现组合。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "8e5b3d0157b92515466076301e24c8a9256eb9c4c75c1289249fa646fb4a0e91",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "dfb0a623e24fa7e62d9749baf108a95d269bc656b49bb5a7e170e3438396c1ff",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s086_carver_breakout_ma9.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i>=159:\n            hi=max(C[-160:])\n            lo=min(C[-160:])\n            s.decay*=39/41\n            if hi>lo:\n                x=(c-(hi+lo)/2)/(hi-lo)\n                s.f=x if not s.valid else (s.f*s.decay+2*x/41)/(s.decay+2/41)\n                s.valid+=1\n                s.decay=1\n        return min(1,max(-1,2*s.f))/9 if s.valid>=40 else 0\n\nclass Quant100_086(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 726,
+      "rejected": 0,
+      "shortBars": 359,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 510,
+          "rejected": 0,
+          "sha256": "23c4ed6e5719a3a08abe247f903ba1be2003b0139e84c89c057a477f044cf76a",
+          "directions": "a853a203357daa1b2468d86cdd702fc40a300ab46c6076d9957d8d334592c287"
+        },
+        "cycle": {
+          "fills": 528,
+          "rejected": 0,
+          "sha256": "ac6b804f29c6273e218ce7275a6d7ff266fd00bd354d9d3869cc89aa70b7c48e",
+          "directions": "735092bacfffbf2be66d9ef9114365e2f4b4f599b8e291f032597162291df480"
+        },
+        "shock": {
+          "fills": 504,
+          "rejected": 0,
+          "sha256": "3f136e1b12449c9e0519c7ed746492d2f12ce29b9d43ef1d948ee4c3991bab53",
+          "directions": "56d180daa66df4aebdf47eb9d63ac63b4c1d63b6f97a37994f23995a47d96bf1"
+        }
+      }
+    },
+    {
+      "id": "7ec3013c02b67e37",
+      "title": "quant-100 · 前周区间突破",
+      "entry": "Quant100_087",
+      "path": "strategies/s087_weekly_range_breakout_qqq.py",
+      "sourceUrl": "https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s087_weekly_range_breakout_qqq.py",
+      "framework": "quant-100",
+      "license": "MIT",
+      "note": "收盘超过上一观测周最高入，跌破其最低出。 原0/1权重，按收盘现金全额折整股，满仓可能拒单，目标未变则重试。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。 合成回测中出现 227 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Essa Shakeel",
+      "sourceSha256": "c78dafe090a8a5f45daff5b835ee4a07669bf6c9eacecb4d2f1b913162dcf8b2",
+      "sourceFiles": {
+        "LICENSE": "866e43383549613d785d745141388838d8c610fbac3701e437a7311bc1eee00c",
+        "strategies/lib.py": "39577adf15f1562d994b660d0f2195d78f8d0732847570d51cd9a366292b3c9b",
+        "engine.py": "8cb0d162f9814795720c9379d80b61caf18e927c9e9a1687d3b90fde5fae938b"
+      },
+      "fingerprint": "a6fe7281d48cf5c1f0f9c3891e4a22ac01b7108d90b318ead1711075c76863c7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Essa-Shakeel/quant-100/blob/867232b637896097fc461e934878fdc563b70cf4/strategies/s087_weekly_range_breakout_qqq.py\n# Author: Essa Shakeel. Modified for Single Stock Lab: daily signal and next-open sizing.\n# MIT License\n\n# Copyright (c) 2026 Essa Shakeel\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        week=day.isocalendar()[:2]\n        change=i and week!=s.week\n        s.week=week\n        if change:\n            s.top,s.bottom=s.hi,s.lo\n        s.hi=h if change or not i else max(h,s.hi)\n        s.lo=l if change or not i else min(l,s.lo)\n        enter=c>s.top\n        leave=c<s.bottom\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Quant100_087(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w and not self.position:\n            self.buy(size=int(self.broker.getcash()/c))\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 62,
+      "rejected": 227,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 208,
+          "sha256": "d7ddd7dde5d1055d4edf03811670ffe6c6d0d1776909615431bc3b22b0a7b142",
+          "directions": "a4b08e28006490be7bb793db86d711e671a04c33fee8714acea25244d49e0c1d"
+        },
+        "cycle": {
+          "fills": 18,
+          "rejected": 229,
+          "sha256": "bac324596ea5c50a7f88772e7877ee0aff04976ae10679a9d699df994a41b8f6",
+          "directions": "9fdb0840c8184de077800b34eafa12abc31099396546fe997b24fcd2741f3f8c"
+        },
+        "shock": {
+          "fills": 33,
+          "rejected": 121,
+          "sha256": "2fe1a23b423403c6d8fa28c609f36c99b5035e40dc60d1ede563633320589e3d",
+          "directions": "fcae9835584b4c88077b099535042ed3eb43b2284362964067f45f5fbba0c1ef"
+        }
+      }
+    },
+    {
+      "id": "ae4089bec51f75cf",
+      "title": "minibt · 双向波带突破",
+      "entry": "MiniBT_bbands_break",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "突破20日均值上下两倍总体标准差，顺势。 原配方 bbands_break 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "6f45eecec4d80f213cb1c51759788d68b39b7bddc67430a5e6376cf6ca14ac9e",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<19:\n            return 0\n        avg=sum(C[-20:])/20\n        sd=(sum((x-avg)**2 for x in C[-20:])/20)**.5\n        return 1 if c>avg+2*sd else -1 if c<avg-2*sd else 0\n\nclass MiniBT_bbands_break(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 470,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "d53c045fc962d32fd69e0248d19ac40ba2358ab49e725eeefd3fb5d7532008e3",
+          "directions": "71f04f3e1ff4a948d85dc217df1c4042da9761101cf2917c3d46277ec933dedd"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "37fec514ecf88e08e9c5bae07e24314fd3e17c0de75a75d5891340b27064aa71",
+          "directions": "2096cbafde57979876a792291a6eb7e973f56f1480d646dea8f483695177ac84"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "8bdcda4673c4a4cb16de087b0ac06ea7f7f6cd25505d5e5a863cdc22857dd1d2",
+          "directions": "b1cdf724b37678cf6910cb28b0c023311581dc4c867cadc9197c17bffcec3ace"
+        }
+      }
+    },
+    {
+      "id": "1ae2012bc8248b75",
+      "title": "minibt · 威廉反转",
+      "entry": "MiniBT_willr_reversal",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "威廉14低于 -80 看多，高于 -20 看空。 原配方 willr_reversal 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "00e45e75b1980c1b48daa2f7fe44f804b8385f7bfa707769567e19081d33ab3c",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<13:\n            return 0\n        hi=max(H[-14:])\n        lo=min(L[-14:])\n        w=-100*(hi-c)/(hi-lo) if hi>lo else 0\n        return 1 if w< -80 else -1 if w> -20 else 0\n\nclass MiniBT_willr_reversal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 495,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "a3c1e2151f0c7f26f013b92e489437e5946596189650bffa78461c99d57bd56a",
+          "directions": "674a5c4a9c4cbcdbb6e0e0e96a019e42aaefcfb5f73bee1c0a67682d7e976f2d"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "32c1f6074ce7e6905ec2bfce13b2102690a611e24896f7d71f083ec735e7a537",
+          "directions": "ef916e74f5032f93ad5354078acb10aace7d4a4e04c42bc977145d842a009748"
+        },
+        "shock": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "fd5cdf44c0fe7419516fce41f9a7b97d242f1d36dadbbe025db384f6e4ee4968",
+          "directions": "120b735897307a930f81630ba733676bf2a69073b64cf735c8e35f8aa2b8088a"
+        }
+      }
+    },
+    {
+      "id": "28ac6ebaf761bdb4",
+      "title": "minibt · 阿隆双线",
+      "entry": "MiniBT_aroon_trend",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "按原 lines=(1,0) 比较25日阿隆下线穿越上线，上穿多、下穿空。 原配方 aroon_trend 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "197e884706e0aa959c877060bbb18c95a7e8fc07306b75404d337c559a51f86b",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        gap=0\n        if i>=25:\n            gap=H[:-27:-1].index(max(H[-26:]))-L[:-27:-1].index(min(L[-26:]))\n        side=1 if gap>0 else -1 if gap<0 else 0\n        signal=side if side!=s.side else 0\n        s.side=side\n        return signal\n\nclass MiniBT_aroon_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 511,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "c6f3f914862503e980335f50e76702830890de526746815ae32f025c8580a524",
+          "directions": "f4ed1494adbaa2dceb3d9611d7b6f5d5be7fed7b2d516edffcc3eb9613a81cf6"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "db7ed145f2c563bc4ceec725e4a2aef23b3da2196b6252e52f1a7be36882feca",
+          "directions": "4ffd00def405a334cf66346682928e49347efcc50017fcc96b0f73f73bafed2e"
+        },
+        "shock": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "4a17d31692c0131c7417af47ed89be69ae0b6fcc52500c97335ad8171b025152",
+          "directions": "1dc87405bc5407e1e88e79c0df2a9997fcea9be7aba7bfc574ab3d1c19fab08d"
+        }
+      }
+    },
+    {
+      "id": "73c03c5010bfc20c",
+      "title": "minibt · 真实波幅方向",
+      "entry": "MiniBT_atr_rising",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "ATR14 扩张看多，收缩看空。 原配方 atr_rising 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "7dc0619cb18f2c861becaadbc950a645855c0b7d1ebb8dcfe1371b65faf7e37a",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        tr=max(h,C[-2])-min(l,C[-2]) if i else h-l\n        if i<14:\n            s.atr+=tr/14\n            return 0\n        old=s.atr\n        s.atr=(13*old+tr)/14\n        return 1 if s.atr>old else -1 if s.atr<old else 0\n\nclass MiniBT_atr_rising(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 245,
+      "rejected": 0,
+      "shortBars": 523,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 366,
+          "rejected": 0,
+          "sha256": "659b07bae8a1820392664f29d66d39f9a28b929632ec9c09988b0ea104115810",
+          "directions": "89470c0091b6d4f4c9c0959b77b283c2731d58d2769803baf4dddb0adf5b3f4a"
+        },
+        "cycle": {
+          "fills": 381,
+          "rejected": 0,
+          "sha256": "5b9f273d0fead49bf51a0de620d627cb4403dc779e11fb2d781fb5b960955908",
+          "directions": "7f9e3664d40edc43ed60342b822968e068b2dd900cb0964a3a2be03c86a9b19a"
+        },
+        "shock": {
+          "fills": 312,
+          "rejected": 0,
+          "sha256": "aa672c3fce96b8b4d4aef0ab0666083c06c5b789dc92c05f8f6bef79d9f46ddd",
+          "directions": "3e70cc9f181032ee31f0d0baba6b12a329adaeeac8d846a04c1c7108132933b4"
+        }
+      }
+    },
+    {
+      "id": "26b8c3da90de6406",
+      "title": "minibt · 双向标准分反转",
+      "entry": "MiniBT_zscore_band",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "20日总体标准分低于 -2 做多，高于2做空。 原配方 zscore_band 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "581397b85ab7694ef998da95f1ec46bdc5c0f71e53dc1fa7017809519f379482",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<19:\n            return 0\n        avg=sum(C[-20:])/20\n        sd=(sum((x-avg)**2 for x in C[-20:])/20)**.5\n        return -1 if c>avg+2*sd else 1 if c<avg-2*sd else 0\n\nclass MiniBT_zscore_band(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 515,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "b376a760520340d819a97f65e512ce104ba85bb973bb8933bef17b9269526cbd",
+          "directions": "bd7cf37a60a30e1e1599d578f448d2755c700fef70b7e2eff69d1008f28f7060"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "067a2efa1870d44dd857fcdf9ed142c3420cf92254710d947b9eadcbb2ae1edb",
+          "directions": "e7c62fa182c91c16a90db830937075ae17e4a9c07e39943323d7d04b661d0f97"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "10dc227c125d8c61c5b2d1271e12ba383ad881881a9a2676fa6a5f5905657646",
+          "directions": "61b4a1c09fe55faf37ab59687ad1f93ac83ff48e41746ce2b4d904de9bc5b471"
+        }
+      }
+    },
+    {
+      "id": "a7c92c604abc1aeb",
+      "title": "minibt · 能量潮越线",
+      "entry": "MiniBT_obv_trend",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "按涨跌累计成交量穿越其20日均线。 原配方 obv_trend 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "c2cdf5353ebd0d187bbd459580960613c92a283ea1bbf7cf00331a0cec24bf53",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i:\n            s.flow+=v if c>C[-2] else -v if c<C[-2] else 0\n        s.vols.append(s.flow)\n        gap=s.flow-sum(s.vols[-20:])/20 if i>=19 else 0\n        side=1 if gap>0 else -1 if gap<0 else 0\n        signal=side if side!=s.side else 0\n        s.side=side\n        return signal\n\nclass MiniBT_obv_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 126,
+      "rejected": 0,
+      "shortBars": 445,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 62,
+          "rejected": 0,
+          "sha256": "0dc3cbda76e14d76cb7030cfc29f1487e288a71c21dc52472d36f94887bc1b61",
+          "directions": "c4abec019b7d1dc69e152344f26508e1438a6487d3dd849b6827358303690905"
+        },
+        "cycle": {
+          "fills": 57,
+          "rejected": 0,
+          "sha256": "1c35ebdfa558472bd2f74f011b33e5d33870f59521cb10e4bc22c925d589eb90",
+          "directions": "f96e53f8a39fcb05ab8620f64c5c5b803f3324bf9c49a7dc7427545e5ed45c8c"
+        },
+        "shock": {
+          "fills": 55,
+          "rejected": 0,
+          "sha256": "5b28ab616cee7aefd118bf8d207b5c273ff9fec6be6c5e8ea715c3584932aefe",
+          "directions": "ed56a350670742d2493851f137d234e73b83ec6dbe139992d0cb3f42170269cd"
+        }
+      }
+    },
+    {
+      "id": "5568fa43612e5725",
+      "title": "minibt · 资金流反转",
+      "entry": "MiniBT_mfi_reversal",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "典型价资金流指数14低于20看多，高于80看空。 原配方 mfi_reversal 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "98212fb6d4db5b0790ebbb579de84eea4f69a280fed351967c8336f784ddf831",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        x=(h+l+c)/3\n        s.vols.append(0 if not i or x==s.prev else v*x if x>s.prev else -v*x)\n        s.prev=x\n        if i<14:\n            return 0\n        pos=sum(max(y,0) for y in s.vols[-14:])\n        total=sum(abs(y) for y in s.vols[-14:])\n        return 1 if pos<.2*total else -1 if pos>.8*total else 0\n\nclass MiniBT_mfi_reversal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "560e1ac413cb0610f92de0e532d31b0dbaefa6185668e375b106084c36d5e64d",
+          "directions": "68ca604f6283cf87e4d6e8be87c057c890b98303141bd465f7367a1a9a7216fa"
+        },
+        "cycle": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "70459d9dfdbb368a24c3703a8269939af5d637c555d6381ade023bfd0f3a7c0b",
+          "directions": "a149a5f460a159d272d49a336b9596659632c6addff5bc9084a9ed0dce330c27"
+        },
+        "shock": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "a6e76c92934c8cfade2e72ce1e7d25b7917426a396d48f5804f75d95634ac51f",
+          "directions": "89c6d1ff3697dadb442e2ad3f4fd33bba746bb12de1ca84b1c7a0e4bae723cf0"
+        }
+      }
+    },
+    {
+      "id": "5ac1d32738bd87cf",
+      "title": "minibt · 去趋势转向",
+      "entry": "MiniBT_dpo_turn",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "前11根收盘相对当前 SMA20 的差值穿零。 原配方 dpo_turn 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "cd241df90e8e1bff2461c129eafca983a8cbd0fb4ab67a483d1d4d8ddd6b7b41",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        gap=C[-12]-sum(C[-20:])/20 if i>=19 else 0\n        side=1 if gap>0 else -1 if gap<0 else 0\n        signal=side if side!=s.side else 0\n        s.side=side\n        return signal\n\nclass MiniBT_dpo_turn(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 149,
+      "rejected": 0,
+      "shortBars": 498,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 168,
+          "rejected": 0,
+          "sha256": "cedac777670cd1a24ce6ace4c0214d1526c8f5419e1e74036d87485abe3f9046",
+          "directions": "13f0d70cf0a74131d627535a8fc3b6ebdbecc80a6d6d408272780f74494ab271"
+        },
+        "cycle": {
+          "fills": 77,
+          "rejected": 0,
+          "sha256": "d947f1c2fd7e3471831bb3f2f32748d4f8fec88b4a0133fbafac077509c59f14",
+          "directions": "3df0b7c65ca861d5f7cae58dc98b4b15871a90094cf67ab88c11abb01ef3fcb6"
+        },
+        "shock": {
+          "fills": 135,
+          "rejected": 0,
+          "sha256": "589dd8e74da797ab2d0bc2d3a499306a61cfbc1ed9088832dd1b2d0638f0d878",
+          "directions": "1b77ba2a802330d16fae9acc5189e7442ab288568ea735bc34a7c4b49f5e98ed"
+        }
+      }
+    },
+    {
+      "id": "94a0672ab0112a01",
+      "title": "minibt · 变动率过零",
+      "entry": "MiniBT_roc_cycle",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "十日变动率转正或转负。 原配方 roc_cycle 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "182489cb477eb75e9314050392d0958ea022cce7489288146216d189c06e2497",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        gap=c-C[-11] if i>=10 else 0\n        side=1 if gap>0 else -1 if gap<0 else 0\n        signal=side if side!=s.side else 0\n        s.side=side\n        return signal\n\nclass MiniBT_roc_cycle(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 82,
+      "rejected": 0,
+      "shortBars": 486,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "bd437811c5634a95fd4765401601d83980980f34a707c013453e974f803d84f3",
+          "directions": "dd553220eb253adaf61cba0b4967f734e743c832cb00b82038634b579c3907b9"
+        },
+        "cycle": {
+          "fills": 47,
+          "rejected": 0,
+          "sha256": "c0d61f132069eff8093128aa6c95fd30da830cf833457e18a5db7d1ba19f20e7",
+          "directions": "0a90a88fc4704a61d2a7f2723069b79f9ec42f22ce6d26d7e7739f0118b14add"
+        },
+        "shock": {
+          "fills": 74,
+          "rejected": 0,
+          "sha256": "f432af77136d065f255fbde4b1656448519583708488528ef5e6263c9c849db5",
+          "directions": "8c7cd3b392dbfde55c4281549e41c32ccd0b78defba166529443084284307e51"
+        }
+      }
+    },
+    {
+      "id": "2cea03b16cadf93b",
+      "title": "minibt · 顺势吞没",
+      "entry": "MiniBT_engulfing_signal",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "实体吞没反色前烛，按收盘高于 SMA9 做多，否则做空。 原配方 engulfing_signal 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "a28aa98844e8c5424e09931d13f8f50b77b2d4a39f69a2dcd5bae86a6686f4a5",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if not i:\n            return 0\n        rising=i>=8 and c>sum(C[-9:])/9\n        return 1 if rising and c>o and C[-2]<O[-2]<=c and o<=C[-2] else -1 if not rising and c<o and C[-2]>O[-2]>=c and o>=C[-2] else 0\n\nclass MiniBT_engulfing_signal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "4c564ecb9b079896087d02f4c6765c5d7f718c13c6ec8c5dc47dae04c7c0ae6b",
+          "directions": "403be9101d6a2c614fefd276cae283f8999bd4e2ea33c1c17b76bc89d47bfa9e"
+        },
+        "cycle": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "4878385d64efb10ba283a5d347e7dd2373a6b46f782a6b8d50a60c81183c1d5c",
+          "directions": "cfaea7fb4a4ecdb8a9133152e8606c63455aaea2bc0712840092218be78859d7"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "50d5f0333a5eff93f6ee08be64db7ab7da111b86e42d76d0ef07463ae18dfa01",
+          "directions": "1ae997d2884f900f483ea0538660da121880e5189f66aa514241c80e8ac6e9bd"
+        }
+      }
+    },
+    {
+      "id": "5fa4c3b56d2214f9",
+      "title": "minibt · 小实体方向",
+      "entry": "MiniBT_doji_reversal",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "实体不超过振幅10%，阳线高于 SMA9 看多，阴线未高于均线看空。 原配方 doji_reversal 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "f4453d4c425187f78027606a8657cea24184ac6b82cbd7168a047a0b742e4433",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if not i:\n            return 0\n        rising=i>=8 and c>sum(C[-9:])/9\n        if abs(c-o)>.1*(h-l):\n            return 0\n        return 1 if rising and c>o else -1 if not rising and c<o else 0\n\nclass MiniBT_doji_reversal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 7,
+      "rejected": 0,
+      "shortBars": 316,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "54300e183a30951a789020cfd4a3a82039d8c13df1bf5b2b6d6df05de6be905f",
+          "directions": "cadd0e2ea3b7b7a0229a8be384b25c7db8e05050c72c00b78af32227c75732c0"
+        },
+        "cycle": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "561cc68bdfaed9f2433ce926bc5b26c6adec06fe94c36f3641848dae80b78287",
+          "directions": "85ef4063d42adc403802c9b4916f398eff4c2f56053e2448b6207ac6b7671ca4"
+        },
+        "shock": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "f37fec4d78d27053ba703f86bd23db061910475ace9eb084100563e6852607b7",
+          "directions": "3bc60252035e422b4f427d51a63e00f1c3b386c0d81890ab8ca1b89f8e2edce8"
+        }
+      }
+    }
+  ]
+}

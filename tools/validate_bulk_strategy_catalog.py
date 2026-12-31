@@ -67,7 +67,7 @@ def validate_candidates(files, results, workers):
             print(i, len(rows), row["status"], row["entry"], flush=True)
 
 
-def verify_again(row):
+def verify_again(row, proof_dir=None):
     # A JSONL checkpoint is editable. Only fresh sandbox output is publishable.
     expected = (row["status"], row["fills"], row["bars"], row["params"])
     candidate = dict(row, status="pending")
@@ -85,11 +85,13 @@ def verify_again(row):
     if row.get("sourceSha256"):
         from verify_causal_ports import check_prefix
 
-        verified["prefixChecks"] = check_prefix(verified)
+        verified["prefixChecks"] = check_prefix(verified, proof_dir)
     return verified
 
 
-def publish(results, root, workers):
+def publish(results, root, workers, proof_dir=None):
+    if proof_dir is not None:
+        proof_dir.mkdir(mode=0o700, exist_ok=True)
     manifest_path = root / oss_catalog.MANIFEST
     manifest = json.loads(manifest_path.read_text(encoding="utf8"))
     catalog = oss_catalog.load(root)
@@ -142,7 +144,7 @@ def publish(results, root, workers):
         print("No new validated entries")
         return
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        additions = list(pool.map(verify_again, additions))
+        additions = list(pool.map(lambda row: verify_again(row, proof_dir), additions))
     from verify_causal_ports import check_distinct
 
     seen = set()
@@ -206,12 +208,13 @@ def main():
     pub = sub.add_parser("publish")
     pub.add_argument("--results", type=Path, required=True)
     pub.add_argument("--workers", type=int, choices=(1, 2, 3, 4), default=2)
+    pub.add_argument("--proof-dir", type=Path, help="Private output for synthetic ledger checks")
     pub.add_argument("--root", type=Path, default=ROOT / "tools/web/static")
     a = parser.parse_args()
     if a.action == "validate":
         validate_candidates(a.candidates, a.results, a.workers)
     else:
-        publish(a.results, a.root, a.workers)
+        publish(a.results, a.root, a.workers, a.proof_dir)
 
 
 if __name__ == "__main__":

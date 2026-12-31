@@ -91,16 +91,27 @@ def bench(row):
         )
 
 
-def check_prefix(row):
+def check_prefix(row, proof_dir=None):
     traces = {}
     for mode in ("trend", "cycle", "shock"):
-        full = run(row, market(mode, 768))
+        request = market(mode, 768)
+        full = run(row, request)
         for size in (257, 513):
             short = run(row, market(mode, size))
             if short["equity"] != full["equity"][:size] or short["fills"] != [
                 fill for fill in full["fills"] if fill[0] < size
             ]:
                 raise ValueError(f"{row['entry']} changed history at {mode}/{size}")
+        if proof_dir is not None:
+            # Output-only cache for independent ledger checks. Never read for publication.
+            key = hashlib.sha256((row["id"] + digest(request) + digest(full)).encode()).hexdigest()
+            path = proof_dir / key
+            if path.exists():
+                if digest(json.loads(path.read_bytes())) != digest(full):
+                    raise ValueError("Corrupt replay cache")
+            else:
+                with path.open("x", encoding="utf8") as f:
+                    json.dump(full, f, allow_nan=False)
         traces[mode] = {
             "fills": len(full["fills"]),
             "rejected": full["rejected"],

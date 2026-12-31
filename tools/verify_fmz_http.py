@@ -66,6 +66,11 @@ def check(conn, host):
         }
         if len(selected) != 14:
             raise ValueError("Unexpected user rule set")
+    if "--systems" in sys.argv:
+        field = "id"
+        selected = {r[field] for r in catalog["entries"] if r["framework"] in ("quant-100", "minibt")}
+        if len(selected) != 22:
+            raise ValueError("Unexpected daily system set")
     remaining = selected.copy()
     for row in catalog["entries"]:
         path = row[field]

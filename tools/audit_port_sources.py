@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import import_daily_systems as daily
 import import_fmz_signals
 import import_gekko_signals
 import import_pine_archive
@@ -68,7 +69,7 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
-    for owner in (*scale.PROJECTS, *users.PROJECTS):
+    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS):
         parser.add_argument(owner, type=Path)
     a = parser.parse_args()
     rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
@@ -86,6 +87,7 @@ if __name__ == "__main__":
             (a.pts, research.importer(research.PTS)),
             *((getattr(a, owner), scale.importer(owner)) for owner in scale.PROJECTS),
             *((getattr(a, owner), users.importer(owner)) for owner in users.PROJECTS),
+            *((getattr(a, owner), daily.importer(owner)) for owner in daily.PROJECTS),
         )
     )
     if total != len(rows) or total == 0:
