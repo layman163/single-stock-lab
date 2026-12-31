@@ -191,7 +191,7 @@ function field(parent, text, value, rows = 0) {
   return input;
 }
 // Keep display-only notices outside the versioned execution snapshot.
-const researchNotes = new Set(["SysStrat", "QuantApp", "StratPy", "Falsify"]);
+const researchNotes = new Set(["SysStrat", "QuantApp", "StratPy", "Falsify", "TGTBT", "WRG"]);
 let riskNotes;
 async function riskFor(row) {
   if (row.origin !== "oss" || !row.tags.some(tag => researchNotes.has(tag))) return "";

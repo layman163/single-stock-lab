@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "cbb6f8aad0209e91",
+      "title": "TGTBT · 趋势门控波动预算",
+      "entry": "TGTBT_TrendVolTarget",
+      "path": "tgtbt/strategies/trend.py",
+      "sourceUrl": "https://github.com/ijmh2/too-good-to-be-true-backtester/blob/e3270000dbe53a38fd205808d838d3dd63d9f07f/tgtbt/strategies/trend.py",
+      "framework": "TGTBT",
+      "license": "MIT",
+      "note": "标准化研究回放。按收盘权益与目标权重逐日折整股，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。满仓可能因跳空或费用拒单，实际仓位可能持续偏离目标，不代表可投资业绩。高于200日均线才持仓，按含今日的20次收益样本波动率定权，目标年化15%，上限100%。原版按收盘收益、单边换手5基点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Ivan Moyo",
+      "sourceSha256": "d4c7597aa473002eab9a850a859068ddce621dde220933b85fe760f6fad6e7d2",
+      "sourceFiles": {
+        "LICENSE": "eb2b98774c4f164baa7e3d0fcdafc223c1c582fcfbaf20892e2c8ef5a3b76b54",
+        "tgtbt/__init__.py": "dbf6049865da01a76a8715bbbab5b39a8a3614efe3e62e312a225fbd442272a7",
+        "tgtbt/strategies/base.py": "1efafae79e55d35be0b088e7b0458abae3ce9bcb75ed53e83833b20935ce6828",
+        "tgtbt/costs.py": "283e4053f8b1d282d250bdc2f461f65affc667ef132b2843c7d40427faee833e",
+        "tgtbt/data.py": "c6db440d12e300c52013579c8c45c8f62229e9b2efed54527c9cb3cba5ed38d9",
+        "tgtbt/engine.py": "5ca7eea00056ab8f1389c5c41ad04bde9ebf9c184c48094aeb97d8b7a43fc1e8",
+        "tgtbt/strategies/trend.py": "d4c7597aa473002eab9a850a859068ddce621dde220933b85fe760f6fad6e7d2"
+      },
+      "fingerprint": "6fa73851f87456c058da118768e8ebda55a221029165820f8163b8501ec334c3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ijmh2/too-good-to-be-true-backtester/blob/e3270000dbe53a38fd205808d838d3dd63d9f07f/tgtbt/strategies/trend.py\n# Modified for StockLab: TrendVolTarget, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Ivan Moyo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<199 or c<=sum(C[-200:])/200:\n            return 0\n        r=[C[j]/C[j-1]-1 for j in range(i-19,i+1)]\n        avg=sum(r)/20\n        vol=(sum((x-avg)**2 for x in r)/19)**.5*252**.5\n        return min(1,.15/vol) if vol else 1\n\n\nclass TGTBT_TrendVolTarget(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 456,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 156,
+          "rejected": 0,
+          "sha256": "0b85e437d0593182a065218836057fdf65c07dac3bd80e30e160da6782f45360",
+          "directions": "964f99c40705ac381ff48b6f12491321fcbb08763abf39d147d37e0f7f953d27"
+        },
+        "cycle": {
+          "fills": 108,
+          "rejected": 0,
+          "sha256": "fa86a6226ed6b59016d4cf456850b866113c53602a59574e1cbbe7e9d8ca86ba",
+          "directions": "02ec2a1eb3f1de2f9c85533592a850cffff46dcbf60447c28b0108b3ada02e85"
+        },
+        "shock": {
+          "fills": 95,
+          "rejected": 0,
+          "sha256": "b4cab0e9c11026f389d6cc596c386772fd6f1c49be48270661076270e48c40cc",
+          "directions": "d1694d7e76ddee94069d4b23e0ad1b09ac383a371b3c5f9f1940210020d212b1"
+        }
+      }
+    },
+    {
+      "id": "2fe6bd47e103ad09",
+      "title": "WRG · 自基准趋势与正动量",
+      "entry": "WRG_RegimeSwitchingStrategy",
+      "path": "src/strategies/regime.py",
+      "sourceUrl": "https://github.com/wrgdevs/algorithmic-trading-backtester/blob/f3d0c8e733b0da114c3c858892fdf11eb8e14fad/src/strategies/regime.py",
+      "framework": "WRG",
+      "license": "MIT",
+      "note": "标准化研究回放。按收盘权益与目标权重逐日折整股，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。满仓可能因跳空或费用拒单，实际仓位可能持续偏离目标，不代表可投资业绩。上游单列输入，标的兼作基准。高于200日均线且63日动量为正才满仓，单列排名自然入围。原版收盘按分数股调仓，佣金10基点、滑点5基点。合成趋势、周期、冲击行情分别拒单10、57、75次，冲击行情仅3笔成交，样本稀疏。 合成回测中出现 42 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "wrgdevs",
+      "sourceSha256": "07324ef3e257d9fb73de324611f4883680d752ac59a6594dc9c45e05e83aa87a",
+      "sourceFiles": {
+        "LICENSE": "aa97f7c910902394a8595f4af776e546c3d4fafd2433c9f0a8f6ecab104f563f",
+        "src/strategies/base.py": "2cb3212e86451b437bb4214c28ab499e932d52977a533ae8cde3ff164f2154e1",
+        "src/backtester/portfolio.py": "23a60aa8540588e1745601c0e8b73d73ed983645bd8031beb1742d01626b0c2a",
+        "src/strategies/regime.py": "07324ef3e257d9fb73de324611f4883680d752ac59a6594dc9c45e05e83aa87a"
+      },
+      "fingerprint": "f4d4e1c213f74f34d1054e7650d493154cd372ae4391bfb636684d4002f25c52",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/wrgdevs/algorithmic-trading-backtester/blob/f3d0c8e733b0da114c3c858892fdf11eb8e14fad/src/strategies/regime.py\n# Modified for StockLab: RegimeSwitchingStrategy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 wrgdevs\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        return int(i>=199 and c>sum(C[-200:])/200 and c>C[-64])\n\n\nclass WRG_RegimeSwitchingStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 19,
+      "rejected": 42,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 20,
+          "rejected": 10,
+          "sha256": "e405ffc7e0b20d6640d163aa615d90af51e698a1e06b8ace32614d49591511bf",
+          "directions": "4bab20590119dc1757661098cf0e95ea4cc1c1f11e70519b2d565104cc5403c1"
+        },
+        "cycle": {
+          "fills": 12,
+          "rejected": 57,
+          "sha256": "e4cd8fd10fab3eea090caa5170d42c3f712106f7e84d42c968a007edbbe0b1e5",
+          "directions": "0f7ba358b507c442aa7844ec3810b4c270d8b2cf19290d96c12eded64260f3ff"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 75,
+          "sha256": "741d6f16a92ef56dadc6c200a629fbdd0e0810a4f1c7c6fc8e9800a5e4f100e1",
+          "directions": "d7a272dc22475e1963a8ad26e472ee2ed5aef2d9457f2a2d47fa30c03ac30903"
+        }
+      }
+    }
+  ]
+}

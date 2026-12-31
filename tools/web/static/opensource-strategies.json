@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 591,
-    "validated": 472,
+    "total": 593,
+    "validated": 474,
     "noTrades": 67,
     "excluded": 52
   },
@@ -3948,6 +3948,18 @@
       "commit": "6143820fb9a3e7c44c3fd87c5d44cad68c6cf527",
       "license": "MIT",
       "scope": "bredy00 · Falsify daily signals"
+    },
+    {
+      "repository": "https://github.com/ijmh2/too-good-to-be-true-backtester",
+      "commit": "e3270000dbe53a38fd205808d838d3dd63d9f07f",
+      "license": "MIT",
+      "scope": "Ivan Moyo · TGTBT daily signals"
+    },
+    {
+      "repository": "https://github.com/wrgdevs/algorithmic-trading-backtester",
+      "commit": "f3d0c8e733b0da114c3c858892fdf11eb8e14fad",
+      "license": "MIT",
+      "scope": "wrgdevs · WRG daily signals"
     }
   ],
   "chunks": [
@@ -4102,6 +4114,10 @@
     {
       "file": "opensource-strategies-038.json",
       "sha256": "3d42dfcbff9b46df92df3177ac4437523076211ecad35d96ab3a542a34205634"
+    },
+    {
+      "file": "opensource-strategies-039.json",
+      "sha256": "64d5e8dc1e976384f6ae888a79336849a397d7a518cefb1f127f4e844f6fb622"
     }
   ]
 }
