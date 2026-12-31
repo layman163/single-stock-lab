@@ -21,6 +21,91 @@ NOTE = (
 )
 # Each pair contains initialization and per-close logic. No input script is executed.
 PORTS = {
+    "3wdQu7P3": (
+        "AlphaTrend money-flow reversal",
+        """
+self.trends = []
+self.ranges = []
+self.flows = []
+self.prev_price = None
+""",
+        """
+d = self.data
+price = (d.high[0]+d.low[0]+d.close[0])/3
+if self.prev_price is not None:
+    tr = max(d.high[0], d.close[-1])-min(d.low[0], d.close[-1])
+    self.ranges = (self.ranges+[tr])[-14:]
+    change = (price>self.prev_price)-(price<self.prev_price)
+    self.flows = (self.flows+[price*d.volume[0]*change])[-14:]
+self.prev_price = price
+if len(self.ranges)<14:
+    return
+atr = sum(self.ranges)/14
+last = self.trends[-1] if self.trends else 0
+positive = sum(x for x in self.flows if x>0)
+negative = -sum(x for x in self.flows if x<0)
+if positive and positive >= negative:
+    current = max(last, d.low[0]-atr)
+else:
+    current = min(last, d.high[0]+atr)
+self.trends = (self.trends+[current])[-4:]
+if len(self.trends)==4:
+    a,b,c,d = self.trends
+    if d>b and c<=a:
+        self.target(1)
+    elif d<b and c>=a:
+        self.target(-1)
+""",
+    ),
+    "AHxkEMXm": (
+        "Seven-bar dip with fixed ATR bracket",
+        """
+self.ranges = []
+self.bracket = False
+""",
+        """
+d = self.data
+if len(self) < 2:
+    return
+if self.position and not self.bracket:
+    distance = 2*sum(self.ranges)/10
+    stop = self.close(price=self.position.price-distance, exectype=bt.Order.Stop)
+    self.close(price=self.position.price+distance, exectype=bt.Order.Limit, oco=stop)
+    self.bracket = True
+tr = max(d.high[0],d.close[-1])-min(d.low[0],d.close[-1])
+self.ranges = (self.ranges+[tr])[-10:]
+if not self.position and len(self.ranges)==10 and d.close[0]<min(d.low.get(ago=-1,size=7)):
+    self.bracket = False
+    self.target(1)
+""",
+    ),
+    "FgwP9BhA": (
+        "State-aware moving average switch",
+        """
+c = self.data.close
+rma = bt.ind.SmoothedMovingAverage
+self.pairs = {
+    (False,False): (bt.ind.EMA(c,period=15),bt.ind.HullMovingAverage(c,period=24)),
+    (False,True): (bt.ind.SMA(c,period=19),rma(c,period=45)),
+    (True,False): (rma(c,period=16),bt.ind.HullMovingAverage(c,period=59)),
+    (True,True): (rma(c,period=12),rma(c,period=36))}
+self.base = None
+self.previous = None
+""",
+        """
+price = self.data.close[0]
+before = price if self.base is None else self.base
+self.base = before+2*(price-before)/21
+fast, slow = self.pairs[(self.base>before, price>self.base)]
+diff = fast[0]-slow[0]
+if self.previous is not None:
+    if diff>0 and self.previous<=0:
+        self.target(1)
+    elif diff<0 and self.previous>=0:
+        self.target(0)
+self.previous = diff
+""",
+    ),
     "6GeSAYfE": (
         "Cross-event support and resistance",
         """

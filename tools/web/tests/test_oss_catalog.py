@@ -17,7 +17,11 @@ class ShardedCatalogTests(unittest.TestCase):
             return {
                 "id": f"{i:016x}",
                 "status": status,
-                **({"code": "pass"} if status != "excluded" else {}),
+                **(
+                    {"code": "pass", "fills": 1, "bars": 10, "params": {}}
+                    if status != "excluded"
+                    else {}
+                ),
             }
 
         entries = [row(i) for i in rows]
@@ -68,3 +72,16 @@ class ShardedCatalogTests(unittest.TestCase):
             (root / "opensource-strategies.json").write_text(json.dumps(data), encoding="utf8")
             with self.assertRaises(ValueError):
                 oss_catalog.load(root)
+
+    def test_fabricated_status_without_evidence_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = self.setup_files(root, [1])
+            data["entries"][0]["fills"] = 0
+            (root / oss_catalog.MANIFEST).write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "Studio result"):
+                oss_catalog.load(root)
+
+    def test_comment_only_differences_are_not_new_rules(self):
+        self.assertEqual(oss_catalog.rule_key("x = 1 # author"), oss_catalog.rule_key("x=1"))
+        self.assertNotEqual(oss_catalog.rule_key("x = a < b"), oss_catalog.rule_key("x = a > b"))

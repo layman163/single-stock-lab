@@ -70,13 +70,20 @@ def fingerprint(code):
 
 
 def collect(catalog, source, repo, prefix, tech, output):
+    scopes = {
+        "https://github.com/freqtrade/freqtrade-strategies": "user_data/strategies",
+        "https://github.com/davidzr/freqtrade-strategies": "strategies",
+    }
+    if scopes.get(repo) != prefix:
+        raise ValueError("Unexpected source or strategy directory")
     check_license(source, "GNU GENERAL PUBLIC LICENSE")
+    license_path = source / "LICENSE"
+    if license_path.is_symlink() or "Version 3, 29 June 2007" not in license_path.read_text():
+        raise ValueError("Expected GPLv3 checkout")
     commit = sha(source)
     pins = {(s["repository"], s["commit"]) for s in catalog["sources"]}
     if (repo, commit) not in pins or ("https://github.com/freqtrade/technical", tech) not in pins:
         raise ValueError("Unpinned adapter or source")
-    if prefix not in ("strategies", "user_data/strategies"):
-        raise ValueError("Invalid strategy directory")
     if subprocess.check_output(["git", "-C", str(source), "status", "--porcelain", "--ignored"]):
         raise ValueError("Use a clean pinned checkout")
     old_paths = {r["sourceUrl"] for r in catalog["entries"]}
@@ -105,7 +112,14 @@ def collect(catalog, source, repo, prefix, tech, output):
         if not cls:
             summary["not_strategy"] += 1
             continue
-        if RESTRICTED.search(text) or SECRET.search(text):
+        if (
+            RESTRICTED.search(text)
+            or SECRET.search(text)
+            or re.search(
+                r"(?im)SPDX-License-Identifier:|__license__\s*=|CC[ -]BY|Mozilla Public License",
+                text,
+            )
+        ):
             summary["license_or_secret_review"] += 1
             continue
         if "chikou_span" in re.sub(r"(?m)^\s*#.*$", "", text):
@@ -139,6 +153,12 @@ def collect(catalog, source, repo, prefix, tech, output):
             row["code"] = re.sub(
                 r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}", "[see original source]", row["code"]
             )
+            # NumPy 2 removed legacy NaN aliases. Restrict the change to
+            # these four reviewed files from the pinned community tree.
+            if prefix == "strategies" and row["entry"] in {
+                "FT_MostOfAll", "FT_DIV_v1", "FT_cryptohassle", "FT_SuperTrend"
+            }:
+                row["code"] = re.sub(r"\bnp\.(?:NaN|NAN)\b", "np.nan", row["code"])
             sig = fingerprint(row["code"])
             if sig in fingerprints:
                 summary["duplicate_signal_family"] += 1

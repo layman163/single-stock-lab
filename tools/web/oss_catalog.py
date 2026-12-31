@@ -80,6 +80,18 @@ def load(root=STATIC):
             raise ValueError("Unverified strategy in public catalog")
         if (status != "excluded") != bool(row.get("code")):
             raise ValueError("Runnable strategy code and status disagree")
+        if status != "excluded":
+            fills = row.get("fills")
+            bars = row.get("bars")
+            if (
+                type(fills) is not int
+                or fills < 0
+                or (fills > 0) != (status == "validated")
+                or type(bars) is not int
+                or bars <= 0
+                or not isinstance(row.get("params"), dict)
+            ):
+                raise ValueError("Missing or inconsistent Studio result")
         counts[status] += 1
     summary = {
         "total": len(entries),
