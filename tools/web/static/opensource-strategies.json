@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 724,
-    "validated": 587,
-    "noTrades": 85,
+    "total": 737,
+    "validated": 598,
+    "noTrades": 87,
     "excluded": 52
   },
   "verification": {
@@ -4020,6 +4020,18 @@
       "commit": "c90a419dedc7f0a159709b5398e4568e8f6e663e",
       "license": "MIT",
       "scope": "Harshith Gowda · single-symbol daily portfolio orders"
+    },
+    {
+      "repository": "https://github.com/vc-tr/finlib",
+      "commit": "50727aa7e103a2b01831bedcda87e816c2ddc4eb",
+      "license": "MIT",
+      "scope": "Victor Vo · single-symbol daily directions"
+    },
+    {
+      "repository": "https://github.com/arnavryie/orch-trading",
+      "commit": "7013c56fc3a27165aae03edd4956b04bb4965fd0",
+      "license": "MIT",
+      "scope": "arnavryie · single-symbol daily directions"
     }
   ],
   "chunks": [
@@ -4206,6 +4218,10 @@
     {
       "file": "opensource-strategies-046.json",
       "sha256": "cb94130f6bcfc5941d260c3d750908f8b1b1d021d7a7514a9b5ba408b1a9f284"
+    },
+    {
+      "file": "opensource-strategies-047.json",
+      "sha256": "71d77d5520303c4dda2484988e86d15fbf337bdd3dac62bdf4d971000ef96636"
     }
   ]
 }

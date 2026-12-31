@@ -1,0 +1,663 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "96fbde454a81a8c4",
+      "title": "Finlib · 连涨跌逆势",
+      "entry": "Finlib_VThreeBarReversal",
+      "path": "forecast/src/strategies/retail/three_bar_reversal.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/three_bar_reversal.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第18–66行。连续三根同向变动反向持有，序列中断即平。1万、10万演示及趋势、周期、冲击的成交/拒单分别为400/13、556/65、253/38、305/36、165/90。两档演示最低权益约70、625，三组10万探针最低约2457。换手频繁，成本敏感。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 65 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        18,
+        66
+      ],
+      "sourceSha256": "3ee5c11902b820f44919103fe32cbc3192cae9e5ae5c3b764db982c05f6671d7",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/retail/three_bar_reversal.py": "3ee5c11902b820f44919103fe32cbc3192cae9e5ae5c3b764db982c05f6671d7"
+      },
+      "fingerprint": "c3a25aea057dc239cc08cba835f474cf2c45e63b7a59fe2b56f3d68112477370",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/three_bar_reversal.py#L18-L66\n# Author: Victor Vo\n# Modified for StockLab: VThreeBarReversal, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<3:return 0\n        return -1 if c>C[-2]>C[-3]>C[-4] else 1 if c<C[-2]<C[-3]<C[-4] else 0\n\nclass Finlib_VThreeBarReversal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 556,
+      "rejected": 65,
+      "shortBars": 365,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 253,
+          "rejected": 38,
+          "sha256": "f9a2509a1dfb00130bb873e46464c81a2f1a77c38137d31d707988c6338f47c9",
+          "directions": "97b4850fe90e3075a44dea472db57ff64208ffdcc5a73478b34a0c57f35acc2b"
+        },
+        "cycle": {
+          "fills": 305,
+          "rejected": 36,
+          "sha256": "52643f5098f0c723884d17ebb2d3a23ffc3979e58b8d9773bc27177272d41682",
+          "directions": "427fecb20207501fe3c750f6c0e75addcb1f979d58af95bb7f5d45558468a58a"
+        },
+        "shock": {
+          "fills": 165,
+          "rejected": 90,
+          "sha256": "4ef379b7848db0c53d2fadc258ad70433c26f1c1215a63e2a7d65cf676917d28",
+          "directions": "d1d995fde1df64f7a5d01a0c05ef9975990a33b5e34cfae1a8e4dce96801ce18"
+        }
+      }
+    },
+    {
+      "id": "80e995498e41cf03",
+      "title": "Finlib · 急动后停顿反转",
+      "entry": "Finlib_VDojiReversal",
+      "path": "forecast/src/strategies/retail/doji_reversal.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/doji_reversal.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第21–82行。仅用收盘收益，前日绝对变化超过0.5%、今日不足0.1%才反向。1万、10万演示及趋势、周期、冲击的成交/拒单分别为46/11、36/16、34/12、14/14、28/13。两档演示最低权益约9899、99237，三组10万探针最低约80407。 合成回测中出现 16 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        21,
+        82
+      ],
+      "sourceSha256": "761768a24bf71178e7593c6d46f74adc0f9333dd19727c981e2fe43598eca278",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/retail/doji_reversal.py": "761768a24bf71178e7593c6d46f74adc0f9333dd19727c981e2fe43598eca278"
+      },
+      "fingerprint": "76fc54fd38dcceef1195ff1c104ae7ce119db70475c43c8a6733c4bcac70ae27",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/doji_reversal.py#L21-L82\n# Author: Victor Vo\n# Modified for StockLab: VDojiReversal, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<2:return 0\n        r=C[-2]/C[-3]-1\n        return (-1 if r>0 else 1) if abs(r)>0.005 and abs(c/C[-2]-1)<0.001 else 0\n\nclass Finlib_VDojiReversal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 36,
+      "rejected": 16,
+      "shortBars": 18,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 34,
+          "rejected": 12,
+          "sha256": "2122a79343f6b015b61240fd9cbbdd7ee5733701d86ef8739142e27f235d38f7",
+          "directions": "d013d5823c0a1b4ebc28c33e78a461ff0eb000b315c0c76558f711ff9e21c1de"
+        },
+        "cycle": {
+          "fills": 14,
+          "rejected": 14,
+          "sha256": "6ffef5a6578c9e6b77605ef0e73fba7e4e73a144bcdbf283b8679e9ac0dd72dd",
+          "directions": "57127611f14e3e52d2f8425a03c28a3bc92b5094e12ff29fc850787b70bff66f"
+        },
+        "shock": {
+          "fills": 28,
+          "rejected": 13,
+          "sha256": "d93c0ae3458c7e14649e79659adad07ddb33b02c99d69f54050cfbd7e3e49013",
+          "directions": "f983011fb4c1edd0dea7d416a594ce2a5a4b8fd8d9cdf3849922547e88d55504"
+        }
+      }
+    },
+    {
+      "id": "7e358c7993e2cbec",
+      "title": "Finlib · 绝对收益中位数脉冲",
+      "entry": "Finlib_VVolumeSpike",
+      "path": "forecast/src/strategies/retail/volume_spike.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/volume_spike.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第23–78行。原名放量，实际用20日绝对收益中位数两倍识别冲击，不使用成交量。1万、10万演示及趋势、周期、冲击的成交/拒单分别为90/38、62/59、159/55、142/55、155/51。两档演示最低权益约10000、100000，三组10万探针最低约96575。 合成回测中出现 59 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        23,
+        78
+      ],
+      "sourceSha256": "13489539d3e7d71eb19326dcfe3a6a272935608be2e826381de781dd67e62b8c",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/retail/volume_spike.py": "13489539d3e7d71eb19326dcfe3a6a272935608be2e826381de781dd67e62b8c"
+      },
+      "fingerprint": "e9418411a5e9b85d67c59c991bdbe2812fd12e31b6d4572ffd9ecc4a6ff44a7c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/volume_spike.py#L23-L78\n# Author: Victor Vo\n# Modified for StockLab: VVolumeSpike, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(c/C[-2]-1 if i else float('nan'))\n        r=s.vols[-1]\n        if i<20 or abs(r)<=2*np.median(np.abs(s.vols[-20:])):return 0\n        return 1 if r>0 else -1\n\nclass Finlib_VVolumeSpike(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 62,
+      "rejected": 59,
+      "shortBars": 45,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 159,
+          "rejected": 55,
+          "sha256": "bdbcb2d06fdfc71ccd8b634697f7f7052e1bf7f7887e6dc49ef1b6a26f46b190",
+          "directions": "9164088ea425f62af04c5f561fe8af31907f6b79cba275c47c0084c109f9d54a"
+        },
+        "cycle": {
+          "fills": 142,
+          "rejected": 55,
+          "sha256": "176487eb49c54f14cc2d7ab25e116c557d0f79f73baae17a44422001077d831e",
+          "directions": "5125e1b276d83cff7d33184449ae8efa6dc6b96f5ce92cd99094c31dfb660d5b"
+        },
+        "shock": {
+          "fills": 155,
+          "rejected": 51,
+          "sha256": "acc52cb14f9355c2c67d2e0dd18ff5fb19734388a0ecff5348c99f8dbde61fa4",
+          "directions": "a7436f668e4c415065c87c554fad64446659da21bda99a79e2faf5e4377b73e7"
+        }
+      }
+    },
+    {
+      "id": "e51df2daf9d81871",
+      "title": "Finlib · 带外方向暴露",
+      "entry": "Finlib_VBollingerBreakout",
+      "path": "forecast/src/strategies/retail/bollinger_breakout.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/bollinger_breakout.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第21–65行。20日样本标准差两倍，带外顺势，回带立即归零。1万、10万演示及趋势、周期、冲击的成交/拒单分别为80/12、49/34、67/49、89/52、98/39。两档演示最低权益约9998、100000，三组10万探针最低约77516。 合成回测中出现 34 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        21,
+        65
+      ],
+      "sourceSha256": "00831ea0633763764f754e92e60fff66a695b35be0f22fb118c87adcf064b80f",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/retail/bollinger_breakout.py": "00831ea0633763764f754e92e60fff66a695b35be0f22fb118c87adcf064b80f"
+      },
+      "fingerprint": "4dd37e0095e005f2385f3e3def3aa069f9f6e44083df656f2ef2701f7705f859",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/bollinger_breakout.py#L21-L65\n# Author: Victor Vo\n# Modified for StockLab: VBollingerBreakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<19:return 0\n        m=np.mean(C[-20:])\n        d=2*np.std(C[-20:],ddof=1)\n        return 1 if c>m+d else -1 if c<m-d else 0\n\nclass Finlib_VBollingerBreakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 49,
+      "rejected": 34,
+      "shortBars": 25,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 67,
+          "rejected": 49,
+          "sha256": "332a3b2ad81a8d1ce999e4e5001434eba08ab5e3052f829faf9f3708fe58f0fb",
+          "directions": "42496b0f9a56e356dbf38937fa36b63fb8d71566d28978657b69e904744b77b7"
+        },
+        "cycle": {
+          "fills": 89,
+          "rejected": 52,
+          "sha256": "4d35b4eae94232ce757b75f118f7cf42292df0cba76e98e7c0e5fb4a2ee407eb",
+          "directions": "44964c05360b751f17372bfeae3be5c798f3cbf38afe6593cd30ee618a42b191"
+        },
+        "shock": {
+          "fills": 98,
+          "rejected": 39,
+          "sha256": "543d6c8f322c919597bc04a248fd0015f19c98f9066f6efcea6fc45fec3317de",
+          "directions": "c898a20edcd9b21a7554c321670ce62916f9cf9ccaa7289eaef85a87f7dd3492"
+        }
+      }
+    },
+    {
+      "id": "bbbf0c44c80e96f8",
+      "title": "Finlib · 超买超卖即期反向",
+      "entry": "Finlib_VRSIOverbought",
+      "path": "forecast/src/strategies/retail/rsi_overbought.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/rsi_overbought.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第33–74行。首个涨跌初始化指数平均，14日后仅在30/70外持仓，回区间即归零。1万、10万演示及趋势、周期、冲击的成交/拒单分别为280/15、320/97、236/21、140/48、70/108。两档演示最低权益约1767、32114，三组10万探针最低约11261。部分场景拒单多于成交，结果受执行限制影响大。换手频繁，成本敏感。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 97 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        33,
+        74
+      ],
+      "sourceSha256": "8716498989e4d17564940a2215c574a88edc68613edf41c9650bec31887e1773",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/retail/rsi_overbought.py": "8716498989e4d17564940a2215c574a88edc68613edf41c9650bec31887e1773"
+      },
+      "fingerprint": "8429dd3de5d783f455b688e2ae1bdce930b0a12d3c5fd309832b983444e61795",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/rsi_overbought.py#L33-L74\n# Author: Victor Vo\n# Modified for StockLab: VRSIOverbought, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if not i:return 0\n        d=c-C[-2]\n        s.up=max(d,0) if i==1 else s.up*13/14+max(d,0)/14\n        s.down=max(-d,0) if i==1 else s.down*13/14+max(-d,0)/14\n        if i<14:return 0\n        r=100-100/(1+s.up/s.down) if s.down else 100\n        return 1 if r<30 else -1 if r>70 else 0\n\nclass Finlib_VRSIOverbought(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 320,
+      "rejected": 97,
+      "shortBars": 251,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 236,
+          "rejected": 21,
+          "sha256": "ff9457ab8f8f9d41e6e831d3c07ecdb078abb1e88b8900404a96b91599c06816",
+          "directions": "534b785e833569e4914bfa573a05dc36b8096b97305557fdb4779fdfd22b6998"
+        },
+        "cycle": {
+          "fills": 140,
+          "rejected": 48,
+          "sha256": "38cca83086f13e103764dae61533bc02de485be074d34073494fee927d455d9c",
+          "directions": "9331e0335123a9a445205c073b159143d3340f4d378584e04b51094a2febbacf"
+        },
+        "shock": {
+          "fills": 70,
+          "rejected": 108,
+          "sha256": "10e71eef3399361b8280d79d57e1fef3ccf3f1343e6d2a1a885505ac074b4f5f",
+          "directions": "0a19d6ca94180e99bbb658e13f0d4f9038d7f1dd0e6ccb93928528b11054c91b"
+        }
+      }
+    },
+    {
+      "id": "fcc2f1780c97d0f9",
+      "title": "Finlib · 冲击漂移与冲突退出",
+      "entry": "Finlib_VPostEarningsDrift",
+      "path": "forecast/src/strategies/academic/post_earnings_drift.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/academic/post_earnings_drift.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第32–112行。仅以3%加63日波动代理事件，20日内正负冲击并存则退出，不含真实财报。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、20/0、24/31、185/66。两档演示最低权益约10000、100000，三组10万探针最低约76333。10万演示无成交，仅探针有成交。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        32,
+        112
+      ],
+      "sourceSha256": "c8df2697210a5a9ef948c68d51143ea58f004534756a61d1b67c4bfbb7cb854d",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/academic/post_earnings_drift.py": "c8df2697210a5a9ef948c68d51143ea58f004534756a61d1b67c4bfbb7cb854d"
+      },
+      "fingerprint": "258bf52bc14c35e529625d83731d34cc4dad7f1943c2b8f4debddd146df77bfd",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/academic/post_earnings_drift.py#L32-L112\n# Author: Victor Vo\n# Modified for StockLab: VPostEarningsDrift, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(c/C[-2]-1 if i else float('nan'))\n        r=s.vols[-1]\n        if i<63:return 0\n        t=0.03+np.std(s.vols[-63:],ddof=1)\n        s.slow.append(1 if r>t else -1 if r<-t else 0)\n        return int(1 in s.slow[-20:])-int(-1 in s.slow[-20:])\n\nclass Finlib_VPostEarningsDrift(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "9165d640e5395fff3e90bfad17578b2aeedc63b8bd3bd7db1c47b238c7c53b49",
+          "directions": "579af603ada0f20c8c22c25d90de42199a0c78bb4603a4629f05c8b110749fd1"
+        },
+        "cycle": {
+          "fills": 24,
+          "rejected": 31,
+          "sha256": "1e6f95067ecaab25e7103e3130da77164312e367874241bdc0a4319a2ebe181e",
+          "directions": "dc30849f59653ce5541e7ce012847e7e1698c654b94f7313fe7ed5864a727028"
+        },
+        "shock": {
+          "fills": 185,
+          "rejected": 66,
+          "sha256": "bf6efeab6e6aa41e8398921c15c05ec7ffb406a091b0a96eaf27e38298cee9de",
+          "directions": "c28eea46f9a484097d38bc68048e51e3b025e2cffeecf1ddfcb592af257c0556"
+        }
+      }
+    },
+    {
+      "id": "760ca09b153cfb90",
+      "title": "Finlib · 尾指数防守切换",
+      "entry": "Finlib_VPowerLawTail",
+      "path": "forecast/src/strategies/econophysics/power_law_tail.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/power_law_tail.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第75–151行。前252日非零绝对收益的Hill尾指数触发多空，中间区间平仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为1/0、2/6、2/0、2/7、511/0。两档演示最低权益约7332、72225，三组10万探针最低约40053。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。换手频繁，成本敏感。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 6 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        75,
+        151
+      ],
+      "sourceSha256": "ca8a887fc8632523c5631bcfec55e76d690674b4198f5cb56104f5b479f64213",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/econophysics/power_law_tail.py": "ca8a887fc8632523c5631bcfec55e76d690674b4198f5cb56104f5b479f64213"
+      },
+      "fingerprint": "0f87dd24816f642351b7c0e42832b7667ffed7c0548890d683d9a5a8cdfba48a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/power_law_tail.py#L75-L151\n# Author: Victor Vo\n# Modified for StockLab: VPowerLawTail, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(c/C[-2]-1 if i else float('nan'))\n        r=s.vols[-1]\n        if i<252:return 0\n        a=sorted([abs(x) for x in s.vols[-253:-1] if abs(x)>0],reverse=True)\n        if len(a)<10:return 0\n        k=max(5,int(len(a)**0.5))\n        d=np.sum(np.log(np.array(a[:k])/a[k]))\n        alpha=k/d if d else 10\n        return 1 if alpha>=3.5 else -1 if alpha<=2.5 else 0\n\nclass Finlib_VPowerLawTail(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 2,
+      "rejected": 6,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "536c44a7cc83e1977089cf1057df675f4e2f6329ff8ca8f7318b757fc1058150",
+          "directions": "c4256af083e0a01a2824b3db42427a1ad9739577bc696a8fb49ef0da4f07397b"
+        },
+        "cycle": {
+          "fills": 2,
+          "rejected": 7,
+          "sha256": "1f4c3997636851caec4bc08cc9f14a4db43ab973f3242d374c8f069de2bed486",
+          "directions": "ba104a7e68d1a2364fd42e4d71f5f1414c8a5f36a902f515cb4a7661d80bd0ff"
+        },
+        "shock": {
+          "fills": 511,
+          "rejected": 0,
+          "sha256": "01f630dc9342c1a2e01fefb29c7ee88453e6504108057ba334fdbbdcfdf41988",
+          "directions": "d292c54910cb0b0c369f20ad8892d315b748763547d783afc85dca7882dc5aaf"
+        }
+      }
+    },
+    {
+      "id": "ff510723654572f9",
+      "title": "Finlib · 均衡速度门控",
+      "entry": "Finlib_VOrnsteinUhlenbeck",
+      "path": "forecast/src/strategies/econophysics/ornstein_uhlenbeck.py",
+      "sourceUrl": "https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/ornstein_uhlenbeck.py",
+      "framework": "Finlib",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。空翻多时若跳空可能仅平空、开多被拒，成交列表可能漏记平空。原版多空或空仓，以昨日方向乘今日收盘收益，未扣费。源文件第77–168行。前252日对数价格拟合均衡，慢回归清仓，1.5倍进、0.5倍出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、0/0、11/8、3/32。两档演示最低权益约10000、100000，三组10万探针最低约90637。10万演示无成交，仅探针有成交。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Victor Vo",
+      "sourceLines": [
+        77,
+        168
+      ],
+      "sourceSha256": "5af3b514180fe0662cba435ffa1379d5c22bf5e93bff5178aa2dc53b44f2ef61",
+      "sourceFiles": {
+        "LICENSE": "1806d5610f7dfb5c304d32fcf186d4224ee39e4c45fc032fefe2e6a35360a7a5",
+        "forecast/src/strategies/base.py": "c8dbf65504e8658bc33c78c2171394e8fad9cc609b3db7586a0c352c766e97f7",
+        "forecast/src/strategies/registry.py": "2a2c3ab19112b5a9784e9ec25dea61f5f0d763e8790802abe743aaf4cb308902",
+        "forecast/src/strategies/econophysics/ornstein_uhlenbeck.py": "5af3b514180fe0662cba435ffa1379d5c22bf5e93bff5178aa2dc53b44f2ef61"
+      },
+      "fingerprint": "697f13cdeb77247e9ec3dd2b9098a6924b79e89966fb2da7a076bdf306d66cb9",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/ornstein_uhlenbeck.py#L77-L168\n# Author: Victor Vo\n# Modified for StockLab: VOrnsteinUhlenbeck, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Victor Vo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<252:return 0\n        p=np.log(C[-253:-1])\n        x,y=p[:-1],p[1:]\n        cov=np.cov(x,y)\n        b=np.clip(cov[0,1]/cov[0,0] if cov[0,0]>0 else 1,0,0.9999)\n        a=np.mean(y)-b*np.mean(x)\n        sd=np.std(y-(a+b*x))/np.sqrt(1-b*b+1e-10)\n        if b>np.exp(-0.01) or sd<1e-10:s.side=0\n        else:\n            z=(np.log(c)-a/(1-b))/sd\n            if not s.side:s.side=1 if z<-1.5 else -1 if z>1.5 else 0\n            elif s.side*z>=-0.5:s.side=0\n        return s.side\n\nclass Finlib_VOrnsteinUhlenbeck(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 11,
+          "rejected": 8,
+          "sha256": "20b7bb1053af7384d01c77b38eafe15656df556150242bb08690e0272a3ab24e",
+          "directions": "ebb996e6c47625ea25d461dc79cd69d3010ce6366c64a7e12b6508810251a3de"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 32,
+          "sha256": "fc9855477c907cbc4576cf86f36e0402ba51b24157125f5bb8df42b43a13aaed",
+          "directions": "9e23fe829253291d5395e847ee56c81ffb46c8e3ebef288185a25ede48084d28"
+        }
+      }
+    },
+    {
+      "id": "7dc3df5303ace56f",
+      "title": "OrchDaily · 无影线与均线",
+      "entry": "OrchDaily_AHeikinAshi",
+      "path": "engine/backtest.py",
+      "sourceUrl": "https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py",
+      "framework": "OrchDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。原版按收盘全额多头或空仓复利，未扣费，末笔按收盘记账，平台不强平。源文件第392–421行。递归平均蜡烛无反向影线并通过21日EMA过滤切换。1万、10万演示及趋势、周期、冲击的成交/拒单分别为62/30、14/367、6/187、25/211、43/103。两档演示最低权益约10000、99415，三组10万探针最低约63816。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 367 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "arnavryie",
+      "sourceLines": [
+        392,
+        421
+      ],
+      "sourceSha256": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d",
+      "sourceFiles": {
+        "LICENSE": "b2462e1412dcef83f566fc2c92f05c3db716d64741eeb91f570e243b0148ac42",
+        "analysis/technical.py": "a61ca2e7629bb8ff98081d5a95c4b370d7d14c6716ec5fa54f875e6f5106216e",
+        "engine/backtest.py": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d"
+      },
+      "fingerprint": "6ce761ada058da82e975376d46643792c158b8124d55ed0970ef2d148181bbec",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L392-L421\n# Author: arnavryie\n# Modified for StockLab: AHeikinAshi, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025-2026 arnavryie\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        p=(o+h+l+c)/4\n        s.top=(s.top+s.prev)/2 if i else p\n        s.prev=p\n        s.flow=s.flow*10/11+c/11 if i else c\n        buy=l>=s.top and p>s.top and c>s.flow\n        sell=h<=s.top and p<s.top and c<s.flow\n        s.action=int(buy)-int(sell)\n        if s.action:s.active=buy\n        return int(s.active)\n\nclass OrchDaily_AHeikinAshi(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 14,
+      "rejected": 367,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 187,
+          "sha256": "cbee6682a74435bd3c522b28c45adee2cb210aca6a1332ade287502a2f6d3789",
+          "directions": "3989a46e7e7bbb334ecba31310657238994469833051e362248378c103b50d9f"
+        },
+        "cycle": {
+          "fills": 25,
+          "rejected": 211,
+          "sha256": "3ea124a067caea0d81a91e4109371d9aeee152e147cfd63d1b9f09960f00f079",
+          "directions": "eafe35a3dcc9935335a8db70e640fc4aa3cb3d8e405f97ac65ab27ef814850ea"
+        },
+        "shock": {
+          "fills": 43,
+          "rejected": 103,
+          "sha256": "db304c2be195c3b8102003e5a0904c7062e9858bc91e63fc31f9e87d8f025356",
+          "directions": "2e32621bdd9efd2d388e8b56805ee968f3551f910a9da0ba9671f3d3f9ac6512"
+        }
+      }
+    },
+    {
+      "id": "7d955a5963544779",
+      "title": "OrchDaily · 双区间过滤突破",
+      "entry": "OrchDaily_ADonchian",
+      "path": "engine/backtest.py",
+      "sourceUrl": "https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py",
+      "framework": "OrchDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。原版按收盘全额多头或空仓复利，未扣费，末笔按收盘记账，平台不强平。源文件第424–443行。突破前20日高低且越过前50日通道中线才切换。1万、10万演示及趋势、周期、冲击的成交/拒单分别为14/7、12/246、8/140、49/24、27/18。两档演示最低权益约9451、96317，三组10万探针最低约19536。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 246 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "arnavryie",
+      "sourceLines": [
+        424,
+        443
+      ],
+      "sourceSha256": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d",
+      "sourceFiles": {
+        "LICENSE": "b2462e1412dcef83f566fc2c92f05c3db716d64741eeb91f570e243b0148ac42",
+        "analysis/technical.py": "a61ca2e7629bb8ff98081d5a95c4b370d7d14c6716ec5fa54f875e6f5106216e",
+        "engine/backtest.py": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d"
+      },
+      "fingerprint": "3b7262e56c7ea494c77448ed72b0971128e818354a4983ecced15a454a9ffda4",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L424-L443\n# Author: arnavryie\n# Modified for StockLab: ADonchian, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025-2026 arnavryie\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        mid=(max(H[-51:-1])+min(L[-51:-1]))/2 if i>=50 else 0\n        buy=i>=50 and c>max(H[-21:-1]) and c>mid\n        sell=i>=50 and c<min(L[-21:-1]) and c<mid\n        s.action=int(buy)-int(sell)\n        if s.action:s.active=buy\n        return int(s.active)\n\nclass OrchDaily_ADonchian(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 12,
+      "rejected": 246,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 140,
+          "sha256": "26505de3574fd07e08dff18d5262cf1642dd2905614a3e41cc016601f08c31b1",
+          "directions": "0c2981292bea592c8c6f075d742b57178843774638d7159a804c1854f766b2d1"
+        },
+        "cycle": {
+          "fills": 49,
+          "rejected": 24,
+          "sha256": "189b59e4df30bc5d6f4bee15b689c455c8ef6e1b74ef28c443f661186e74567c",
+          "directions": "c2e1a25ab13d6091a4bb7530deaa6f963bb5ed2b2e99e79b848be5f2c49a8bea"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 18,
+          "sha256": "01da487c360066e04699d354d712c8530ad750882e538c8183a4f6be3d81bdbc",
+          "directions": "df5418d710e8c37297230ae73fb0635ae674aeb05d0e6b6adf1df83e1032273e"
+        }
+      }
+    },
+    {
+      "id": "4123d4edc019a946",
+      "title": "OrchDaily · 通道逆势持有",
+      "entry": "OrchDaily_AKeltner",
+      "path": "engine/backtest.py",
+      "sourceUrl": "https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py",
+      "framework": "OrchDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。原版按收盘全额多头或空仓复利，未扣费，末笔按收盘记账，平台不强平。源文件第524–553行。20日EMA与10日简单平均真实波幅两倍，下破做多上破离场。1万、10万演示及趋势、周期、冲击的成交/拒单分别为15/0、14/103、14/14、15/328、18/125。两档演示最低权益约2427、30939，三组10万探针最低约21399。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 103 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "arnavryie",
+      "sourceLines": [
+        524,
+        553
+      ],
+      "sourceSha256": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d",
+      "sourceFiles": {
+        "LICENSE": "b2462e1412dcef83f566fc2c92f05c3db716d64741eeb91f570e243b0148ac42",
+        "analysis/technical.py": "a61ca2e7629bb8ff98081d5a95c4b370d7d14c6716ec5fa54f875e6f5106216e",
+        "engine/backtest.py": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d"
+      },
+      "fingerprint": "6be6695afc6b0afc104480bbd0693487340c5852968c03fb70f3e66c0a025193",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L524-L553\n# Author: arnavryie\n# Modified for StockLab: AKeltner, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025-2026 arnavryie\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.flow=s.flow*19/21+c*2/21 if i else c\n        s.vols.append(max(h-l,abs(h-C[-2]),abs(l-C[-2])) if i else h-l)\n        d=sum(s.vols[-10:])/5\n        buy=i>=9 and c<s.flow-d\n        sell=i>=9 and c>s.flow+d\n        s.action=int(buy)-int(sell)\n        if s.action:s.active=buy\n        return int(s.active)\n\nclass OrchDaily_AKeltner(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 14,
+      "rejected": 103,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 14,
+          "rejected": 14,
+          "sha256": "1eefd519a4c26005e271f68e9480f95a091da904f688eab70db643be1624ba73",
+          "directions": "e332deb3eda26031377fe7b6eaedb175bd04da97c8803a5de31aec9f9966e9b6"
+        },
+        "cycle": {
+          "fills": 15,
+          "rejected": 328,
+          "sha256": "7e85d2ed5117a3e25a10cdc3ecd1311959b5b1020da424c2d10762eb005d888b",
+          "directions": "5a8c2b3dd353774d396429940a1b93b70659e3d6202c9916b745d8dc6c906cfe"
+        },
+        "shock": {
+          "fills": 18,
+          "rejected": 125,
+          "sha256": "fdc725c1f105683e385d630337d3f9dc1e7587b6ac4ba54c821494ee7fa5eec5",
+          "directions": "db9465b6f99c5d38e2926baefa7e61229b5c1447d317fda8b2eaf9f35574b821"
+        }
+      }
+    },
+    {
+      "id": "9774d213cdae2a2c",
+      "title": "OrchDaily · 内包后突破",
+      "entry": "OrchDaily_AInsideBar",
+      "path": "engine/backtest.py",
+      "sourceUrl": "https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py",
+      "framework": "OrchDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。原版按收盘全额多头或空仓复利，未扣费，末笔按收盘记账，平台不强平。源文件第556–576行。前一根被严格内包，今日收盘突破前高买入或跌破前低退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为28/3、27/148、21/123、47/73、29/113。两档演示最低权益约7822、83048，三组10万探针最低约62536。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 148 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "arnavryie",
+      "sourceLines": [
+        556,
+        576
+      ],
+      "sourceSha256": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d",
+      "sourceFiles": {
+        "LICENSE": "b2462e1412dcef83f566fc2c92f05c3db716d64741eeb91f570e243b0148ac42",
+        "analysis/technical.py": "a61ca2e7629bb8ff98081d5a95c4b370d7d14c6716ec5fa54f875e6f5106216e",
+        "engine/backtest.py": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d"
+      },
+      "fingerprint": "3d3dcd7ce5a59312c4f78f2a1b88b715132937f3b8b9a84c3a67974b29dd0252",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L556-L576\n# Author: arnavryie\n# Modified for StockLab: AInsideBar, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025-2026 arnavryie\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        inside=i>=2 and H[-2]<H[-3] and L[-2]>L[-3]\n        buy=inside and c>H[-2]\n        sell=inside and c<L[-2]\n        s.action=int(buy)-int(sell)\n        if s.action:s.active=buy\n        return int(s.active)\n\nclass OrchDaily_AInsideBar(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 27,
+      "rejected": 148,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 21,
+          "rejected": 123,
+          "sha256": "b7160ab67246566979a0f1e4ee3fe60703dfa28dea6a0b6f6b0bcefd556dc7a7",
+          "directions": "554cb8c443d41e90209ef83c3b4b6ab252c72490bc621f56b0d07fbe858121a4"
+        },
+        "cycle": {
+          "fills": 47,
+          "rejected": 73,
+          "sha256": "98acab3b8aab89da6cb6b7813242bafccd1f02d90e02ba9225801984b515b5be",
+          "directions": "b35fb593749a301fe72950dd69248a1cb2e65569686e065bbc68be387c2c202f"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 113,
+          "sha256": "21aee530724bd7d33a27a8d86c2a810aaf153515492d444fbabd6b28f3960c89",
+          "directions": "7e6f0dd17666af17bd29d24a75046248732e9f07b48b50737dcb0df65de7761b"
+        }
+      }
+    },
+    {
+      "id": "d35a286f05b2bd2a",
+      "title": "OrchDaily · 定步绝对动量",
+      "entry": "OrchDaily_ADualMomentum",
+      "path": "engine/backtest.py",
+      "sourceUrl": "https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py",
+      "framework": "OrchDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。原版按收盘全额多头或空仓复利，未扣费，末笔按收盘记账，平台不强平。源文件第579–604行。原代码从第91根起每21根按90日绝对动量切换，无跨资产排名。1万、10万演示及趋势、周期、冲击的成交/拒单分别为14/3、14/43、13/15、23/41、6/149。两档演示最低权益约3953、38734，三组10万探针最低约34817。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 43 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "arnavryie",
+      "sourceLines": [
+        579,
+        604
+      ],
+      "sourceSha256": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d",
+      "sourceFiles": {
+        "LICENSE": "b2462e1412dcef83f566fc2c92f05c3db716d64741eeb91f570e243b0148ac42",
+        "analysis/technical.py": "a61ca2e7629bb8ff98081d5a95c4b370d7d14c6716ec5fa54f875e6f5106216e",
+        "engine/backtest.py": "27a17c99d8fa2aa57dfc32f04495f1e5f50dd06ac4f324b96e7d63c58d57e25d"
+      },
+      "fingerprint": "34aa9624666604dfd62158e84809c64a04b15d6b72caf81a24d1cd2d2d310f54",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L579-L604\n# Author: arnavryie\n# Modified for StockLab: ADualMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025-2026 arnavryie\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        due=i>=90 and (i-90)%21==0\n        buy=due and c>C[-91]\n        sell=due and not buy\n        s.action=int(buy)-int(sell)\n        if s.action:s.active=buy\n        return int(s.active)\n\nclass OrchDaily_ADualMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 14,
+      "rejected": 43,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 15,
+          "sha256": "88168868c81104866c4bd248203f1723f8dbfebe0737005d469e479db67f2842",
+          "directions": "ed69e5bd320893897e55f91c3104033281c940d7c13a6bd8f0433bfcc8540562"
+        },
+        "cycle": {
+          "fills": 23,
+          "rejected": 41,
+          "sha256": "60cef99c6727e3e2a8edec836cd54d984b7252388a6d0d9ce5df40b2c1491d52",
+          "directions": "f139fea13aae631b78520700299d6df3c2b0519769d1fe65f0c52bebd7609884"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 149,
+          "sha256": "ef27c1354101183ace0917bfae0b67b4f60899159e659a005c4db7a47fcd0fb7",
+          "directions": "2b2927ecac4c65abfd6201dac17eb094f7d356f009bd0d809ec8aa314039338d"
+        }
+      }
+    }
+  ]
+}
