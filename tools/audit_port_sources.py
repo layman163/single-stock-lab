@@ -23,6 +23,7 @@ import import_daily36 as daily36
 import import_daily37 as daily37
 import import_daily38 as daily38
 import import_daily39 as daily39
+import import_daily40 as daily40
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -115,7 +116,8 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily36.importer(owner)) for owner in daily36.PROJECTS),
             *((getattr(a, owner), daily37.importer(owner)) for owner in daily37.PROJECTS),
             *((getattr(a, owner), daily38.importer(owner)) for owner in daily38.PROJECTS if owner != daily38.R),
-            *((getattr(a, owner), daily39.importer(owner)) for owner in daily39.PROJECTS),
+            *((getattr(a, owner), daily39.importer(owner)) for owner in daily39.PROJECTS if owner != daily39.X),
+            *((getattr(a, owner), daily40.importer(owner)) for owner in daily40.PROJECTS),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),

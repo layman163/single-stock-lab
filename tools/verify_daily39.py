@@ -107,14 +107,14 @@ def reference():
     print(json.dumps([int(w) for w in full]))
 
 
-def generate(roots, markets=None, workers=4):
+def generate(roots, markets=None, workers=4, *, projects=PROJECTS, build=records):
     if markets is None:
         markets = {m: bt.market(m, 768)["prices"] for m in bt.MODES}
     jobs = []
     out = {}
-    for owner in PROJECTS:
+    for owner in projects:
         root = roots[owner]
-        for r, row, logic in records(owner, root):
+        for r, row, logic in build(owner, root):
             out[r["id"]] = {}
             files = {
                 p: read(root, r["revision"], p).decode()
@@ -156,8 +156,8 @@ def ledger(req, tape):
     return {"equity": equity, "fills": fills, "rejected": rejected, "shortBars": short}
 
 
-def verify(data, proofs=None):
-    frameworks = {r[-1] for r in PROJECTS.values()}
+def verify(data, proofs=None, *, projects=PROJECTS):
+    frameworks = {r[-1] for r in projects.values()}
     rows = {r["id"]: r for r in oss_catalog.load()["entries"] if r["framework"] in frameworks}
     if set(data) != set(rows) or not rows:
         raise ValueError("Source set differs")
@@ -190,7 +190,7 @@ def verify(data, proofs=None):
     return len(rows) * len(MODES)
 
 
-def verify_demo(roots):
+def verify_demo(roots, *, generate_targets=generate):
     """Compare both demo budgets with source weights, independently of catalog totals."""
     request = {"source": "demo", "years": 0, "action": "run", "stake": 1, "fee": 0.05}
     rows = studio.history(request)[1]
@@ -198,7 +198,7 @@ def verify_demo(roots):
     writer = csv.writer(buf)
     writer.writerow(("Date", "Open", "High", "Low", "Close", "Volume"))
     writer.writerows(rows)
-    data = generate(roots, {"demo": buf.getvalue()}, workers=2)
+    data = generate_targets(roots, {"demo": buf.getvalue()}, workers=2)
     catalog = {r["id"]: r for r in oss_catalog.load()["entries"]}
 
     def check(k):

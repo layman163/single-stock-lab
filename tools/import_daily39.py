@@ -342,8 +342,8 @@ return -1 if h>max(H[-100:-50])*0.98 and H[-51]>max(H[-150:-100]) else 0""",
 )
 
 
-def records(owner, root):
-    repo, commit, license_hash, author, license_id, framework = PROJECTS[owner]
+def records(owner, root, *, projects=PROJECTS, rules=RULES, disclosures=DISCLOSURES):
+    repo, commit, license_hash, author, license_id, framework = projects[owner]
 
     def blob(path):
         return read(root, commit, path)
@@ -354,7 +354,7 @@ def records(owner, root):
         or digest(blob("LICENSE")) != license_hash
     ):
         raise ValueError("Wrong source revision or license")
-    for name, (source_owner, path, title, note, step) in RULES.items():
+    for name, (source_owner, path, title, note, step) in rules.items():
         if source_owner != owner:
             continue
         raw = blob(path)
@@ -374,7 +374,7 @@ def records(owner, root):
             key,
             framework + " · " + title,
             license_id,
-            RISK + COSTS[owner] + lines + note + DISCLOSURES.get(name, ""),
+            RISK + COSTS[owner] + lines + note + disclosures.get(name, ""),
             framework,
         )
         logic = "import numpy as np\n" + signal(name, step)
