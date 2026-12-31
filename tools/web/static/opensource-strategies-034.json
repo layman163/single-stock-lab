@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "3973f7811c99df72",
+      "title": "DailyTA · 变宽跟踪线",
+      "entry": "DailyTA_macd_rule",
+      "path": "src/strategy.py",
+      "sourceUrl": "https://github.com/Softpandaa/technical-analysis-backtest/blob/304191d9902ab6d7ced8fe2028cd4d661dc8531d/src/strategy.py",
+      "framework": "DailyTA",
+      "license": "MIT",
+      "note": "MACD柱严格跨零换向，按截至当日的收益均值绝对值加样本标准差调整跟踪线，只用收盘判定退出。 仅移植原版日线持仓方向，以平台收盘替代复权收盘，目标为多一股、空一股或空仓，次日开盘按平台费率成交。不复制原版收盘成交、全仓复利和末日结算。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Samson Lam",
+      "sourceSha256": "7a33ab05d5afaddbe24e2b51eb3b670c47fae2e6e46cd1d6f4a88831698bb303",
+      "sourceFiles": {
+        "src/strategy.py": "7a33ab05d5afaddbe24e2b51eb3b670c47fae2e6e46cd1d6f4a88831698bb303",
+        "src/indicators.py": "9e1523ac2a151ef1bf9f1ec1c5a5791b4ddd1bd41396c47afa8f3a1392f809c0",
+        "src/config.py": "b27b577c0af63fcf392dab3cd45bbc2c7c887f39a1a82577b1a7de55e755b316",
+        "src/backtest.py": "f8ef2d41bd2e2ecbe80a6dd1c9ce8425ebd2db8ea98bea3c6d35d6995ee178a0",
+        "backtest.ipynb": "607b10814d7cb7fedab89a36308e7e9be62f40f441336d131ae56fe31719adb6",
+        "LICENSE": "9ed4dadf286ed6b88532c5f1657675b66c327d7a39a6c377d0efe08ad522d47c"
+      },
+      "fingerprint": "618d75d1a6376d6ea67333eb64f88c24dce8afc8c22bf8a7b875f32d072bfb61",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Softpandaa/technical-analysis-backtest/blob/304191d9902ab6d7ced8fe2028cd4d661dc8531d/src/strategy.py\n# Modified for StockLab: macd_rule, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Samson Lam\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.fast=s.long=c\n            s.avg=s.hist=0\n        old=s.hist\n        s.fast+=(c-s.fast)*2/13\n        s.long+=(c-s.long)*2/27\n        line=s.fast-s.long\n        s.avg+=(line-s.avg)/5\n        s.hist=line-s.avg\n\n        if i:\n            r=(c/C[-2]-1)*100\n            diff=r-s.flow\n            s.flow+=diff/i\n            s.decay+=diff*(r-s.flow)\n        if i>=2:\n            width=(abs(s.flow)+(max(0,s.decay)/(i-1))**0.5)/100\n            lower=c*(1-width)\n            upper=c*(1+width)\n            if old<0 and s.hist>0:\n                s.side=1\n                s.level=lower\n            elif old>0 and s.hist<0:\n                s.side=-1\n                s.level=upper\n            elif s.side>0:\n                s.level=max(s.level,lower)\n                if c<s.level:\n                    s.side=0\n            elif s.side<0:\n                s.level=min(s.level,upper)\n                if c>s.level:\n                    s.side=0\n        return s.side\n\n\nclass DailyTA_macd_rule(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=w-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 178,
+      "rejected": 0,
+      "shortBars": 218,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 78,
+          "rejected": 0,
+          "sha256": "ac8b286d25968fdd634c92dcae70fd5fd5af86e8729d9f49ba074f942538adf3",
+          "directions": "167549c81456f734d9772ba5229a6f47601284294dcdbd3efd86f48a323d8483"
+        },
+        "cycle": {
+          "fills": 77,
+          "rejected": 0,
+          "sha256": "fdc0737a615a73194c4878f8eeab2e4fc9df6ed861cd5f6cc3c956838134c3f2",
+          "directions": "87a3aa9a9ba7740b9ff6e93446705535e077acc3965aff274714b7fcf2cdf378"
+        },
+        "shock": {
+          "fills": 77,
+          "rejected": 0,
+          "sha256": "01bb8115fe1d2212e18d32ebfe8b8035556660205a87d0b563d58ebed9fcc0d9",
+          "directions": "502d02765f11c299ec13cf06f0c711458461cec9016056b2d5406f3ea09c670c"
+        }
+      }
+    },
+    {
+      "id": "7bad5df130858075",
+      "title": "DailyTA · 双层布林再入",
+      "entry": "DailyTA_bollinger_rule",
+      "path": "src/strategy.py",
+      "sourceUrl": "https://github.com/Softpandaa/technical-analysis-backtest/blob/304191d9902ab6d7ced8fe2028cd4d661dc8531d/src/strategy.py",
+      "framework": "DailyTA",
+      "license": "MIT",
+      "note": "突破外侧两倍标准差后等待回穿内侧一倍线，中轨交叉离场，两侧各自记忆，同日退出优先。 仅移植原版日线持仓方向，以平台收盘替代复权收盘，目标为多一股、空一股或空仓，次日开盘按平台费率成交。不复制原版收盘成交、全仓复利和末日结算。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Samson Lam",
+      "sourceSha256": "7a33ab05d5afaddbe24e2b51eb3b670c47fae2e6e46cd1d6f4a88831698bb303",
+      "sourceFiles": {
+        "src/strategy.py": "7a33ab05d5afaddbe24e2b51eb3b670c47fae2e6e46cd1d6f4a88831698bb303",
+        "src/indicators.py": "9e1523ac2a151ef1bf9f1ec1c5a5791b4ddd1bd41396c47afa8f3a1392f809c0",
+        "src/config.py": "b27b577c0af63fcf392dab3cd45bbc2c7c887f39a1a82577b1a7de55e755b316",
+        "src/backtest.py": "f8ef2d41bd2e2ecbe80a6dd1c9ce8425ebd2db8ea98bea3c6d35d6995ee178a0",
+        "backtest.ipynb": "607b10814d7cb7fedab89a36308e7e9be62f40f441336d131ae56fe31719adb6",
+        "LICENSE": "9ed4dadf286ed6b88532c5f1657675b66c327d7a39a6c377d0efe08ad522d47c"
+      },
+      "fingerprint": "6a5e04e4062f08de01acab0e26825ad8adc9bb7c6587ba9dce177782f9164ccd",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Softpandaa/technical-analysis-backtest/blob/304191d9902ab6d7ced8fe2028cd4d661dc8531d/src/strategy.py\n# Modified for StockLab: bollinger_rule, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Samson Lam\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<19:\n            return 0\n        avg=sum(C[-20:])/20\n        std=(sum((x-avg)**2 for x in C[-20:])/20)**0.5\n        s.active=s.active or c<avg-2*std\n        s.valid=s.valid or c>avg+2*std\n        buy=s.active and c>avg-std and C[-2]<=s.bottom\n        short=s.valid and c<avg+std and C[-2]>=s.top\n        s.active=s.active and not buy\n        s.valid=s.valid and not short\n        exit_long=c>avg and C[-2]<=s.prev\n        exit_short=c<avg and C[-2]>=s.prev\n        s.bottom,s.top,s.prev=avg-std,avg+std,avg\n\n        s.up=(s.up or buy) and not exit_long\n        s.down=(s.down or short) and not exit_short\n        return int(s.up)-int(s.down)\n\n\nclass DailyTA_bollinger_rule(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=w-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 27,
+      "rejected": 0,
+      "shortBars": 323,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "00eb51a9b4adefe456513bcbb01c7b8d3f1f97c06ad0a91bc02f91b1e8600f36",
+          "directions": "5a48ba5838982790fdee2cf4da590ce7e630b10a50ef78915685052bceb6d8f9"
+        },
+        "cycle": {
+          "fills": 73,
+          "rejected": 0,
+          "sha256": "2168897d5d39a4d52841c393f42b346c53ac4996e02db6f6bbb6204ac5f6028f",
+          "directions": "04a9bd86e2687e2ef8b51d32f3b9f06792ed03143615cfb43ea599f7b6dd3e03"
+        },
+        "shock": {
+          "fills": 55,
+          "rejected": 0,
+          "sha256": "572d0ff5ca0322c547898f3e6443b431c145bb61d995ba814192a73df82abee4",
+          "directions": "a94eb4d7d2c56c2395c099e9deda0636865b5567c624bbc109f2febb22e0cd24"
+        }
+      }
+    },
+    {
+      "id": "e63e543d3fd625a6",
+      "title": "DailyTA · 量价与强度确认",
+      "entry": "DailyTA_confirmation_rule",
+      "path": "src/strategy.py",
+      "sourceUrl": "https://github.com/Softpandaa/technical-analysis-backtest/blob/304191d9902ab6d7ced8fe2028cd4d661dc8531d/src/strategy.py",
+      "framework": "DailyTA",
+      "license": "MIT",
+      "note": "Cutler RSI6、累计成交量加权收盘、滚动方向强度一致且日涨跌与MACD柱变化同向时入场，后两项转向退出。 仅移植原版日线持仓方向，以平台收盘替代复权收盘，目标为多一股、空一股或空仓，次日开盘按平台费率成交。不复制原版收盘成交、全仓复利和末日结算。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Samson Lam",
+      "sourceSha256": "7a33ab05d5afaddbe24e2b51eb3b670c47fae2e6e46cd1d6f4a88831698bb303",
+      "sourceFiles": {
+        "src/strategy.py": "7a33ab05d5afaddbe24e2b51eb3b670c47fae2e6e46cd1d6f4a88831698bb303",
+        "src/indicators.py": "9e1523ac2a151ef1bf9f1ec1c5a5791b4ddd1bd41396c47afa8f3a1392f809c0",
+        "src/config.py": "b27b577c0af63fcf392dab3cd45bbc2c7c887f39a1a82577b1a7de55e755b316",
+        "src/backtest.py": "f8ef2d41bd2e2ecbe80a6dd1c9ce8425ebd2db8ea98bea3c6d35d6995ee178a0",
+        "backtest.ipynb": "607b10814d7cb7fedab89a36308e7e9be62f40f441336d131ae56fe31719adb6",
+        "LICENSE": "9ed4dadf286ed6b88532c5f1657675b66c327d7a39a6c377d0efe08ad522d47c"
+      },
+      "fingerprint": "1d109b90f25fbc144cca3359c46fe572d543c335ddaf3c40c3de68564de9dc56",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Softpandaa/technical-analysis-backtest/blob/304191d9902ab6d7ced8fe2028cd4d661dc8531d/src/strategy.py\n# Modified for StockLab: confirmation_rule, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Samson Lam\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.fast=s.long=c\n            s.avg=s.hist=0\n        old=s.hist\n        s.fast+=(c-s.fast)*2/13\n        s.long+=(c-s.long)*2/27\n        line=s.fast-s.long\n        s.avg+=(line-s.avg)/5\n        s.hist=line-s.avg\n\n        nan=float('nan')\n        s.flow+=c*v\n        s.decay+=v\n        if not i:\n            s.plus,s.minus,s.dx,s.rs=[],[],[],[]\n            s.strength=nan\n            s.weight=1\n        a=h-H[-2] if i else 0\n        b=L[-2]-l if i else 0\n        s.plus.append(a if a>b and a>0 else 0)\n        s.minus.append(b if b>a and b>0 else 0)\n        p=sum(s.plus[-6:])\n        m=sum(s.minus[-6:])\n        if i>=5 and p+m:\n            dx=100*abs(p-m)/(p+m)\n            s.strength=dx if s.strength!=s.strength else (s.strength*s.weight*5+dx)/(s.weight*5+1)\n            s.weight=1\n        else:\n            s.weight*=5/6\n        s.dx.append(s.strength)\n        rs=nan\n        if i>=6:\n            changes=[C[j]-C[j-1] for j in range(i-5,i+1)]\n            total=sum(abs(x) for x in changes)\n            if total:\n                rs=100*sum(max(0,x) for x in changes)/total\n        s.rs.append(rs)\n        if i<18:\n            return 0\n        mean=sum(s.dx[-14:])/14\n        cut=mean-(sum((x-mean)**2 for x in s.dx[-14:])/13)**0.5\n        vw=s.flow/s.decay\n        base=sum(s.rs[-14:])/14\n        buy=s.hist>old and c>C[-2] and rs>base and c>vw and s.strength>cut\n        short=s.hist<old and c<C[-2] and rs<base and c<vw and s.strength<cut\n        exit_long=c<vw or s.strength<cut\n        exit_short=c>vw or s.strength>cut\n\n        s.up=(s.up or buy) and not exit_long\n        s.down=(s.down or short) and not exit_short\n        return int(s.up)-int(s.down)\n\n\nclass DailyTA_confirmation_rule(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=w-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 138,
+      "rejected": 0,
+      "shortBars": 38,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 54,
+          "rejected": 0,
+          "sha256": "460a316d426f80d5245f89f0bb95775706758980740a49920718fe0bae35cbd8",
+          "directions": "e55adf14c2cd9a95b9aa5eeb72d5f9ca1feb73688ad912a351d1662e93e1608e"
+        },
+        "cycle": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "0f674d83929da9b1db2f0c2d0b07d37f334e059174bb3749221b1ad223d481e5",
+          "directions": "7fc37a554f052e25e3842bd8d903eafcf961e98c85dad77e4bf5ab76de5b1af7"
+        },
+        "shock": {
+          "fills": 61,
+          "rejected": 0,
+          "sha256": "59bc64698c340ee6e64585f821506ae6f7520e3ff52a52f21df312452f297b1d",
+          "directions": "90a4778cf75d4bef747bf1595d6c8a81b35f2ba78b60fcf62831743aee14edde"
+        }
+      }
+    },
+    {
+      "id": "8afdcf0c54e69a7d",
+      "title": "Quantdom · 三根同向换仓",
+      "entry": "Quantdom_ThreeBarStrategy",
+      "path": "examples/simple_strategies.py",
+      "sourceUrl": "https://github.com/constverum/Quantdom/blob/e05304006d3805f941d5f1033135730287b447e6/examples/simple_strategies.py",
+      "framework": "Quantdom",
+      "license": "Apache-2.0",
+      "note": "连续三根收高于开盘则做多，否则连续三根收低或平开收平则做空。每次触发后重新计数。 原版每侧100股，反手分平开两笔，次开成交。不执行原汇总表末日结算，按平台费率计费。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Constverum",
+      "sourceSha256": "fff5fb44ed822446df3d609c0c5c750d0135e3738132ce176df27f587b1d59ba",
+      "sourceFiles": {
+        "examples/simple_strategies.py": "fff5fb44ed822446df3d609c0c5c750d0135e3738132ce176df27f587b1d59ba",
+        "quantdom/lib/portfolio.py": "34ed4a36d2a0a530e9bedeece9bc9eb07550734839c5f105193e0f465752e763",
+        "quantdom/lib/strategy.py": "f1c1256f4d22c647dc3a012c17845156104456b960e8679cd4f6d9975c79d324",
+        "quantdom/__init__.py": "6dbc3534c878f06128f4fd8dd5574fe5ab22c0ad4b51c10ac57d06ef0ef9eeb0",
+        "LICENSE": "3fb3c3e3d77cd106ef717db26d8d6831f25d60c236cbb5fae3148083d09c9fac"
+      },
+      "fingerprint": "b8991c88eb2707b9ecd27998b8279529bf29e15ec8c728ebefc1f5e866ca7063",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/constverum/Quantdom/blob/e05304006d3805f941d5f1033135730287b447e6/examples/simple_strategies.py\n# Modified for StockLab: ThreeBarStrategy, daily streaming, next-open integer orders\n# Copyright © 2017-2019 Constverum. All rights reserved.\n# https://www.apache.org/licenses/LICENSE-2.0\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.up=s.up+1 if c>o else 0\n        s.down=s.down+1 if c<=o else 0\n        if s.up==3 or s.down==3:\n            s.side=100 if s.up==3 else -100\n            s.up=s.down=0\n        return s.side\n\n\nclass Quantdom_ThreeBarStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if self.position.size==w:\n            return\n        if self.position:\n            self.close()\n        delta=w\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 299,
+      "rejected": 0,
+      "shortBars": 497,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 73,
+          "rejected": 0,
+          "sha256": "1b0d6f61c9a832f4e26bff074302f0751f5316752a63b238ffbee98fc2a7f0b4",
+          "directions": "d95346679ef4304f894898c9b6092a27d6c66876a6a1189d56d5f7c6533d3fc0"
+        },
+        "cycle": {
+          "fills": 87,
+          "rejected": 0,
+          "sha256": "fd159949f64320f179b3dd27b04e432956751a1487f68e31ee13f5a3f7d88f07",
+          "directions": "e1ef9f445b01936b6e1483ea36019fff9bfc254076ddb2e5bb52958115375bb9"
+        },
+        "shock": {
+          "fills": 119,
+          "rejected": 0,
+          "sha256": "e6834f878e343423b7e436ac90354a07b077b5b4a55bdf5018077558ab2f708e",
+          "directions": "1976dab4a39de7afb08fa57e5a72f3b391a908e340d766a0460138a49a09a7e3"
+        }
+      }
+    }
+  ]
+}
