@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from import_ampyfin import FOLLOWUP, RULES, START, disposition, inventory, probe
+from import_ampyfin import CANDLES, RULES, START, disposition, inventory, probe, selection
 from verify_causal_ports import digest, oss_catalog
 from verify_system_sources import isolated, market
 
@@ -25,6 +25,19 @@ def reference():
     import talib
 
     job = json.load(sys.stdin)
+    if "pairs" in job:
+        out = {}
+        for prices in job["markets"].values():
+            frame = pd.read_csv(io.StringIO(prices))
+            bars = [frame[k].to_numpy() for k in ("Open", "High", "Low", "Close")]
+            for left, right in job["pairs"]:
+                a = getattr(talib, left)(*bars) != 0
+                b = getattr(talib, right)(*bars) != 0
+                counts = out.setdefault(left + "/" + right, [0, 0, 0])
+                for i, mask in enumerate((a & ~b, a & b, b & ~a)):
+                    counts[i] += int(mask.sum())
+        print(json.dumps(out))
+        return
     r = job["rule"]
     ns = {"pd": pd, "np": np, "ta": talib, "trade_asset_limit": 0.1}
     exec(r["code"], ns)  # noqa: S102
@@ -91,10 +104,34 @@ def reference():
     print(json.dumps(result, allow_nan=False))
 
 
-def generate(root, out, scan=False, followup=False):
-    selected = FOLLOWUP if followup else RULES
+def check_candles(prices):
+    pairs = [
+        ("CDLCLOSINGMARUBOZU", "CDLBELTHOLD"),
+        ("CDLCLOSINGMARUBOZU", "CDLLONGLINE"),
+        ("CDLSHORTLINE", "CDLLONGLINE"),
+        ("CDLSHORTLINE", "CDLSPINNINGTOP"),
+        ("CDLTASUKIGAP", "CDLXSIDEGAP3METHODS"),
+        ("CDLHIGHWAVE", "CDLSPINNINGTOP"),
+        ("CDLHARAMICROSS", "CDLHARAMI"),
+        ("CDLMARUBOZU", "CDLCLOSINGMARUBOZU"),
+    ]
+    counts = isolated(reference, {"markets": prices, "pairs": pairs})
+    if set(counts) != {a + "/" + b for a, b in pairs}:
+        raise ValueError("Incomplete candle comparison")
+    for left, right in pairs:
+        a, _, b = counts[left + "/" + right]
+        if (a > 0 and b > 0) != (left in CANDLES):
+            raise ValueError((left, right, "review trigger overlap"))
+    print(json.dumps(counts, sort_keys=True))
+
+
+def generate(root, out, scan=False, followup=False, candles=False):
+    selected = selection(followup, candles)
     out.mkdir(exist_ok=True, mode=0o700)
     prices = {m: market(m, 768)["prices"] for m in ("trend", "cycle", "shock")}
+
+    if candles:
+        check_candles(prices)
 
     def check(r):
         start = time.monotonic()
@@ -104,7 +141,7 @@ def generate(root, out, scan=False, followup=False):
             res = isolated(reference, {"rule": r, "markets": prices})
             if r["key"] in selected:
                 validate_upstream(r["key"], res)
-            if followup:
+            if followup or (candles and r["key"] in selected):
                 sides = {f[1] > 0 for d in res.values() for f in d["fills"]}
                 status = disposition(r)
                 if len(sides) != {"no_probe_fills": 0, "one_sided": 1}.get(status, 2):
@@ -125,7 +162,7 @@ def generate(root, out, scan=False, followup=False):
             print(r["key"], "FAIL", str(e)[-230:], flush=True)
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        recipes = inventory(root, include_excluded=followup)
+        recipes = inventory(root, include_excluded=followup or candles)
         list(pool.map(check, (r for r in recipes if not followup or probe(r))))
 
 
@@ -149,6 +186,7 @@ def validate_upstream(key, result):
 
 
 FOLLOWUP_TAPES = TAPES.with_name("ampyfin_followup.txt")
+CANDLE_TAPES = TAPES.with_name("ampyfin_candles.txt")
 
 
 def encode_orders(refs, rules=RULES):
@@ -215,8 +253,9 @@ def compare(expected, actual):
             raise ValueError(("equity", i, x, y))
 
 
-def verify(refs, proofs, manifest=None, followup=False):
-    rules, path = (FOLLOWUP, FOLLOWUP_TAPES) if followup else (RULES, TAPES)
+def verify(refs, proofs, manifest=None, followup=False, candles=False):
+    rules = selection(followup, candles)
+    path = CANDLE_TAPES if candles else FOLLOWUP_TAPES if followup else TAPES
     if manifest:
         from release_batch import checked
 
@@ -257,8 +296,10 @@ if __name__ == "__main__":
     parser.add_argument("--scan", action="store_true")
     parser.add_argument("--proof-dir", type=Path)
     parser.add_argument("--manifest", type=Path)
-    parser.add_argument("--followup", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--followup", action="store_true")
+    group.add_argument("--candles", action="store_true")
     args = parser.parse_args()
-    generate(args.root, args.refs, args.scan, args.followup)
+    generate(args.root, args.refs, args.scan, args.followup, args.candles)
     if args.proof_dir:
-        verify(args.refs, args.proof_dir, args.manifest, args.followup)
+        verify(args.refs, args.proof_dir, args.manifest, args.followup, args.candles)

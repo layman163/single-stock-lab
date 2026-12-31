@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 556,
-    "validated": 440,
-    "noTrades": 64,
+    "total": 559,
+    "validated": 441,
+    "noTrades": 66,
     "excluded": 52
   },
   "verification": {
@@ -4014,6 +4014,10 @@
     {
       "file": "opensource-strategies-031.json",
       "sha256": "9404e25bddccfe89ff38ab2a0d4fb4a8ffe5ec6c3f3c14a9f4e918178ce50fe6"
+    },
+    {
+      "file": "opensource-strategies-032.json",
+      "sha256": "b612fcb0d9b44b20ae037d0caf10d04e07298c1240cb36f657ecb71462243ab0"
     }
   ]
 }

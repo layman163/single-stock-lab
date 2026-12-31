@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "fea25db32c03dee4",
+      "title": "AmpyFin · 长实体收盘端短影方向分批调仓",
+      "entry": "Ampy_CDLCLOSINGMARUBOZU",
+      "path": "strategies/talib_indicators.py",
+      "sourceUrl": "https://github.com/yeonholee50/ampyfin/blob/6c324e9ae386ea59bd230ff813cc68661c95dc40/strategies/talib_indicators.py",
+      "framework": "AmpyFin",
+      "license": "MIT",
+      "note": "单独使用原买卖函数及 simulate_strategy，每次最多净值10%买入，卖出持股的一半（至少一股），可连续调仓。原版形态值为正买、为负卖、为零不操作，不另加趋势过滤。 按日线收盘可见前缀判断，下一开盘市价、工作台费用，跳空或费用可拒单。未复现组合排名、实盘账户或其收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Yeon Lee",
+      "sourceSha256": "f980cfb0fe82dd6f29720fdbb61d6e5a554874a72bdf8f801330578d8f59df4d",
+      "sourceFiles": {
+        "MIT_LICENSE.txt": "408863c1adf4d1cb1639f7ecd5fa4908c72238120a48502453cfbea603d8c628",
+        "control.py": "1d1fb36881c8f0def54683339cd9050a17057c241811699954683e89cb7cc5ee"
+      },
+      "fingerprint": "677a670dcd0744414a90fb24795f98fc1cf1f111f4b164be046a71d2849b6fce",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/yeonholee50/ampyfin/blob/6c324e9ae386ea59bd230ff813cc68661c95dc40/strategies/talib_indicators.py\n# Adapted for Single Stock Lab: isolated daily history and next-open execution.\n# Copyright (c) 2024 Yeon Lee\n\n# Permission is hereby granted, free of charge, to any person obtaining\n# a copy of this software and associated documentation files (the\n# \"Software\"), to deal in the Software without restriction, including\n# without limitation the rights to use, copy, modify, merge, publish,\n# distribute, sublicense, and/or sell copies of the Software, and to\n# permit persons to whom the Software is furnished to do so, subject to\n# the following conditions:\n\n# The above copyright notice and this permission notice shall be\n# included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\n# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\n# LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\n# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\n# WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nimport backtrader as bt\nimport pandas as pd\nimport numpy as np\nimport talib as ta\ntrade_asset_limit = 0.1\n\ndef CDLCLOSINGMARUBOZU_indicator(ticker, data):\n    \"\"\"Closing Marubozu (CDLCLOSINGMARUBOZU) indicator.\"\"\"\n\n    cdlclosingmarubozu = ta.CDLCLOSINGMARUBOZU(\n        data[\"Open\"], data[\"High\"], data[\"Low\"], data[\"Close\"]\n    )\n    if cdlclosingmarubozu.iloc[-1] > 0:\n        return \"Buy\"\n    elif cdlclosingmarubozu.iloc[-1] < 0:\n        return \"Sell\"\n    else:\n        return \"Hold\"\n\ndef simulate_strategy(\n                strategy: callable,\n                ticker: str,\n                current_price: float,\n                historical_data: pd.DataFrame,\n                account_cash: float,\n                portfolio_qty: int,\n                total_portfolio_value: float,\n            ) -> tuple[str, int]:\n    \"\"\"Simulates a trading strategy based on TA-Lib indicators.\n\n        Args:\n            strategy (callable): A function that takes a ticker and historical data\n                and returns a trading action (\"Buy\", \"Sell\", or \"Hold\").\n            ticker (str): The ticker symbol of the asset being traded.\n            current_price (float): The current price of the asset.\n            historical_data (pd.DataFrame): Historical price data for the asset.\n                Must be a Pandas DataFrame.\n            account_cash (float): The amount of cash available in the trading account.\n            portfolio_qty (int): The quantity of the asset currently held in the portfolio.\n            total_portfolio_value (float): The total value of the portfolio.\n\n        Returns:\n            tuple: A tuple containing the trading action (\"buy\", \"sell\", or \"hold\")\n                and the quantity to trade.\n\n    \"\"\"\n    max_investment = total_portfolio_value * trade_asset_limit\n    action = strategy(ticker, historical_data)\n\n    if action == \"Buy\":\n        return \"buy\", min(\n            int(max_investment // current_price), int(account_cash // current_price)\n        )\n    elif action == \"Sell\" and portfolio_qty > 0:\n        return \"sell\", min(portfolio_qty, max(1, int(portfolio_qty * 0.5)))\n    else:\n        return \"hold\", 0\n\nclass Ampy_CDLCLOSINGMARUBOZU(bt.Strategy):\n    def __init__(self):\n        self.history_rows = []\n\n    def next(self):\n        d = self.data\n        close = d.close[0]\n        self.history_rows.append((d.open[0], d.high[0], d.low[0], close, d.volume[0]))\n        if len(self.history_rows) < 1:\n            return\n        bars = pd.DataFrame(np.asarray(self.history_rows), columns=\"Open High Low Close Volume\".split())\n        args = (d._name, close, bars, self.broker.getcash(), self.position.size, self.broker.getvalue())\n        action, qty, *_ = simulate_strategy(CDLCLOSINGMARUBOZU_indicator, *args)\n        if qty and action in (\"buy\", \"strong buy\"):\n            self.buy(size=int(qty))\n        elif qty and action in (\"sell\", \"strong sell\"):\n            self.sell(size=int(qty))\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "0c3adb0ac0c59a335d47e5279858d6f9b385d2e3d4861c093a9c1d31b501cbe1",
+          "directions": "b6e40206e3b89969b4a72e71d80d71ab9ad961ab99315057d5f16f1d8e1fee0b"
+        },
+        "cycle": {
+          "fills": 45,
+          "rejected": 0,
+          "sha256": "ec03a2eb3160a7c56add1218ab2e09794f1f46427e5ae81f859906007e648352",
+          "directions": "324237099dc0a05821ad88f7365e4a2ccee6d8c54a4c9214231cffe2496d60fc"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "62778bd76dc2ff0715201264df7b3156c2d66154f75640aecc6f4635d546b0e0",
+          "directions": "a0b9e9bedfe3dbe729ddb8595ccd83a06c77ef77093acf240962526966c3e6c4"
+        }
+      }
+    },
+    {
+      "id": "1c03ddcfd2077be5",
+      "title": "AmpyFin · 短实体双短影方向分批调仓",
+      "entry": "Ampy_CDLSHORTLINE",
+      "path": "strategies/talib_indicators.py",
+      "sourceUrl": "https://github.com/yeonholee50/ampyfin/blob/6c324e9ae386ea59bd230ff813cc68661c95dc40/strategies/talib_indicators.py",
+      "framework": "AmpyFin",
+      "license": "MIT",
+      "note": "单独使用原买卖函数及 simulate_strategy，每次最多净值10%买入，卖出持股的一半（至少一股），可连续调仓。原版形态值为正买、为负卖、为零不操作，不另加趋势过滤。 按日线收盘可见前缀判断，下一开盘市价、工作台费用，跳空或费用可拒单。未复现组合排名、实盘账户或其收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Yeon Lee",
+      "sourceSha256": "f980cfb0fe82dd6f29720fdbb61d6e5a554874a72bdf8f801330578d8f59df4d",
+      "sourceFiles": {
+        "MIT_LICENSE.txt": "408863c1adf4d1cb1639f7ecd5fa4908c72238120a48502453cfbea603d8c628",
+        "control.py": "1d1fb36881c8f0def54683339cd9050a17057c241811699954683e89cb7cc5ee"
+      },
+      "fingerprint": "fa1877e20d0b339e3bba8d6511ef95744c89936e9464acbc57b489275ad01519",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/yeonholee50/ampyfin/blob/6c324e9ae386ea59bd230ff813cc68661c95dc40/strategies/talib_indicators.py\n# Adapted for Single Stock Lab: isolated daily history and next-open execution.\n# Copyright (c) 2024 Yeon Lee\n\n# Permission is hereby granted, free of charge, to any person obtaining\n# a copy of this software and associated documentation files (the\n# \"Software\"), to deal in the Software without restriction, including\n# without limitation the rights to use, copy, modify, merge, publish,\n# distribute, sublicense, and/or sell copies of the Software, and to\n# permit persons to whom the Software is furnished to do so, subject to\n# the following conditions:\n\n# The above copyright notice and this permission notice shall be\n# included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\n# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\n# LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\n# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\n# WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nimport backtrader as bt\nimport pandas as pd\nimport numpy as np\nimport talib as ta\ntrade_asset_limit = 0.1\n\ndef CDLSHORTLINE_indicator(ticker, data):\n    \"\"\"Short Line Candle (CDLSHORTLINE) indicator.\"\"\"\n\n    cdlshortline = ta.CDLSHORTLINE(\n        data[\"Open\"], data[\"High\"], data[\"Low\"], data[\"Close\"]\n    )\n    if cdlshortline.iloc[-1] > 0:\n        return \"Buy\"\n    elif cdlshortline.iloc[-1] < 0:\n        return \"Sell\"\n    else:\n        return \"Hold\"\n\ndef simulate_strategy(\n                strategy: callable,\n                ticker: str,\n                current_price: float,\n                historical_data: pd.DataFrame,\n                account_cash: float,\n                portfolio_qty: int,\n                total_portfolio_value: float,\n            ) -> tuple[str, int]:\n    \"\"\"Simulates a trading strategy based on TA-Lib indicators.\n\n        Args:\n            strategy (callable): A function that takes a ticker and historical data\n                and returns a trading action (\"Buy\", \"Sell\", or \"Hold\").\n            ticker (str): The ticker symbol of the asset being traded.\n            current_price (float): The current price of the asset.\n            historical_data (pd.DataFrame): Historical price data for the asset.\n                Must be a Pandas DataFrame.\n            account_cash (float): The amount of cash available in the trading account.\n            portfolio_qty (int): The quantity of the asset currently held in the portfolio.\n            total_portfolio_value (float): The total value of the portfolio.\n\n        Returns:\n            tuple: A tuple containing the trading action (\"buy\", \"sell\", or \"hold\")\n                and the quantity to trade.\n\n    \"\"\"\n    max_investment = total_portfolio_value * trade_asset_limit\n    action = strategy(ticker, historical_data)\n\n    if action == \"Buy\":\n        return \"buy\", min(\n            int(max_investment // current_price), int(account_cash // current_price)\n        )\n    elif action == \"Sell\" and portfolio_qty > 0:\n        return \"sell\", min(portfolio_qty, max(1, int(portfolio_qty * 0.5)))\n    else:\n        return \"hold\", 0\n\nclass Ampy_CDLSHORTLINE(bt.Strategy):\n    def __init__(self):\n        self.history_rows = []\n\n    def next(self):\n        d = self.data\n        close = d.close[0]\n        self.history_rows.append((d.open[0], d.high[0], d.low[0], close, d.volume[0]))\n        if len(self.history_rows) < 1:\n            return\n        bars = pd.DataFrame(np.asarray(self.history_rows), columns=\"Open High Low Close Volume\".split())\n        args = (d._name, close, bars, self.broker.getcash(), self.position.size, self.broker.getvalue())\n        action, qty, *_ = simulate_strategy(CDLSHORTLINE_indicator, *args)\n        if qty and action in (\"buy\", \"strong buy\"):\n            self.buy(size=int(qty))\n        elif qty and action in (\"sell\", \"strong sell\"):\n            self.sell(size=int(qty))\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 108,
+          "rejected": 0,
+          "sha256": "faae729e57c7337be4cbeac630aa2caec97705b09c2ee9e726d1a1f4b0d9b2e1",
+          "directions": "11612030933e6fdfa4f3f533498da985b7f0de8a41007f68ef05974fc260452a"
+        },
+        "cycle": {
+          "fills": 105,
+          "rejected": 0,
+          "sha256": "24152b47233e756ae5f548881c4c3e4fc55560c7c29700ebda5577e50e96f822",
+          "directions": "5f4a4fd1925407d3239e75b439b05e41856927048bcecf9fa64474cedc3e6e92"
+        },
+        "shock": {
+          "fills": 134,
+          "rejected": 0,
+          "sha256": "a5ffd54a0002b7c0677a67804560e78c40ef6f78f34ada63d975fd853751a100",
+          "directions": "b56110e541f8e19a5b28270490e8196badaeff53467799c1d5a10373b8435e5f"
+        }
+      }
+    },
+    {
+      "id": "39eb340a334149ae",
+      "title": "AmpyFin · 跳空后反色未补缺口方向分批调仓",
+      "entry": "Ampy_CDLTASUKIGAP",
+      "path": "strategies/talib_indicators.py",
+      "sourceUrl": "https://github.com/yeonholee50/ampyfin/blob/6c324e9ae386ea59bd230ff813cc68661c95dc40/strategies/talib_indicators.py",
+      "framework": "AmpyFin",
+      "license": "MIT",
+      "note": "单独使用原买卖函数及 simulate_strategy，每次最多净值10%买入，卖出持股的一半（至少一股），可连续调仓。原版形态值为正买、为负卖、为零不操作，不另加趋势过滤。合成样本成交稀少，部分情景无完整买卖。  按日线收盘可见前缀判断，下一开盘市价、工作台费用，跳空或费用可拒单。未复现组合排名、实盘账户或其收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Yeon Lee",
+      "sourceSha256": "f980cfb0fe82dd6f29720fdbb61d6e5a554874a72bdf8f801330578d8f59df4d",
+      "sourceFiles": {
+        "MIT_LICENSE.txt": "408863c1adf4d1cb1639f7ecd5fa4908c72238120a48502453cfbea603d8c628",
+        "control.py": "1d1fb36881c8f0def54683339cd9050a17057c241811699954683e89cb7cc5ee"
+      },
+      "fingerprint": "afbe928796779dafc640d7034685f9a11042fd476f69326cf00b81b83a2949e3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/yeonholee50/ampyfin/blob/6c324e9ae386ea59bd230ff813cc68661c95dc40/strategies/talib_indicators.py\n# Adapted for Single Stock Lab: isolated daily history and next-open execution.\n# Copyright (c) 2024 Yeon Lee\n\n# Permission is hereby granted, free of charge, to any person obtaining\n# a copy of this software and associated documentation files (the\n# \"Software\"), to deal in the Software without restriction, including\n# without limitation the rights to use, copy, modify, merge, publish,\n# distribute, sublicense, and/or sell copies of the Software, and to\n# permit persons to whom the Software is furnished to do so, subject to\n# the following conditions:\n\n# The above copyright notice and this permission notice shall be\n# included in all copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\n# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\n# LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\n# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\n# WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nimport backtrader as bt\nimport pandas as pd\nimport numpy as np\nimport talib as ta\ntrade_asset_limit = 0.1\n\ndef CDLTASUKIGAP_indicator(ticker, data):\n    \"\"\"Tasuki Gap (CDLTASUKIGAP) indicator.\"\"\"\n\n    cdltasukigap = ta.CDLTASUKIGAP(\n        data[\"Open\"], data[\"High\"], data[\"Low\"], data[\"Close\"]\n    )\n    if cdltasukigap.iloc[-1] > 0:\n        return \"Buy\"\n    elif cdltasukigap.iloc[-1] < 0:\n        return \"Sell\"\n    else:\n        return \"Hold\"\n\ndef simulate_strategy(\n                strategy: callable,\n                ticker: str,\n                current_price: float,\n                historical_data: pd.DataFrame,\n                account_cash: float,\n                portfolio_qty: int,\n                total_portfolio_value: float,\n            ) -> tuple[str, int]:\n    \"\"\"Simulates a trading strategy based on TA-Lib indicators.\n\n        Args:\n            strategy (callable): A function that takes a ticker and historical data\n                and returns a trading action (\"Buy\", \"Sell\", or \"Hold\").\n            ticker (str): The ticker symbol of the asset being traded.\n            current_price (float): The current price of the asset.\n            historical_data (pd.DataFrame): Historical price data for the asset.\n                Must be a Pandas DataFrame.\n            account_cash (float): The amount of cash available in the trading account.\n            portfolio_qty (int): The quantity of the asset currently held in the portfolio.\n            total_portfolio_value (float): The total value of the portfolio.\n\n        Returns:\n            tuple: A tuple containing the trading action (\"buy\", \"sell\", or \"hold\")\n                and the quantity to trade.\n\n    \"\"\"\n    max_investment = total_portfolio_value * trade_asset_limit\n    action = strategy(ticker, historical_data)\n\n    if action == \"Buy\":\n        return \"buy\", min(\n            int(max_investment // current_price), int(account_cash // current_price)\n        )\n    elif action == \"Sell\" and portfolio_qty > 0:\n        return \"sell\", min(portfolio_qty, max(1, int(portfolio_qty * 0.5)))\n    else:\n        return \"hold\", 0\n\nclass Ampy_CDLTASUKIGAP(bt.Strategy):\n    def __init__(self):\n        self.history_rows = []\n\n    def next(self):\n        d = self.data\n        close = d.close[0]\n        self.history_rows.append((d.open[0], d.high[0], d.low[0], close, d.volume[0]))\n        if len(self.history_rows) < 1:\n            return\n        bars = pd.DataFrame(np.asarray(self.history_rows), columns=\"Open High Low Close Volume\".split())\n        args = (d._name, close, bars, self.broker.getcash(), self.position.size, self.broker.getvalue())\n        action, qty, *_ = simulate_strategy(CDLTASUKIGAP_indicator, *args)\n        if qty and action in (\"buy\", \"strong buy\"):\n            self.buy(size=int(qty))\n        elif qty and action in (\"sell\", \"strong sell\"):\n            self.sell(size=int(qty))\n",
+      "fills": 5,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "bae2378173043da0b585eda0fadcb94f7c1bf3c490465445feeb30318511e02c",
+          "directions": "e7760b27206935e18cd7cfdd77e46f6339344dcea6f9ac4d15ddd54d533b28dc"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "4f6e704705750ad3544cb4d136733231b4e858137285d048cc7b05839ff1fedc",
+          "directions": "a361b24a38289a4d69023846687d788b651a9c7cefb55e5f8fd4c3bddc777ac2"
+        }
+      }
+    }
+  ]
+}

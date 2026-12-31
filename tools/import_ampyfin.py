@@ -226,6 +226,20 @@ FOLLOWUP = {
     "CDLXSIDEGAP3METHODS": "缺口三法方向分批调仓",
 }
 
+# Only mutually non-nested trigger sets in the reviewed candle pairs.
+CANDLES = {
+    "CDLCLOSINGMARUBOZU": "长实体收盘端短影方向分批调仓",
+    "CDLSHORTLINE": "短实体双短影方向分批调仓",
+    "CDLTASUKIGAP": "跳空后反色未补缺口方向分批调仓",
+}
+
+
+def selection(followup=False, candles=False):
+    if followup and candles:
+        raise ValueError("Choose one cohort")
+    return CANDLES if candles else FOLLOWUP if followup else RULES
+
+
 NO_FILLS = {
     "ATR",
     "CDL2CROWS",
@@ -322,24 +336,36 @@ def disposition(r):
     return "overlap_or_unselected_signal"
 
 
-def queue(root, followup=False):
+def queue(root, followup=False, candles=False):
     # Decisions apply only to the pinned revision. No downloaded function is called.
     from collections import Counter
 
+    selected = selection(followup, candles)
     records = []
     for recipe in inventory(root, include_excluded=True):
         k = recipe["key"]
+        if candles:
+            if k in CANDLES:
+                status = "reviewed"
+            elif k in RULES or k in FOLLOWUP:
+                status = "already_published"
+            elif k in {"CDLHIGHWAVE", "CDLHARAMICROSS", "CDLMARUBOZU"}:
+                status = "nested_triggers"
+            else:
+                status = disposition(recipe)
+        else:
+            status = disposition(recipe) if followup else reason(k)
         records.append(
             {
                 "function": recipe["name"],
                 "path": recipe["path"],
                 "sha256": recipe["source"],
                 "recipeSha256": digest(recipe["code"].encode()),
-                "reason": disposition(recipe) if followup else reason(k),
+                "reason": status,
                 "id": entry(REPO, COMMIT, recipe["path"], "Ampy_" + k, "", "MIT", "", "AmpyFin")[
                     "id"
                 ]
-                if k in (FOLLOWUP if followup else RULES)
+                if k in selected
                 else None,
             }
         )
@@ -354,7 +380,7 @@ def queue(root, followup=False):
 
 def collect(root, rules=None):
     if rules is None:
-        rules = RULES | FOLLOWUP
+        rules = RULES | FOLLOWUP | CANDLES
     notice = indent(read(root, LICENSE).decode().strip(), "# ")
     control = read(root, "control.py")
     if digest(control) != "1d1fb36881c8f0def54683339cd9050a17057c241811699954683e89cb7cc5ee":
@@ -376,6 +402,8 @@ def collect(root, rules=None):
             note = f"上游归档函数 {r['name']}，保留原强弱分档及返回股数，单次买入以净值10%为基数，允许重复申报。"
         if k.startswith("CDL"):
             note += "原版形态值为正买、为负卖、为零不操作，不另加趋势过滤。"
+        if k == "CDLTASUKIGAP":
+            note += "合成样本成交稀少，部分情景无完整买卖。 "
         if k == "VAR":
             note += "方差阈值为绝对价格平方，受价格单位影响。"
         if start > 1:
@@ -435,11 +463,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--followup", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--followup", action="store_true")
+    group.add_argument("--candles", action="store_true")
     parser.add_argument("--inventory", type=Path)
     a = parser.parse_args()
     if a.inventory:
-        a.inventory.write_text(json.dumps(queue(a.root, a.followup), indent=2), encoding="utf8")
+        a.inventory.write_text(
+            json.dumps(queue(a.root, a.followup, a.candles), indent=2), encoding="utf8"
+        )
     a.output.write_text(
-        json.dumps(collect(a.root, FOLLOWUP if a.followup else RULES), ensure_ascii=False)
+        json.dumps(collect(a.root, selection(a.followup, a.candles)), ensure_ascii=False)
     )

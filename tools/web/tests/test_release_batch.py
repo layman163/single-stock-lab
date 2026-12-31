@@ -11,7 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import release_batch as batch
 import verify_ampyfin as ampy
-from import_ampyfin import COMMIT, FOLLOWUP, LICENSE, MIT, REPO, RULES, START
+from import_ampyfin import CANDLES, COMMIT, FOLLOWUP, LICENSE, MIT, REPO, RULES, START
 from verify_causal_ports import digest, market
 
 
@@ -115,7 +115,9 @@ class AmpyTests(unittest.TestCase):
         self.assertEqual(len(RULES), 49)
         self.assertEqual(len(FOLLOWUP), 24)
         self.assertFalse(RULES.keys() & FOLLOWUP.keys())
-        self.assertEqual(set(rows), set(RULES) | set(FOLLOWUP))
+        self.assertEqual(len(CANDLES), 3)
+        self.assertFalse(CANDLES.keys() & (RULES.keys() | FOLLOWUP.keys()))
+        self.assertEqual(set(rows), set(RULES) | set(FOLLOWUP) | set(CANDLES))
         self.assertEqual(len({r["fingerprint"] for r in rows.values()}), len(rows))
         requests = {m: market(m, 768) for m in ampy.MODES}
         for key, row in rows.items():
@@ -130,23 +132,27 @@ class AmpyTests(unittest.TestCase):
                 names,
                 {key + "_indicator", "simulate_strategy"} if key.isupper() else {key + "_strategy"},
             )
-        both = ampy.orders() | ampy.orders(FOLLOWUP, ampy.FOLLOWUP_TAPES)
+        tapes = (
+            ampy.orders()
+            | ampy.orders(FOLLOWUP, ampy.FOLLOWUP_TAPES)
+            | ampy.orders(CANDLES, ampy.CANDLE_TAPES)
+        )
         seen = set()
         for key in sorted(rows):
-            signature = tuple(tuple(both[key, mode]) for mode in ampy.MODES)
+            signature = tuple(tuple(tapes[key, mode]) for mode in ampy.MODES)
             self.assertNotIn(signature, seen)
             seen.add(signature)
-            if key in FOLLOWUP:
+            if key in FOLLOWUP or key in CANDLES:
                 self.assertEqual(
                     {
                         f[1] > 0
                         for mode in ampy.MODES
-                        for f in ampy.ledger(requests[mode], both[key, mode])["fills"]
+                        for f in ampy.ledger(requests[mode], tapes[key, mode])["fills"]
                     },
                     {True, False},
                     key,
                 )
-        for (key, mode), tape in both.items():
+        for (key, mode), tape in tapes.items():
             with self.subTest(key=key, mode=mode):
                 self.assertFalse(any(tape[: START.get(key, 1) - 1]))
                 result = ampy.ledger(requests[mode], tape)
@@ -156,6 +162,32 @@ class AmpyTests(unittest.TestCase):
                 self.assertEqual(
                     digest([(f[0], f[1] > 0) for f in result["fills"]]), check["directions"]
                 )
+
+    def test_candle_comparisons_fail_closed(self):
+        with self.assertRaises(ValueError):
+            ampy.selection(True, True)
+        with self.assertRaises(ValueError):
+            ampy.orders(CANDLES, ampy.FOLLOWUP_TAPES)
+        with (
+            patch.object(ampy, "isolated", return_value={}),
+            self.assertRaisesRegex(ValueError, "Incomplete"),
+        ):
+            ampy.check_candles({})
+
+        def nested(worker, job):
+            return {a + "/" + b: [0, 10, 20] for a, b in job["pairs"]}
+
+        with (
+            patch.object(ampy, "isolated", side_effect=nested),
+            self.assertRaisesRegex(ValueError, "overlap"),
+        ):
+            ampy.check_candles({})
+
+    def test_sparse_candle(self):
+        data = ampy.orders(CANDLES, ampy.CANDLE_TAPES)
+        fills = [ampy.ledger(market(m, 768), data["CDLTASUKIGAP", m])["fills"] for m in ampy.MODES]
+        self.assertEqual([len(f) for f in fills], [1, 0, 5])
+        self.assertTrue(any(f[1] < 0 for f in fills[2]))
 
     def test_reject_swapped_batches(self):
         with self.assertRaises(ValueError):
