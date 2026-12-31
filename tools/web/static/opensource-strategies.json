@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 603,
-    "validated": 484,
-    "noTrades": 67,
+    "total": 623,
+    "validated": 503,
+    "noTrades": 68,
     "excluded": 52
   },
   "verification": {
@@ -3978,6 +3978,12 @@
       "commit": "b21f8f39a8018792574d1a8227aa8085256df82b",
       "license": "MIT",
       "scope": "Vinay Voleti · Voleti daily signals"
+    },
+    {
+      "repository": "https://github.com/riversxiao/portforlio_construction",
+      "commit": "131a9e82b52dfb1f9d1ce009de819b87330de7ed",
+      "license": "MIT",
+      "scope": "Wenhao Xiao · Xiao daily signals"
     }
   ],
   "chunks": [
@@ -4140,6 +4146,10 @@
     {
       "file": "opensource-strategies-040.json",
       "sha256": "d3d95a8d7e9c89af4fcee3604e35a70e7e93c1bf5b3c71ce563a1c3c14a4e02d"
+    },
+    {
+      "file": "opensource-strategies-041.json",
+      "sha256": "20c56a5e30bdfff01f4504bcbf55cc66a7f2c2569c30374a706a30961fa68a88"
     }
   ]
 }
