@@ -1,0 +1,503 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "34f85567d520306a",
+      "title": "Monagan · 随机值回穿",
+      "entry": "Monagan_StochasticOscillatorStrategy",
+      "path": "src/backtester/extra_strategies.py",
+      "sourceUrl": "https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py",
+      "framework": "Monagan",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。保留原版默认每笔100股、只做多。原版默认零佣金，按实际成交状态决策。14日原始K上穿20买入，下穿80卖出，平幅取50。1万资金演示拒单15次。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bernard Monagan",
+      "sourceSha256": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b",
+      "sourceFiles": {
+        "LICENSE": "f2e4aa36d1dcc4142a3f06d589e87d9088e3b9d699890c83a37bdf52ca33b750",
+        "src/backtester/strategy.py": "c8aa151d016a0055aa93562666bf82559b90ef8d34624761a53d292ce1243103",
+        "src/backtester/engine.py": "7c44da4b24925f1c3d59081f8922eb020080dfba1a83abd3c14158350b5a57f1",
+        "src/backtester/portfolio.py": "f07e01f6e996fe9bb11c5a8f81a54823515dc0071a797ff07cc32609a13c1d55",
+        "src/backtester/instruments.py": "b783f4a6ad5d93ec438bec20654c42eb8ef4bb6e422974311b0c0e3e3608fa19",
+        "src/backtester/extra_strategies.py": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b"
+      },
+      "fingerprint": "50459358b3c3a4056bb44e4163bffd03ac0264855d80a2a01a9c6c780fa7097a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py\n# Modified for StockLab: StochasticOscillatorStrategy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bernard Monagan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<13:\n            return 0\n        hi,lo=max(H[-14:]),min(L[-14:])\n        k=50 if hi==lo else 100*(c-lo)/(hi-lo)\n        if s.prev<=20<k:\n            s.active=True\n        elif s.prev>=80>k:\n            s.active=False\n        s.prev=k\n        return int(s.active)*100\n\n\nclass Monagan_StochasticOscillatorStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        self.rule.active=bool(self.position.size)\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 17,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "7516d77cdb34d3a376afca6796eec0d70e5d312957a74a77ba376767128af7a6",
+          "directions": "afeec1fab198b9e3718bb39b9b23dc4d10341fbb9aa88a4da8ed9fca92e30fba"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "a4f9758d6199854b61ebabe2798dca89c1e3f2eeafc19b949b9f7b76d870ef8b",
+          "directions": "9fe7f828228b9b10c93bbd79bad66d67609a3a2f843c1a612ba29833e75e8dc0"
+        },
+        "shock": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "1f09803a863963f03dafa4f6d01b381ae06e90b849d1a5952816c022f0b753db",
+          "directions": "5be2ffb4805472598b6d9377cfb87f652a458fb12a36d3f7be95dea2d64e50b1"
+        }
+      }
+    },
+    {
+      "id": "691c9940a6b0c1de",
+      "title": "Monagan · 典型价偏离回穿",
+      "entry": "Monagan_CciStrategy",
+      "path": "src/backtester/extra_strategies.py",
+      "sourceUrl": "https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py",
+      "framework": "Monagan",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。保留原版默认每笔100股、只做多。原版默认零佣金，按实际成交状态决策。20日典型价CCI上穿负100买入，下穿正100卖出。1万资金演示拒单14次，10万演示仅11笔成交。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bernard Monagan",
+      "sourceSha256": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b",
+      "sourceFiles": {
+        "LICENSE": "f2e4aa36d1dcc4142a3f06d589e87d9088e3b9d699890c83a37bdf52ca33b750",
+        "src/backtester/strategy.py": "c8aa151d016a0055aa93562666bf82559b90ef8d34624761a53d292ce1243103",
+        "src/backtester/engine.py": "7c44da4b24925f1c3d59081f8922eb020080dfba1a83abd3c14158350b5a57f1",
+        "src/backtester/portfolio.py": "f07e01f6e996fe9bb11c5a8f81a54823515dc0071a797ff07cc32609a13c1d55",
+        "src/backtester/instruments.py": "b783f4a6ad5d93ec438bec20654c42eb8ef4bb6e422974311b0c0e3e3608fa19",
+        "src/backtester/extra_strategies.py": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b"
+      },
+      "fingerprint": "61684b3a1d5abfc13692aacc14048427f14d99915d1a2f29b0983e474ecae109",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py\n# Modified for StockLab: CciStrategy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bernard Monagan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.vols.append((h+l+c)/3)\n        if i<19:\n            return 0\n        a=s.vols[-20:]\n        m=sum(a)/20\n        dev=sum(abs(x-m) for x in a)/20\n        z=(a[-1]-m)/(.015*dev) if dev else 0\n        if s.prev<=-100<z:\n            s.active=True\n        elif s.prev>=100>z:\n            s.active=False\n        s.prev=z\n        return int(s.active)*100\n\n\nclass Monagan_CciStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        self.rule.active=bool(self.position.size)\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "f098ae7a915f803ecd59c7f03a19e88af01b42e3a036bead566679e9c6e78023",
+          "directions": "a89f0a7c3f13eba3b07e6916a8288e93fe16e761c16a6c466f4675bb2e404eab"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "670f52db1a187bf4935bd5d0e3f4a1a6de2c3efcfc6cda77383d68782a690444",
+          "directions": "e57bd9e141d17261d323ea18a42e34929ab9700812d6670f68a33539e95759ec"
+        },
+        "shock": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "aaf6f9263b1d618dfedf47cd0b71296f5005cd6a65b3777a9224c9eb09648035",
+          "directions": "bb035cb7c1ca8bda8f92780720f9820a8a3f874886b2f72892132f6209226ed1"
+        }
+      }
+    },
+    {
+      "id": "a9333494989d13b8",
+      "title": "Monagan · 前上轨突破与动态下轨退出",
+      "entry": "Monagan_KeltnerChannelStrategy",
+      "path": "src/backtester/extra_strategies.py",
+      "sourceUrl": "https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py",
+      "framework": "Monagan",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。保留原版默认每笔100股、只做多。原版默认零佣金，按实际成交状态决策。EMA20与10日平均真实波幅的两倍构成通道，突破前上轨入场，下穿当日下轨退出。趋势情景仅9笔成交，样本稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bernard Monagan",
+      "sourceSha256": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b",
+      "sourceFiles": {
+        "LICENSE": "f2e4aa36d1dcc4142a3f06d589e87d9088e3b9d699890c83a37bdf52ca33b750",
+        "src/backtester/strategy.py": "c8aa151d016a0055aa93562666bf82559b90ef8d34624761a53d292ce1243103",
+        "src/backtester/engine.py": "7c44da4b24925f1c3d59081f8922eb020080dfba1a83abd3c14158350b5a57f1",
+        "src/backtester/portfolio.py": "f07e01f6e996fe9bb11c5a8f81a54823515dc0071a797ff07cc32609a13c1d55",
+        "src/backtester/instruments.py": "b783f4a6ad5d93ec438bec20654c42eb8ef4bb6e422974311b0c0e3e3608fa19",
+        "src/backtester/extra_strategies.py": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b"
+      },
+      "fingerprint": "cdf141c4d1aa81f0889b2bb9ec395ae623da66a984a336b08f265c8437be8880",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py\n# Modified for StockLab: KeltnerChannelStrategy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bernard Monagan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i:\n            s.vols.append(max(h-l,abs(h-C[-2]),abs(l-C[-2])))\n\n        s.flow=c if not i else 2/21*c+(1-2/21)*s.flow\n        width=2*sum(s.vols[-10:])/10\n        if i>=21:\n            if not s.active and c>s.top:\n                s.active=True\n            elif s.active and C[-2]>=s.bottom and c<s.flow-width:\n                s.active=False\n        s.top,s.bottom=s.flow+width,s.flow-width\n        return int(s.active)*100\n\n\nclass Monagan_KeltnerChannelStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        self.rule.active=bool(self.position.size)\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "ef9d559a5e9aece4870b19320e519de8b45fab49b29465f428d57d55ebaa55ec",
+          "directions": "d9cbca1bb2f46328acdfb3a5fa4f1cc974e74ce10543ccc07284d6103dfbed89"
+        },
+        "cycle": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "af2d6e7d3c4d5be563187f347053abe81b261a9d2d3e16b58b6e6fe853ee78e5",
+          "directions": "1948a9395c54c192dba7299dc40a6f936f505ff92e1e95ac71c1d52bab84fd0f"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "0164440fc833777f6b8d92e88c978215609a18ff3537657560c2da892a47b470",
+          "directions": "2da4d3c6037f03a9656e43aefb86983f84f920691d4fa4da2ed4af58405ee1d1"
+        }
+      }
+    },
+    {
+      "id": "cfaf6b71a738a694",
+      "title": "Monagan · 突破后收盘跟踪",
+      "entry": "Monagan_AtrTrailingBreakoutStrategy",
+      "path": "src/backtester/extra_strategies.py",
+      "sourceUrl": "https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py",
+      "framework": "Monagan",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。保留原版默认每笔100股、只做多。原版默认零佣金，按实际成交状态决策。收盘突破前20日最高价后记录峰值，收盘低于峰值减三倍14日平均真实波幅离场。原版仅收盘判断，不挂盘中保护单。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bernard Monagan",
+      "sourceSha256": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b",
+      "sourceFiles": {
+        "LICENSE": "f2e4aa36d1dcc4142a3f06d589e87d9088e3b9d699890c83a37bdf52ca33b750",
+        "src/backtester/strategy.py": "c8aa151d016a0055aa93562666bf82559b90ef8d34624761a53d292ce1243103",
+        "src/backtester/engine.py": "7c44da4b24925f1c3d59081f8922eb020080dfba1a83abd3c14158350b5a57f1",
+        "src/backtester/portfolio.py": "f07e01f6e996fe9bb11c5a8f81a54823515dc0071a797ff07cc32609a13c1d55",
+        "src/backtester/instruments.py": "b783f4a6ad5d93ec438bec20654c42eb8ef4bb6e422974311b0c0e3e3608fa19",
+        "src/backtester/extra_strategies.py": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b"
+      },
+      "fingerprint": "403cc935080daf3a95ce6e0ef6ae2ad9efd4867889e446813ee587b42cf5b0c8",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py\n# Modified for StockLab: AtrTrailingBreakoutStrategy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bernard Monagan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i:\n            s.vols.append(max(h-l,abs(h-C[-2]),abs(l-C[-2])))\n\n        if i<20:\n            return 0\n        if not s.active and c>max(H[-21:-1]):\n            s.top=h\n            s.active=True\n        elif s.active:\n            s.top=max(s.top,h)\n            if c<s.top-3*(sum(s.vols[-14:])/14):\n                s.active=False\n        return int(s.active)*100\n\n\nclass Monagan_AtrTrailingBreakoutStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        self.rule.active=bool(self.position.size)\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 32,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "84794036ad707ec8596e0f244200b33c0087651621ebaee4a46ceaacdd874f3c",
+          "directions": "1bba3a3ed0e870f2460897e82f73184172575cc91b7745e1e487112bf72f58a3"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "e13d834775768967bb9e0254537606066d6442a37d870ff253a17289acc1865a",
+          "directions": "7279ce4eaf03d54399e7a3e794c39056a916ea18bfdbe2d83d7742221a569fda"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "1d644118794f7861dad05e8c0d6c9f95f81f33c64dd019e9ef1a5cd238e85b00",
+          "directions": "2f695f53079dad0af796c746d909f441fbd6feee2752192f63e0c46a9b31f720"
+        }
+      }
+    },
+    {
+      "id": "54bccc6a26a3edeb",
+      "title": "Monagan · 历史云层与转基线",
+      "entry": "Monagan_IchimokuCloudStrategy",
+      "path": "src/backtester/extra_strategies.py",
+      "sourceUrl": "https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py",
+      "framework": "Monagan",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。保留原版默认每笔100股、只做多。原版默认零佣金，按实际成交状态决策。使用26日前的云层。收盘高于云顶且转换线高于基准线入场，低于云底退出。10万演示仅10笔成交，趋势情景9笔，样本稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bernard Monagan",
+      "sourceSha256": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b",
+      "sourceFiles": {
+        "LICENSE": "f2e4aa36d1dcc4142a3f06d589e87d9088e3b9d699890c83a37bdf52ca33b750",
+        "src/backtester/strategy.py": "c8aa151d016a0055aa93562666bf82559b90ef8d34624761a53d292ce1243103",
+        "src/backtester/engine.py": "7c44da4b24925f1c3d59081f8922eb020080dfba1a83abd3c14158350b5a57f1",
+        "src/backtester/portfolio.py": "f07e01f6e996fe9bb11c5a8f81a54823515dc0071a797ff07cc32609a13c1d55",
+        "src/backtester/instruments.py": "b783f4a6ad5d93ec438bec20654c42eb8ef4bb6e422974311b0c0e3e3608fa19",
+        "src/backtester/extra_strategies.py": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b"
+      },
+      "fingerprint": "48d3fb6ce5cb4c80d1d9d3aaede50a4ab65f225e82a7e286bceb6918e120c921",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py\n# Modified for StockLab: IchimokuCloudStrategy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bernard Monagan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.vols.append((max(H[-9:])+min(L[-9:]))/2)\n        s.slow.append((max(H[-26:])+min(L[-26:]))/2)\n        if i<77:\n            return 0\n        a=(s.vols[-27]+s.slow[-27])/2\n        b=(max(H[-78:-26])+min(L[-78:-26]))/2\n        if c>max(a,b) and s.vols[-1]>s.slow[-1]:\n            s.active=True\n        elif c<min(a,b):\n            s.active=False\n        return int(s.active)*100\n\n\nclass Monagan_IchimokuCloudStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        self.rule.active=bool(self.position.size)\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "13f7fd49b505f96e84caeb1676659e93930cb4e4ae0541a63292889f6d8c24eb",
+          "directions": "546d4ed5c36c13199076087534e8dbfcef21170a36553b45eea23b08b512afc7"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "78f14eb7c93041f1d595bdbac3024127657a3e52c69f0fad8860a73fc2f84947",
+          "directions": "77aea5a4ebdb2faf2a2ab0f6f84862c76671e9775f4398ed86c70182829291f9"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "97662f64b7f12191419d009b983f04aa8fad43453ada7cae3b399b789c32250b",
+          "directions": "c8a940c3cc2f3543955ab565c051641fff7a3972219d84e8f3b037c7f2317618"
+        }
+      }
+    },
+    {
+      "id": "f463432d67327501",
+      "title": "Monagan · 量权下轨与前均价恢复",
+      "entry": "Monagan_VwapMeanReversionStrategy",
+      "path": "src/backtester/extra_strategies.py",
+      "sourceUrl": "https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py",
+      "framework": "Monagan",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。保留原版默认每笔100股、只做多。原版默认零佣金，按实际成交状态决策。20日典型价按量加权，低于均价减1.5倍加权标准差买入。前收不高于昨日均价且今收高于昨日均价卖出。1万资金演示拒单60次。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bernard Monagan",
+      "sourceSha256": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b",
+      "sourceFiles": {
+        "LICENSE": "f2e4aa36d1dcc4142a3f06d589e87d9088e3b9d699890c83a37bdf52ca33b750",
+        "src/backtester/strategy.py": "c8aa151d016a0055aa93562666bf82559b90ef8d34624761a53d292ce1243103",
+        "src/backtester/engine.py": "7c44da4b24925f1c3d59081f8922eb020080dfba1a83abd3c14158350b5a57f1",
+        "src/backtester/portfolio.py": "f07e01f6e996fe9bb11c5a8f81a54823515dc0071a797ff07cc32609a13c1d55",
+        "src/backtester/instruments.py": "b783f4a6ad5d93ec438bec20654c42eb8ef4bb6e422974311b0c0e3e3608fa19",
+        "src/backtester/extra_strategies.py": "ce65914382d9a2d667b0f37fcc983e0e48cea5b3c53b0785f653e414f198e92b"
+      },
+      "fingerprint": "ef932271463e2637f4faa97d3b3839d66b4e7f9eb92e826025a155e8a1efb576",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bmonagan/backtester/blob/ba5156ec58f8d240af7b09b476fa8493171228d3/src/backtester/extra_strategies.py\n# Modified for StockLab: VwapMeanReversionStrategy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bernard Monagan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.vols.append(v)\n        s.slow.append((h+l+c)/3)\n        p,q=s.slow[-20:],s.vols[-20:]\n        total=sum(q)\n        avg=sum(x*y for x,y in zip(p,q))/total if total>0 else 0\n        if i>=20 and avg:\n            low=avg-1.5*(sum(y*(x-avg)**2 for x,y in zip(p,q))/total)**.5\n            if low and not s.active and c<low:\n                s.active=True\n            elif low and s.active and C[-2]<=s.prev<c:\n                s.active=False\n        s.prev=avg\n        return int(s.active)*100\n\n\nclass Monagan_VwapMeanReversionStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        self.rule.active=bool(self.position.size)\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 21,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 14,
+          "rejected": 0,
+          "sha256": "9adf45fdcb406f84726fee68b94c7641377cea7ab97bbad251becc6fa2a68233",
+          "directions": "cca1d2c8375cf2f4e5aca4ab2b906af01767fa1a5192b1d94fa5e77a917ad983"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "b69acbf8f4ec4c3d2652c588923fb5abd59dabb1ac6a39ba0692ebd62bd71bcb",
+          "directions": "619cb7c87ba6984a33896625e0e57a3275d38715623a6cfe30ee0e58971c3008"
+        },
+        "shock": {
+          "fills": 36,
+          "rejected": 0,
+          "sha256": "e02386494f9ca67bc15ebeb45716f9003e25ba69cce6ebe7b17d13fb47ba0d9b",
+          "directions": "7dd1c36df056d9558b6c28fdba4cb9e4940c2cb3c0cfd4e706294091a4915274"
+        }
+      }
+    },
+    {
+      "id": "6e989d203dde0db7",
+      "title": "HuyQuant · 均线状态屏蔽逆势仓位",
+      "entry": "HuyQuant_RegimeV1",
+      "path": "src/features/regime_aware_combination.py",
+      "sourceUrl": "https://github.com/giahuygiahuy271105-create/Quant_Trading/blob/8200239660835496ef6db0a02680ef64ec262e45/src/features/regime_aware_combination.py",
+      "framework": "HuyQuant",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。原版为滞后一日收盘收益，默认零成本。方向映射为正负一股或空仓，不模拟借券和强平。先独立递推RSI14多空状态，再按50与200日均线方向屏蔽逆势仓位。屏蔽不重置内部状态。前199根预热不持仓。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bui Gia Huy",
+      "sourceSha256": "dad68c2a8ba39290cef20e0b8a0d4b9f82387ca4ddb834a125008bb93da3434b",
+      "sourceFiles": {
+        "LICENSE": "3bc82d934a8952b884fec0288ee696655f6c38a97cfe75bf6f39132ae33bb689",
+        "notebooks/03_03_cost_analysis.py": "d1d9a71a52ba71f5411b393dd54ed235b0e86e99b9ab45c38535ad21daa8b9cb",
+        "src/features/rsi.py": "c2d4607b5550feaba95d02b0c61b7f00d8df790b8f5e6c43f30b82e27f16d31d",
+        "src/features/momentum.py": "e093cf407dc301ab347f79bada3564cce601c3cdaf3c5e660a9102917befb89d",
+        "src/features/mean_reversion.py": "a74e0c672dad636be36e1f973c92bb6815cada19b97418a2838185d25938b2f8",
+        "src/features/naive_combination.py": "ae33ff885e13bcb3f6bc9075152a379e9a3b1b7c3a34490aee41fce921db451f",
+        "src/features/regime_aware_combination.py": "dad68c2a8ba39290cef20e0b8a0d4b9f82387ca4ddb834a125008bb93da3434b",
+        "src/risk/atr.py": "f34f4f6c68d68f3ee392dabe61a00a24cd58591ab7c9b7fa60254be3b093f315",
+        "src/risk/stops.py": "bd31d864482bfb2e42107a08d9d7ac669962e9917201b93dae6fc532a67964aa",
+        "src/risk/__init__.py": "897a16496b524fa43b18edbfd2bcdea357cfd1b33cc79dd9a96407d2b9b1e740",
+        "src/backtest/engine.py": "09685172fa8917ea67e58dff9403fd969e6969a9420ebd86932919f6e5c49ae1"
+      },
+      "fingerprint": "352fca425438d55f6a636c4fefd5589131e083a7c9fe138f32aca3ba4995e910",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/giahuygiahuy271105-create/Quant_Trading/blob/8200239660835496ef6db0a02680ef64ec262e45/src/features/regime_aware_combination.py\n# Modified for StockLab: RegimeV1, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bui Gia Huy\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        d=c-C[-2]\n        if i<=14:\n            s.flow+=max(d,0)/14\n            s.atr+=max(-d,0)/14\n            if i<14:\n                return 0\n        else:\n            s.flow=max(d,0)/14+(1-1/14)*s.flow\n            s.atr=max(-d,0)/14+(1-1/14)*s.atr\n        r=100-100/(1+s.flow/s.atr) if s.atr else (100 if s.flow else 50)\n        if s.side==0:\n            s.side=1 if r<30 else (-1 if r>70 else 0)\n        elif (s.side==1 and r>=40) or (s.side==-1 and r<=60):\n            s.side=0\n\n        if i<199:\n            return 0\n        trend=sum(C[-50:])/50-sum(C[-200:])/200\n        return 0 if s.side*trend<0 else s.side\n\n\nclass HuyQuant_RegimeV1(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        \n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 31,
+      "rejected": 0,
+      "shortBars": 157,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "650a6a47ed503c12dd5b847a3030f286eb5cb6ef4891aeadcd9a405f19002dfe",
+          "directions": "3838d67ee1d87f9db1a0e76714b0a2e4573b29b0d9c3674270785bbb663c7800"
+        },
+        "cycle": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "ede28118202a4ab32d6822c5c94962c21dfe2714ab14c9f8e8175c67e3ded7f3",
+          "directions": "e38204938898ad757f85d248a34b496f85fb68eef166a9ce146cbcf9e1b5f97b"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "18f1c4dedb2dd56660396b342ef90d4baed7848e4375039a8512e0727c947c24",
+          "directions": "96588eedeb293aed42eb169cefa34f6a173a6b6748455551de86f370d0b51d11"
+        }
+      }
+    },
+    {
+      "id": "c2c600dca3054090",
+      "title": "HuyQuant · 非对称三信号投票",
+      "entry": "HuyQuant_NaiveAvg",
+      "path": "src/features/naive_combination.py",
+      "sourceUrl": "https://github.com/giahuygiahuy271105-create/Quant_Trading/blob/8200239660835496ef6db0a02680ef64ec262e45/src/features/naive_combination.py",
+      "framework": "HuyQuant",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。原版为滞后一日收盘收益，默认零成本。方向映射为正负一股或空仓，不模拟借券和强平。均线20/50只投多或空仓，标准分与RSI14各投多空或空仓。均值严格越过正负0.5才持仓。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Bui Gia Huy",
+      "sourceSha256": "ae33ff885e13bcb3f6bc9075152a379e9a3b1b7c3a34490aee41fce921db451f",
+      "sourceFiles": {
+        "LICENSE": "3bc82d934a8952b884fec0288ee696655f6c38a97cfe75bf6f39132ae33bb689",
+        "notebooks/03_03_cost_analysis.py": "d1d9a71a52ba71f5411b393dd54ed235b0e86e99b9ab45c38535ad21daa8b9cb",
+        "src/features/rsi.py": "c2d4607b5550feaba95d02b0c61b7f00d8df790b8f5e6c43f30b82e27f16d31d",
+        "src/features/momentum.py": "e093cf407dc301ab347f79bada3564cce601c3cdaf3c5e660a9102917befb89d",
+        "src/features/mean_reversion.py": "a74e0c672dad636be36e1f973c92bb6815cada19b97418a2838185d25938b2f8",
+        "src/features/naive_combination.py": "ae33ff885e13bcb3f6bc9075152a379e9a3b1b7c3a34490aee41fce921db451f",
+        "src/features/regime_aware_combination.py": "dad68c2a8ba39290cef20e0b8a0d4b9f82387ca4ddb834a125008bb93da3434b",
+        "src/risk/atr.py": "f34f4f6c68d68f3ee392dabe61a00a24cd58591ab7c9b7fa60254be3b093f315",
+        "src/risk/stops.py": "bd31d864482bfb2e42107a08d9d7ac669962e9917201b93dae6fc532a67964aa",
+        "src/risk/__init__.py": "897a16496b524fa43b18edbfd2bcdea357cfd1b33cc79dd9a96407d2b9b1e740",
+        "src/backtest/engine.py": "09685172fa8917ea67e58dff9403fd969e6969a9420ebd86932919f6e5c49ae1"
+      },
+      "fingerprint": "e395e58cd59c9f52b69e39b303d9ce5e93ea70aa0622c9e31b3c873e88b0a343",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/giahuygiahuy271105-create/Quant_Trading/blob/8200239660835496ef6db0a02680ef64ec262e45/src/features/naive_combination.py\n# Modified for StockLab: NaiveAvg, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Bui Gia Huy\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        d=c-C[-2]\n        if i<=14:\n            s.flow+=max(d,0)/14\n            s.atr+=max(-d,0)/14\n            if i<14:\n                return 0\n        else:\n            s.flow=max(d,0)/14+(1-1/14)*s.flow\n            s.atr=max(-d,0)/14+(1-1/14)*s.atr\n        r=100-100/(1+s.flow/s.atr) if s.atr else (100 if s.flow else 50)\n        if s.side==0:\n            s.side=1 if r<30 else (-1 if r>70 else 0)\n        elif (s.side==1 and r>=40) or (s.side==-1 and r<=60):\n            s.side=0\n\n        if i>=19:\n            a=C[-20:]\n            m=sum(a)/20\n            std=(sum((x-m)**2 for x in a)/19)**.5\n            if std>1e-8:\n                s.valid=1\n                z=(c-m)/std\n                if v>0:\n                    if not s.until:\n                        s.until=1 if z< -1.5 else (-1 if z>1.5 else 0)\n                    elif abs(z)<.5:\n                        s.until=0\n        if i<49 or not s.valid:\n            return 0\n        votes=int(sum(C[-20:])/20>sum(C[-50:])/50)+s.until+s.side\n        return 1 if votes>=2 else (-1 if votes<=-2 else 0)\n\n\nclass HuyQuant_NaiveAvg(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        \n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 45,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "745e5b3717ca232822e5f3c0e8c9bd361dd0fc156252b969b504d3b807e9825f",
+          "directions": "4fc0db5deb1cb6eeb6d3fd999195d6233e89fe64975bdae97e620e68cdd68820"
+        },
+        "cycle": {
+          "fills": 60,
+          "rejected": 0,
+          "sha256": "59052cc70ca513dbdca9e154b5523a734c4e5b928f2a5f74ea9d907716338d12",
+          "directions": "801161e8d4c48dcb9cbdb7da98733482d36f8fe93dae2504f10830e65a6dc212"
+        },
+        "shock": {
+          "fills": 50,
+          "rejected": 0,
+          "sha256": "d7973e85bdbf5dc9ad3a5f76f5d82ee91fcc8fb7d50df3da34ce13696e70d155",
+          "directions": "276c79e6ea35dab6f796135a7251b0ac5f1a7ce0804cc7fd973462f76da5a45c"
+        }
+      }
+    },
+    {
+      "id": "92371456bf858989",
+      "title": "Voleti · 双条件趋势持仓",
+      "entry": "Voleti_macd_trend",
+      "path": "src/stocktrend/signals.py",
+      "sourceUrl": "https://github.com/voletivinay532-cell/stock-trend-lab/blob/b21f8f39a8018792574d1a8227aa8085256df82b/src/stocktrend/signals.py",
+      "framework": "Voleti",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。原版按复权收盘收益和单边10基点计算。平台使用所选行情，方向映射为一股或空仓。MACD主线高于信号线且收盘高于200日均线即持有，无须当日金叉。任一条件失效即空仓。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Vinay Voleti",
+      "sourceSha256": "b4ae1737ac607438874d5f28bcd6f7eb94899325989547fed147bf19b8bdf2c8",
+      "sourceFiles": {
+        "LICENSE": "f1d43743e763e3c0ed2ce5d0e37a73aa25fa32a33f5a8d8d312a677f6d8a9a9e",
+        "src/stocktrend/indicators.py": "aa256cee70e7087177f76bcc69d7d8de0d72770a8ffee50f75b595d673896f31",
+        "src/stocktrend/backtest.py": "fd5fe7d80f540371a8fcef8583e7af0c2bd188580faceec1e57a584df6157ffd",
+        "src/stocktrend/config.py": "4a5a8bfc9ecae5095295227409685eeaff8686e91d657045d8f7eecc978d7f6c",
+        "src/stocktrend/signals.py": "b4ae1737ac607438874d5f28bcd6f7eb94899325989547fed147bf19b8bdf2c8"
+      },
+      "fingerprint": "a6d5d526b9a84e7a15fea8c869160517546d0391cd66fdf6a760a47c21f3ec38",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/voletivinay532-cell/stock-trend-lab/blob/b21f8f39a8018792574d1a8227aa8085256df82b/src/stocktrend/signals.py\n# Modified for StockLab: macd_trend, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Vinay Voleti\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.flow=c if not i else (1-2/13)*s.flow+2/13*c\n        s.atr=c if not i else (1-2/27)*s.atr+2/27*c\n        if i<25:\n            return 0\n        line=s.flow-s.atr\n        s.prev=line if i==25 else .8*s.prev+.2*line\n        return int(i>=199 and line>s.prev and c>sum(C[-200:])/200)\n\n\nclass Voleti_macd_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        \n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 56,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "59b07db14ed2c62ea68691e0f36eb0aa03fcba1a4c47cef4b2e7cb9392d86fef",
+          "directions": "fc2362657f880c5ed392c86aa28095eca53fc399784b6041b5b8727abd570e45"
+        },
+        "cycle": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "ac979205eaf132aed0a4eb544ac0c3f63a4b5861fc893337f4a3fbe4926452a2",
+          "directions": "aa1f0a0ece5b31468cfc5891ad8cba04996f73bbab6b5cdef0b89aa315eb2276"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "2a6fbc426ff275407de1180e1f6e1b5b7ecbe6136cc5eb026cb737db8de6bc8a",
+          "directions": "94bbd04a451a06b99dbb38b21ab10ed9d0b0a0d01af555573726342d7567cabf"
+        }
+      }
+    },
+    {
+      "id": "ef7304a263b954ec",
+      "title": "Voleti · 超卖恢复与到位退出",
+      "entry": "Voleti_rsi_reversion",
+      "path": "src/stocktrend/signals.py",
+      "sourceUrl": "https://github.com/voletivinay532-cell/stock-trend-lab/blob/b21f8f39a8018792574d1a8227aa8085256df82b/src/stocktrend/signals.py",
+      "framework": "Voleti",
+      "license": "MIT",
+      "note": "标准化研究回放。日线收盘决策，次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。资金不足会拒单，实际仓位可能偏离目标，不代表可投资业绩。原版按复权收盘收益和单边10基点计算。平台使用所选行情，方向映射为一股或空仓。RSI14从低于30回升至30以上（含）入场，持有时达到65即退出，无须下穿。10万演示仅11笔成交，趋势情景8笔，样本稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Vinay Voleti",
+      "sourceSha256": "b4ae1737ac607438874d5f28bcd6f7eb94899325989547fed147bf19b8bdf2c8",
+      "sourceFiles": {
+        "LICENSE": "f1d43743e763e3c0ed2ce5d0e37a73aa25fa32a33f5a8d8d312a677f6d8a9a9e",
+        "src/stocktrend/indicators.py": "aa256cee70e7087177f76bcc69d7d8de0d72770a8ffee50f75b595d673896f31",
+        "src/stocktrend/backtest.py": "fd5fe7d80f540371a8fcef8583e7af0c2bd188580faceec1e57a584df6157ffd",
+        "src/stocktrend/config.py": "4a5a8bfc9ecae5095295227409685eeaff8686e91d657045d8f7eecc978d7f6c",
+        "src/stocktrend/signals.py": "b4ae1737ac607438874d5f28bcd6f7eb94899325989547fed147bf19b8bdf2c8"
+      },
+      "fingerprint": "076e96bf2fe5d60f504b6db05d7847395fa3f953d0ac71605d018f6e73ece0f6",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/voletivinay532-cell/stock-trend-lab/blob/b21f8f39a8018792574d1a8227aa8085256df82b/src/stocktrend/signals.py\n# Modified for StockLab: rsi_reversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Vinay Voleti\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        d=c-C[-2]\n        s.flow=max(d,0) if i==1 else (1-1/14)*s.flow+max(d,0)/14\n        s.atr=max(-d,0) if i==1 else (1-1/14)*s.atr+max(-d,0)/14\n        if i<14:\n            return 0\n        r=100-100/(1+s.flow/s.atr) if s.atr else (100 if s.flow else 50)\n        if not s.active and s.prev<30<=r:\n            s.active=True\n        elif s.active and r>=65:\n            s.active=False\n        s.prev=r\n        return int(s.active)\n\n\nclass Voleti_rsi_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        \n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "835ed79f3e771c605b17c37d1a0f5dc953698d1022ddbd59b0812010890071a5",
+          "directions": "b7e39a7a3d8d1ddd56950216b19968b1ddd248de3d26d3204628113ac060eb23"
+        },
+        "cycle": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "e561abeae45841107c5f5d30677ec5e476a7d6e68e83a96073fb40ba851f619b",
+          "directions": "4a5c16a06f92cd0f769299656fe45991cc27b55431364c7d2faad62bd70321c3"
+        },
+        "shock": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "e38bf8c622be6cb8b10046ef925fdbd6d4337dbfa9b1f28d71e095817bb79f74",
+          "directions": "7d72d6bb046f3739847fbced982555a2c206a43ec7dcf6498c7f6bf9612d069b"
+        }
+      }
+    }
+  ]
+}

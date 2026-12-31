@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 593,
-    "validated": 474,
+    "total": 603,
+    "validated": 484,
     "noTrades": 67,
     "excluded": 52
   },
@@ -3960,6 +3960,24 @@
       "commit": "f3d0c8e733b0da114c3c858892fdf11eb8e14fad",
       "license": "MIT",
       "scope": "wrgdevs · WRG daily signals"
+    },
+    {
+      "repository": "https://github.com/bmonagan/backtester",
+      "commit": "ba5156ec58f8d240af7b09b476fa8493171228d3",
+      "license": "MIT",
+      "scope": "Bernard Monagan · Monagan daily signals"
+    },
+    {
+      "repository": "https://github.com/giahuygiahuy271105-create/Quant_Trading",
+      "commit": "8200239660835496ef6db0a02680ef64ec262e45",
+      "license": "MIT",
+      "scope": "Bui Gia Huy · HuyQuant daily signals"
+    },
+    {
+      "repository": "https://github.com/voletivinay532-cell/stock-trend-lab",
+      "commit": "b21f8f39a8018792574d1a8227aa8085256df82b",
+      "license": "MIT",
+      "scope": "Vinay Voleti · Voleti daily signals"
     }
   ],
   "chunks": [
@@ -4118,6 +4136,10 @@
     {
       "file": "opensource-strategies-039.json",
       "sha256": "64d5e8dc1e976384f6ae888a79336849a397d7a518cefb1f127f4e844f6fb622"
+    },
+    {
+      "file": "opensource-strategies-040.json",
+      "sha256": "d3d95a8d7e9c89af4fcee3604e35a70e7e93c1bf5b3c71ce563a1c3c14a4e02d"
     }
   ]
 }
