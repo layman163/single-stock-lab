@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "a86d537b39658aa2",
+      "title": "QuantTools · 双向偏离与中性区",
+      "entry": "QuantTools_mean_reversion",
+      "path": "src/quant_tools/backtest/strategies_advanced.py",
+      "sourceUrl": "https://github.com/scaso01/quant-tools/blob/3f5c11358e542fb216d20da1b8e618db9031e6d9/src/quant_tools/backtest/strategies_advanced.py",
+      "framework": "QuantTools",
+      "license": "MIT",
+      "note": "20日样本标准分低于−2做多，高于2做空，绝对值小于0.5归零，极低方差保持原方向。方向映射为多一股、空仓或空一股。 原版收盘收益按仓位变化扣0.1%，标准化研究回放按次开市价、每边0.05%，不复现原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Sean Caso",
+      "sourceSha256": "efa4a988751cd84fe593b95b1e3b45f09251ed15cb7f056c34017950ebff4cdf",
+      "sourceFiles": {
+        "src/quant_tools/backtest/strategies_advanced.py": "efa4a988751cd84fe593b95b1e3b45f09251ed15cb7f056c34017950ebff4cdf",
+        "src/quant_tools/backtest/engine.py": "4ef7d3cf3a1bfb318d52c68fe75f9578aa27ff98e75b55ad99e1258960763a6b",
+        "LICENSE": "fcf1a64b6c813f234da6a03f6565c73136d5b1cc97d42dd33560c34a5ea665c3",
+        "tests/test_strategies_advanced.py": "aec570ef37fb6f71c830f7a93bcacbc44a3a48503b786d6e89054f359af1b216"
+      },
+      "fingerprint": "55d70154e895b8c6b7f51d83abb0b50501d923f12cbf2de385cd422663153e99",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/scaso01/quant-tools/blob/3f5c11358e542fb216d20da1b8e618db9031e6d9/src/quant_tools/backtest/strategies_advanced.py\n# Modified for StockLab: mean_reversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Sean Caso\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i>=19:\n            avg=sum(C[-20:])/20\n            std=(sum((x-avg)**2 for x in C[-20:])/19)**.5\n            if std>=1e-12:\n                z=(c-avg)/std\n                if z<-2:\n                    s.side=1\n                elif z>2:\n                    s.side=-1\n                elif abs(z)<.5:\n                    s.side=0\n        return s.side\n\n\nclass QuantTools_mean_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 45,
+      "rejected": 0,
+      "shortBars": 232,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "29165fe199f9b585d6c7ede24495fd9ace332a554a942c3e92f4f0ad2c8cd961",
+          "directions": "023c19cbc14d851cb8a5d3a4ec72421f4e57c463510f595f85fc5045bd806834"
+        },
+        "cycle": {
+          "fills": 69,
+          "rejected": 0,
+          "sha256": "3d1816b5acc1307f2ee3a913faad8a0ec1dfd816635a375d5ba58de9df97a02a",
+          "directions": "bf1fa07bfe3b82517747163eed0976a455d63be02c94ba5767ee6b9b2aafaeae"
+        },
+        "shock": {
+          "fills": 61,
+          "rejected": 0,
+          "sha256": "ef58ed8178f6afd90ccd42de7c7ef6698411506a44cae290aab14fe037055954",
+          "directions": "5cc258d180bea0a9f107c89a9cd5b1d2f6535a79d870b9d3597c52a300e33dc9"
+        }
+      }
+    },
+    {
+      "id": "3f34a8320058ba44",
+      "title": "QuantTools · 放量收盘通道反手",
+      "entry": "QuantTools_breakout",
+      "path": "src/quant_tools/backtest/strategies_advanced.py",
+      "sourceUrl": "https://github.com/scaso01/quant-tools/blob/3f5c11358e542fb216d20da1b8e618db9031e6d9/src/quant_tools/backtest/strategies_advanced.py",
+      "framework": "QuantTools",
+      "license": "MIT",
+      "note": "收盘突破此前20日收盘极值时转向，前20日均量为正时须高于均量，否则不设量门槛。方向映射为多一股、空仓或空一股。 原版收盘收益按仓位变化扣0.1%，标准化研究回放按次开市价、每边0.05%，不复现原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Sean Caso",
+      "sourceSha256": "efa4a988751cd84fe593b95b1e3b45f09251ed15cb7f056c34017950ebff4cdf",
+      "sourceFiles": {
+        "src/quant_tools/backtest/strategies_advanced.py": "efa4a988751cd84fe593b95b1e3b45f09251ed15cb7f056c34017950ebff4cdf",
+        "src/quant_tools/backtest/engine.py": "4ef7d3cf3a1bfb318d52c68fe75f9578aa27ff98e75b55ad99e1258960763a6b",
+        "LICENSE": "fcf1a64b6c813f234da6a03f6565c73136d5b1cc97d42dd33560c34a5ea665c3",
+        "tests/test_strategies_advanced.py": "aec570ef37fb6f71c830f7a93bcacbc44a3a48503b786d6e89054f359af1b216"
+      },
+      "fingerprint": "9918c10957c185e2400d83069644ee947e3ba439dfa9f403366875c94b8e4337",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/scaso01/quant-tools/blob/3f5c11358e542fb216d20da1b8e618db9031e6d9/src/quant_tools/backtest/strategies_advanced.py\n# Modified for StockLab: breakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Sean Caso\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i>=20:\n            avg=sum(s.vols[-20:])/20\n            if avg<=0 or v>avg:\n                if c>max(C[-21:-1]):\n                    s.side=1\n                elif c<min(C[-21:-1]):\n                    s.side=-1\n        s.vols.append(v)\n        return s.side\n\n\nclass QuantTools_breakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 482,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "bf3c5f6225690f182636a640d61c99434d4092855a055bb1ccbd2df9c6297728",
+          "directions": "c7aae34587c3afb6f4f68860bb26ad2f2b055d80ad8d0c27e059cdc29739b264"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "896d4e7aefabbbe110c6d14e552343bb018fe624e911c059a6d2cf9df5bc51e7",
+          "directions": "54202774fb026461ff2f6ac52e67f972f3e1d3b31eee140d4faec7ed4d7adfcb"
+        },
+        "shock": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "9678b16e8b7a93b8d662fc50b52c9dec2131600ac24b9d6df2c3c3763fb3bdae",
+          "directions": "f0bf5e3766bb71059069c822d1ef04e1e6c59e86da107c11623aa479d1542543"
+        }
+      }
+    },
+    {
+      "id": "ad6da618d8a4a523",
+      "title": "QuantTools · 滞后一日波动预算",
+      "entry": "QuantTools_volatility_targeting",
+      "path": "src/quant_tools/backtest/strategies_advanced.py",
+      "sourceUrl": "https://github.com/scaso01/quant-tools/blob/3f5c11358e542fb216d20da1b8e618db9031e6d9/src/quant_tools/backtest/strategies_advanced.py",
+      "framework": "QuantTools",
+      "license": "MIT",
+      "note": "按截至昨日的20个简单收益样本标准差定仓，目标年化15%，上限100%。按收盘权益折整股，可能拒单。 原版收盘收益按仓位变化扣0.1%，标准化研究回放按次开市价、每边0.05%，不复现原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Sean Caso",
+      "sourceSha256": "efa4a988751cd84fe593b95b1e3b45f09251ed15cb7f056c34017950ebff4cdf",
+      "sourceFiles": {
+        "src/quant_tools/backtest/strategies_advanced.py": "efa4a988751cd84fe593b95b1e3b45f09251ed15cb7f056c34017950ebff4cdf",
+        "src/quant_tools/backtest/engine.py": "4ef7d3cf3a1bfb318d52c68fe75f9578aa27ff98e75b55ad99e1258960763a6b",
+        "LICENSE": "fcf1a64b6c813f234da6a03f6565c73136d5b1cc97d42dd33560c34a5ea665c3",
+        "tests/test_strategies_advanced.py": "aec570ef37fb6f71c830f7a93bcacbc44a3a48503b786d6e89054f359af1b216"
+      },
+      "fingerprint": "b16098734425bf0eaf9c4ddaedb75229a3b23252704cd4a4a06132f05536ce89",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/scaso01/quant-tools/blob/3f5c11358e542fb216d20da1b8e618db9031e6d9/src/quant_tools/backtest/strategies_advanced.py\n# Modified for StockLab: volatility_targeting, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Sean Caso\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<21:\n            return 0\n        r=[(C[j]-C[j-1])/C[j-1] for j in range(i-20,i)]\n        avg=sum(r)/20\n        std=(sum((x-avg)**2 for x in r)/19)**.5\n        return 1 if std<1e-12 else min(1,.15/(252**.5)/std)\n\n\nclass QuantTools_volatility_targeting(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=int(self.broker.getvalue()*w/c)-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 965,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 721,
+          "rejected": 0,
+          "sha256": "596dac0c1b90339a37c5be2c3e83fa22e16ffd7084969e90489b91894c9df3d1",
+          "directions": "3a51eafa47f7cfdd8ff835b9b434906b6c2aaead60a65c8661e384dd78e9ef25"
+        },
+        "cycle": {
+          "fills": 737,
+          "rejected": 0,
+          "sha256": "737ba3ca389fb047e45141680f2109755433f25991535eebaf01889f0370ed45",
+          "directions": "d35ad1c42f48ab13fdcb909c80bfe0faca2780aef798bbd901ae19b1c02bb6a2"
+        },
+        "shock": {
+          "fills": 685,
+          "rejected": 0,
+          "sha256": "8d9c5a4131cea6de0404917fe22d7d6f2270299a988b840dd3c0fcb1e76650e5",
+          "directions": "2988fc63eeafc013e892c5d184f4b06ca0b187399b7bf43fd4c49e8509271443"
+        }
+      }
+    }
+  ]
+}

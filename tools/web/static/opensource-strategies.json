@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 572,
-    "validated": 453,
+    "total": 575,
+    "validated": 456,
     "noTrades": 67,
     "excluded": 52
   },
@@ -3918,6 +3918,12 @@
       "commit": "d3116ae320a240136b2c1be2f75d1ccb8dbd14a3",
       "license": "MIT",
       "scope": "Carlos del Río Tarque · EwmaVT daily signals"
+    },
+    {
+      "repository": "https://github.com/scaso01/quant-tools",
+      "commit": "3f5c11358e542fb216d20da1b8e618db9031e6d9",
+      "license": "MIT",
+      "scope": "Sean Caso · QuantTools daily signals"
     }
   ],
   "chunks": [
@@ -4060,6 +4066,10 @@
     {
       "file": "opensource-strategies-035.json",
       "sha256": "1d04bfcd90c952b5466d21e614015092490d02995e81f634fd68c4163830bf52"
+    },
+    {
+      "file": "opensource-strategies-036.json",
+      "sha256": "0cb7d9da18d8eb3646be917486c3674f008e72a28258af866e4a6a99549af85c"
     }
   ]
 }
