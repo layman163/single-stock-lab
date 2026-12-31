@@ -85,3 +85,25 @@ class ShardedCatalogTests(unittest.TestCase):
     def test_comment_only_differences_are_not_new_rules(self):
         self.assertEqual(oss_catalog.rule_key("x = 1 # author"), oss_catalog.rule_key("x=1"))
         self.assertNotEqual(oss_catalog.rule_key("x = a < b"), oss_catalog.rule_key("x = a > b"))
+
+    def test_second_round_evidence(self):
+        rows = [row for row in oss_catalog.load()["entries"] if "sourceSha256" in row]
+        self.assertGreaterEqual(len(rows), 14)
+        directions = set()
+        for row in rows:
+            self.assertRegex(row["sourceSha256"], r"^[0-9a-f]{64}$")
+            self.assertEqual(row["status"], "validated")
+            traces = row["prefixChecks"]
+            self.assertEqual(set(traces), {"trend", "cycle", "shock"})
+            self.assertGreater(sum(t["fills"] for t in traces.values()), 0)
+            for t in traces.values():
+                for key in ("directions", "sha256"):
+                    self.assertRegex(t[key], r"^[0-9a-f]{64}$")
+            path = tuple(traces[m]["directions"] for m in ("trend", "cycle", "shock"))
+            self.assertNotIn(path, directions)
+            directions.add(path)
+            if row["framework"] == "Pine":
+                self.assertIn("Mozilla Public License 2.0", row["code"])
+                self.assertIn("©", row["code"])
+            elif row["framework"] == "vn.py":
+                self.assertIn("Permission is hereby granted", row["code"])

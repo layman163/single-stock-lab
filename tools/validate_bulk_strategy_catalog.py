@@ -82,6 +82,10 @@ def verify_again(row):
         verified.get("params"),
     ) != expected:
         raise ValueError(f"Studio replay failed for {row['entry']}: {verified['reason']}")
+    if row.get("sourceSha256"):
+        from verify_causal_ports import check_prefix
+
+        verified["prefixChecks"] = check_prefix(verified)
     return verified
 
 
@@ -139,6 +143,12 @@ def publish(results, root, workers):
         return
     with ThreadPoolExecutor(max_workers=workers) as pool:
         additions = list(pool.map(verify_again, additions))
+    from verify_causal_ports import check_distinct
+
+    seen = set()
+    for row in [*catalog["entries"], *additions]:
+        if row.get("sourceSha256"):
+            check_distinct(row, row["prefixChecks"], seen)
     chunks = list(manifest.get("chunks", []))
     next_index = max((int(s["file"][-8:-5]) for s in chunks), default=0) + 1
 

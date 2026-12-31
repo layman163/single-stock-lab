@@ -1,0 +1,565 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "919e478613d4c5d2",
+      "title": "Dual ATR trailing crossover",
+      "entry": "Pine_cj3MJWNz",
+      "path": "assets/strategy/bit-exact/atr_trailing_stop_strategy_by_ceyhun_cj3MJWNz.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/atr_trailing_stop_strategy_by_ceyhun_cj3MJWNz.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "两条递归跟踪线按5根ATR的0.5倍与10根ATR的3倍更新，交叉时反向。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © ceyhun\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/atr_trailing_stop_strategy_by_ceyhun_cj3MJWNz.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_cj3MJWNz(bt.Strategy):\n    def __init__(self):\n        self.ranges = []\n        self.atr = {}\n        self.trails = {}\n        self.diff = None\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        d = self.data\n        h,l,c = d.high[0],d.low[0],d.close[0]\n        tr = h-l if len(self)==1 else max(h,d.close[-1])-min(l,d.close[-1])\n        self.ranges = (self.ranges+[tr])[-10:]\n        for n,m in ((5,.5),(10,3)):\n            if len(self)<n:\n                continue\n            if n not in self.atr:\n                self.atr[n] = sum(self.ranges)/n\n            else:\n                self.atr[n] += (tr-self.atr[n])/n\n            distance = self.atr[n]*m\n            old = self.trails.get(n,0)\n            if c>old and d.close[-1]>old:\n                self.trails[n] = max(old,c-distance)\n            elif c<old and d.close[-1]<old:\n                self.trails[n] = min(old,c+distance)\n            else:\n                self.trails[n] = c-distance if c>old else c+distance\n        if len(self)>=10:\n            diff = self.trails[5]-self.trails[10]\n            if self.diff is not None:\n                if diff>0 and self.diff<=0:\n                    self.target(1)\n                elif diff<0 and self.diff>=0:\n                    self.target(-1)\n            self.diff = diff\n",
+      "fingerprint": "d10f9ddd48b51ab9ca50759edcb032ba61a1032d7131bcde22bf71aed70a625e",
+      "sourceSha256": "f545b311b3b4564790c5124299b14d322739d83ea5cbc23a751755b9eff59e6e",
+      "fills": 39,
+      "rejected": 0,
+      "shortBars": 516,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "dcc4c51dcc0a3bb0594e88f0deda24db9578f0885a3cdfd37856a7a822ce0582",
+          "directions": "3d7b194ad72af1e525dae223069136bf280be922ef0366ffe170dc7834ce7f80"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "107b473743bb19a4f122f9b12ac0f4c95934c3cee414b89798fd3515838474b7",
+          "directions": "3999a8e6346607428b76b3dab8272b9bb591dc3fbaa280e549e3fa1f249278de"
+        },
+        "shock": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "639634fb979c5d5e03973c76a0b22a3c56b7c16a477a5b883526ebd765de7a1f",
+          "directions": "55e1b3524998f00c43e488f88430821efde9eaad35343a543cb2d22646f3d670"
+        }
+      }
+    },
+    {
+      "id": "2b1d3ed33275b89d",
+      "title": "CMO histogram rotation",
+      "entry": "Pine_MNBZqC72",
+      "path": "assets/strategy/bit-exact/chande_momentum_oscillator_cmo_buy_sell_strategy_tradedots_MNBZqC72.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/chande_momentum_oscillator_cmo_buy_sell_strategy_tradedots_MNBZqC72.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "9根CMO的9根EMA越过±40且同侧柱缩短时反向，反侧阈值平仓。保留两个独立冷却计数。目标仓位80%。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © tradedots\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/chande_momentum_oscillator_cmo_buy_sell_strategy_tradedots_MNBZqC72.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_MNBZqC72(bt.Strategy):\n    def __init__(self):\n        self.signal = self.hist = None\n        self.buy_count = self.sell_count = 5\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_percent(target=0.8 * direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        if len(self)<10:\n            return\n        c = self.data.close\n        changes = [c[-i]-c[-i-1] for i in range(9)]\n        total = sum(abs(x) for x in changes)\n        if not total:\n            self.hist = None\n            return\n        cmo = 100*sum(changes)/total\n        if self.signal is None:\n            self.signal = cmo\n        else:\n            self.signal += (cmo-self.signal)/5\n        prev,self.hist = self.hist,cmo-self.signal\n        direction = None\n        if prev is not None and self.signal>40 and 0<self.hist<prev:\n            if self.sell_count>=5:\n                direction = -1\n                self.sell_count,self.buy_count = 0,5\n            else:\n                self.sell_count += 1\n        elif prev is not None and self.signal<-40 and prev<self.hist<=0:\n            if self.buy_count>=5:\n                direction = 1\n                self.buy_count,self.sell_count = 0,5\n            else:\n                self.buy_count += 1\n        if self.signal>40 and self.position.size>0:\n            self.buy_count = 5\n            if direction is None:\n                direction = 0\n        elif self.signal<-40 and self.position.size<0:\n            self.sell_count = 5\n            if direction is None:\n                direction = 0\n        if self.signal<40:\n            self.sell_count = 5\n        if self.signal>-40:\n            self.buy_count = 5\n        if direction is not None:\n            self.target(direction)\n",
+      "fingerprint": "95489e16f41515d44da5e472832942e907b4a9cf82cbf850cc86a5481ee9b5a0",
+      "sourceSha256": "78612aa1ed8a20086d06ff5220b8acef640560e5b6dfb4b02df6f2a974f481fc",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 550,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "73a3522108c3df4cbe70dd5e7b7c6b318db7a13d4986eb0873074d9c08db89ca",
+          "directions": "a2e158995588b12d9a486a3aefb52a68f08740d3fbd7241c000f24c8bf99de90"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "f82dce7c3f45a39440eee1423d45545e8e01a063263535ad21c25957197e5e33",
+          "directions": "b9dce1b5a640f426c22fd88366e0b345a19731c308220bf5b74635c72450cc25"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "1361ee0c5cd62ef554c2de6a4797126f7a0a94d5c48c0cf2d570eac0bf6379c5",
+          "directions": "64ee467786f06eab7d3a618c9125d913bbd435bbf69e25ff21e85c2d94fcc2fb"
+        }
+      }
+    },
+    {
+      "id": "a2430d628b43787b",
+      "title": "EMA slope trend follower",
+      "entry": "Pine_TKg40Ska",
+      "path": "assets/strategy/bit-exact/ema_slope_trend_follower_strategy_TKg40Ska.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/ema_slope_trend_follower_strategy_TKg40Ska.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "130根EMA变化率的9与21根平滑线决定方向，200根EMA过滤入场，反向交叉退出。目标仓位30%。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © lukescream\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/ema_slope_trend_follower_strategy_TKg40Ska.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_TKg40Ska(bt.Strategy):\n    def __init__(self):\n        self.base = self.trend = self.fast = self.slow = None\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_percent(target=0.3 * direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        c = self.data.close[0]\n        if self.base is None:\n            self.base = self.trend = c\n            return\n        old = self.base\n        self.base += 2*(c-old)/131\n        self.trend += 2*(c-self.trend)/201\n        slope = (self.base-old)/self.base\n        if self.fast is None:\n            self.fast = self.slow = slope\n            return\n        before = self.fast-self.slow\n        self.fast += 2*(slope-self.fast)/10\n        self.slow += 2*(slope-self.slow)/22\n        if self.fast>self.slow and c>self.trend:\n            self.target(1)\n        elif self.fast<self.slow and c<self.trend:\n            self.target(-1)\n        elif ((self.position.size>0 and self.fast<self.slow and before>=0) or\n              (self.position.size<0 and self.fast>self.slow and before<=0)):\n            self.target(0)\n",
+      "fingerprint": "5809b1edceeed6a5ac31160b1e73315095cc63a37c36970e4b35ffe4b10f2831",
+      "sourceSha256": "572b0890cd0a67217e0995663e73ed536482d241d17859b23aaa398f5bcebf98",
+      "fills": 35,
+      "rejected": 0,
+      "shortBars": 287,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "cb23e851e8121ffd482872d5a30ca515a452c62197134373c33d55f27b5ebd3d",
+          "directions": "76305feb15fb7a4788faf54f6ee05f3ca01cdb8beaa71ffef4762b3ce342bc42"
+        },
+        "cycle": {
+          "fills": 53,
+          "rejected": 0,
+          "sha256": "f6eb8d2a527be7e805d076447bffab319d8a83a4571305a0c3c568c0ca52ff20",
+          "directions": "ec5f73d21f73f3dd6e94f68d35bde28b6e168052b3ee26b60fd98a50648cb9f9"
+        },
+        "shock": {
+          "fills": 36,
+          "rejected": 0,
+          "sha256": "4d2e1d12416ea34f56c7d6a3cb366da4b46ed3079496c55c62e2cc46cdc672a2",
+          "directions": "8d3eb912c2ad78a5f00a7cf461c0397e3d2052a7c00c25fcd65949a77ceeed06"
+        }
+      }
+    },
+    {
+      "id": "f646c40e7afc7553",
+      "title": "Fractal breakout",
+      "entry": "Pine_Mwu4JMaQ",
+      "path": "assets/strategy/bit-exact/fractal_breakout_strategy_Mwu4JMaQ.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/fractal_breakout_strategy_Mwu4JMaQ.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "收盘确认两根之前的高低分形，允许左侧平台，突破倒数第二个已确认分形时反向。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © ceyhun\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/fractal_breakout_strategy_Mwu4JMaQ.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_Mwu4JMaQ(bt.Strategy):\n    def __init__(self):\n        self.events = {1: [], -1: []}\n        self.previous = {}\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        if len(self) < 5:\n            return\n        for sign,line in ((1,self.data.high),(-1,self.data.low)):\n            pivot = sign*line[-2]\n            right = max(sign*line[0],sign*line[-1]) < pivot\n            if right and any(sign*line[-j] < pivot and sign*line[-j-1] < pivot\n                             and all(sign*line[-k] <= pivot for k in range(3,j))\n                             for j in range(3,min(8,len(self)-1))):\n                self.events[sign] = (self.events[sign]+[pivot])[-2:]\n            if len(self.events[sign]) == 2:\n                level = self.events[sign][0]\n                if (sign in self.previous and sign*self.data.close[-1] <= self.previous[sign]\n                        and sign*self.data.close[0] > level):\n                    self.target(sign)\n                self.previous[sign] = level\n",
+      "fingerprint": "078d9c8c06aaf273037fe48fc900a9a828302a58770d6c5e94cf18e0ea54c8bd",
+      "sourceSha256": "cc380f9db956b39a02d207a75776f92029805dd59f38b901e6278780364c1a47",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 486,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "b18e6c80056d6eb1b021658370d89401ac24d0007032fe18f21acf2ee5bf9eb6",
+          "directions": "daae70ebd89452629976d4c08f1cb440f31e21e4a51924347e407ce800e4180a"
+        },
+        "cycle": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "d3cad0b006acb52d7ae2727047d480355cea6a8badb0e5d984b8f4eefd45933c",
+          "directions": "ea688eab46db7db867fd39d6d74802d5bd0e38fa16db4482178ee13b20915633"
+        },
+        "shock": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "f28780980cf6f4e5e22e4fd5eb209f782d59df878e3834915fc1e08e3fc1e753",
+          "directions": "d966b1a83bdcad674ebfce5cff00845ff4629473bec1ecb8a62ae87c3bfd74c0"
+        }
+      }
+    },
+    {
+      "id": "9e5fc1b25760daeb",
+      "title": "Kaufman adaptive extremes",
+      "entry": "Pine_rm6K3yV6",
+      "path": "assets/strategy/bit-exact/kaufman_adaptive_moving_average_kama_strategy_tradedots_rm6K3yV6.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/kaufman_adaptive_moving_average_kama_strategy_tradedots_rm6K3yV6.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "按10根效率比、5与50根平滑常数递推KAMA。突破此前10个有效值的上限做多，下限平仓。目标仓位80%。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © tradedots\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/kaufman_adaptive_moving_average_kama_strategy_tradedots_rm6K3yV6.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_rm6K3yV6(bt.Strategy):\n    def __init__(self):\n        self.kama = None\n        self.recent = []\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_percent(target=0.8 * direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        c = self.data.close\n        previous = self.kama\n        if previous is None:\n            self.kama = c[0]\n        elif len(self)<11:\n            self.kama = None\n        else:\n            path = sum(abs(c[-i]-c[-i-1]) for i in range(10))\n            if path:\n                er = abs(c[0]-c[-10])/path\n                sc = (er*(2/6-2/51)+2/51)**2\n                self.kama = previous+sc*(c[0]-previous)\n            else:\n                self.kama = None\n        if self.kama is not None:\n            if len(self.recent)==10:\n                if self.kama>max(self.recent):\n                    self.target(1)\n                elif self.kama<min(self.recent):\n                    self.target(0)\n            self.recent = (self.recent+[self.kama])[-10:]\n",
+      "fingerprint": "85ea1a9989750a18cc792002a2586ec3e92fd1a361629bfff2bb525159ac3c84",
+      "sourceSha256": "d4106e7df1c40164fc18291466d77bfdabbade86eca7a3d12a111f231c876d1d",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "64b2efafa1e2a0000786f250a9735cd261c9efb00dd8f37ddcb97077c0f0252b",
+          "directions": "e98b37a6b9338fe54c3b2ab70bdb86aa3ca10e4f05f5128dbd9b8ab9610f5bdd"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "e23938d8f7fb27167fa3c6d6d52521e925b999b1b2d85272a2dbcaa55dc98c60",
+          "directions": "d1865d49558839710edb7d6a3df68f47553fa2116640da4178531efd57004284"
+        },
+        "shock": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "ae663329416209c319424fa303dcb5b3917b06e0b4c54c6c0453e527b3c1fe16",
+          "directions": "32cd449964da550759c1ad8a65248ea3627fc2120ec69ac52188ae8d4b9f8927"
+        }
+      }
+    },
+    {
+      "id": "549ef315a383cf15",
+      "title": "Price and volume breakout",
+      "entry": "Pine_jc2hs2qK",
+      "path": "assets/strategy/bit-exact/price_and_volume_breakout_buy_strategy_tradedots_jc2hs2qK.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/price_and_volume_breakout_buy_strategy_tradedots_jc2hs2qK.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "收盘价与成交量同时突破此前60根最高值且高于200根均线做多。最近五个收盘价均低于当前均线才退出。目标仓位70%。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © tradedots\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/price_and_volume_breakout_buy_strategy_tradedots_jc2hs2qK.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_jc2hs2qK(bt.Strategy):\n    def __init__(self):\n        pass\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_percent(target=0.7 * direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        if len(self)<200:\n            return\n        d = self.data\n        mean = sum(d.close.get(size=200))/200\n        if (d.close[0]>max(d.high.get(ago=-1,size=60)) and\n                d.volume[0]>max(d.volume.get(ago=-1,size=60)) and d.close[0]>mean):\n            self.target(1)\n        elif max(d.close.get(size=5))<mean:\n            self.target(0)\n",
+      "fingerprint": "56a987fe1ea9bb1533856df77ec8da9f3eeb9a2c5fed6e131f86c1cb0cc67bd5",
+      "sourceSha256": "8480a3084c7b06cba87360e1126ebef7a91d7b60dda1af79ae0dc575f82f0b65",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "36fba24c3eb7eeea43cced1f2299c0df751fbc49c684cf66dda6e7fea097103a",
+          "directions": "0ba403739133603b78acc55fd27cce38b0e922a84a29cf4e379dc88d2fb67f08"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "5411b925b5b48bd5",
+      "title": "SuperTrend reversal",
+      "entry": "Pine_P5Gu6F8k",
+      "path": "assets/strategy/bit-exact/supertrend_strategy_P5Gu6F8k.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/supertrend_strategy_P5Gu6F8k.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "按中间价与3倍10根ATR递推上下轨，收盘穿越上一根有效轨道并翻转趋势后反向。保留原日期窗口。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © KivancOzbilgic\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/supertrend_strategy_P5Gu6F8k.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_P5Gu6F8k(bt.Strategy):\n    def __init__(self):\n        self.ranges = []\n        self.atr = self.lower = self.upper = None\n        self.direction = 1\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        d = self.data\n        h,l,c = d.high[0],d.low[0],d.close[0]\n        tr = h-l if len(self)==1 else max(h,d.close[-1])-min(l,d.close[-1])\n        if self.atr is None:\n            self.ranges.append(tr)\n            if len(self)<10:\n                return\n            self.atr = sum(self.ranges)/10\n        else:\n            self.atr += (tr-self.atr)/10\n        lo,hi = (h+l)/2-3*self.atr,(h+l)/2+3*self.atr\n        old_lo = lo if self.lower is None else self.lower\n        old_hi = hi if self.upper is None else self.upper\n        self.lower = max(lo,old_lo) if d.close[-1]>old_lo else lo\n        self.upper = min(hi,old_hi) if d.close[-1]<old_hi else hi\n        before = self.direction\n        if before==-1 and c>old_hi:\n            self.direction = 1\n        elif before==1 and c<old_lo:\n            self.direction = -1\n        if before!=self.direction and '2018-09-01'<=d.datetime.date(0).isoformat()<='9999-01-01':\n            self.target(self.direction)\n",
+      "fingerprint": "13a589a7eba5197ecaeee21c10d989f52d30e3024870b14e8a848382e2c2ef23",
+      "sourceSha256": "7e343cf8b46cb5aab4eb84ee28dcd76c1af2e2af8461dec02271b6a89133c00a",
+      "fills": 39,
+      "rejected": 0,
+      "shortBars": 527,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "4ce6c725440b6c17e99aaf21bd431d7893012004076429ca792b28c5f0a8776a",
+          "directions": "ec12a07fb32dbca903efa14d6ac952d95a4fce070fa3995419a5e590e6ff41d7"
+        },
+        "cycle": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "b31100270076e0b4242cd7193f59b26d42ee394a07c0be082904b5f3b796653b",
+          "directions": "764af5f93c518cfdc7965d53e5a0c02a3f0a4515751ccf42abb5001b1f9fb9bb"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "46408f9d433bb0d0f4346ffd3aeb61e56ef6182639b75f52dbad6a08a88825c0",
+          "directions": "c806a2d7aa1bf20e057db9d6d2d78564d9046ff9b354f0909921a3d9557406c4"
+        }
+      }
+    },
+    {
+      "id": "9a241d19acd18d64",
+      "title": "Turtle System",
+      "entry": "Pine_6TnqZSoe",
+      "path": "assets/strategy/bit-exact/turtle_trend_trading_system_racer8_6TnqZSoe.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/turtle_trend_trading_system_racer8_6TnqZSoe.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "突破前55根高低点反向开仓，持仓中由前20根的反侧极值平仓。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © racer8\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/turtle_trend_trading_system_racer8_6TnqZSoe.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_6TnqZSoe(bt.Strategy):\n    def __init__(self):\n        pass\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        d = self.data\n        if len(self) < 2:\n            return\n        def prior(line, n):\n            return line.get(ago=-1, size=min(n,len(self)-1))\n        if d.close[0] > max(prior(d.high,55)):\n            self.target(1)\n        elif d.close[0] < min(prior(d.low,55)):\n            self.target(-1)\n        elif self.position.size > 0 and d.low[0] < min(prior(d.low,20)):\n            self.target(0)\n        elif self.position.size < 0 and d.high[0] > max(prior(d.high,20)):\n            self.target(0)\n",
+      "fingerprint": "81289bf12bbc78aa6d4e8d5b698908ab9b670bfb51861c2cb8b9d23a643577ae",
+      "sourceSha256": "0aac4987435561b688115b42b414a74fe327e76a6fd5978b8951c8cb7555a9a5",
+      "fills": 23,
+      "rejected": 0,
+      "shortBars": 367,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "689bf0aa1a1733c64990401fd074e38f0fa3bc32296f28f94f1d77e6939959d0",
+          "directions": "b10280376fab4f1fb925b43dbf54982753c53e6b2aa3cdc8ba84914f330cdc3b"
+        },
+        "cycle": {
+          "fills": 36,
+          "rejected": 0,
+          "sha256": "467c3b46e4c7a0d9f89bcee97196524abf0afce53d65dccf991ea40edf92d332",
+          "directions": "509cbf5da6fd8a8fec5b770c4c9dbd411be70bd75c45ebbc7046c331bbe8a965"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "115f402eeb355c4590ced7d014d6ceb9ff4b77f3f236f27e85ccdce7be3db292",
+          "directions": "e292c774a2fca666b6fab28f57bacee166a52cb45635ab6f68095c08f6fc85da"
+        }
+      }
+    },
+    {
+      "id": "aaf6487f940da04b",
+      "title": "Keltner stochastic MACD",
+      "entry": "Pine_YotdMm0M",
+      "path": "assets/strategy/verified/scalping_trading_system_bot_crypto_and_stocks_YotdMm0M.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/verified/scalping_trading_system_bot_crypto_and_stocks_YotdMm0M.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "低价均线与通道内收盘价过滤，结合10根随机指标及低价MACD柱的方向，多空反转。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © exlux99\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/verified/scalping_trading_system_bot_crypto_and_stocks_YotdMm0M.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_YotdMm0M(bt.Strategy):\n    def __init__(self):\n        self.ema = {}\n        self.ranges = []\n        self.atr = None\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        d = self.data\n        low,high,c = d.low[0],d.high[0],d.close[0]\n        def ema(n,x):\n            prev = self.ema.get(n,x)\n            self.ema[n] = prev+2*(x-prev)/(n+1)\n            return self.ema[n]\n        trend = ema(200,low)\n        macd = ema(4,low)-ema(34,low)\n        hist = macd-ema(5,macd)\n        tr = high-low if len(self)==1 else max(high,d.close[-1])-min(low,d.close[-1])\n        if self.atr is None:\n            self.ranges.append(tr)\n            if len(self.ranges)==14:\n                self.atr = sum(self.ranges)/14\n        else:\n            self.atr += (tr-self.atr)/14\n        if len(self)<25:\n            return\n        ma = sum(d.low.get(size=25))/25\n        mid = sum(d.low.get(size=10))/10\n        lo,hi = min(d.low.get(size=10)),max(d.high.get(size=10))\n        if hi==lo or abs(c-mid)>=2*self.atr:\n            return\n        k = 100*(c-lo)/(hi-lo)\n        if c>ma and hist<0 and k<50 and c>trend:\n            self.target(1)\n        elif c<ma and hist>0 and k>50 and c<trend:\n            self.target(-1)\n",
+      "fingerprint": "02033da19ba14c8d11dfd9b590cca118b33bfb5900f324d81749f082de612e91",
+      "sourceSha256": "9e6bb85b4b88fa298b47dfff3dc611c4292bba29adb392f44c9568a25afb90fe",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 372,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "f589a971a3855a69bba3ae0c49c964c1c285526fbd1a66061b759a664f7df8f0",
+          "directions": "87bd4689a69e7beb1f9200c29bac057bf133ec9c622eb777081316d541d7ed14"
+        },
+        "cycle": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "dd58750be8be0882ac3c093d576826ab86aa5c10ac0738dfe42b77d5883f8240",
+          "directions": "5cb41e5ecb8a9fe6ccc7bc10faf110c541dc57295587d9e78c5aa41efd176513"
+        },
+        "shock": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "7f41f1178c5b66aef5387fc6e1d7eb8bdf25c0f4134fc5e52f76c578644bf86e",
+          "directions": "d05349af3ddd0db4eac1bb6bddd2942a65cc984755477694e4c08e5617013572"
+        }
+      }
+    },
+    {
+      "id": "a4a499465020d6a0",
+      "title": "High and low channel reversal",
+      "entry": "Pine_1SMJivyk",
+      "path": "assets/strategy/bit-exact/highest_high_and_lowest_low_channel_strategy_1SMJivyk.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/highest_high_and_lowest_low_channel_strategy_1SMJivyk.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "收盘越过此前20根最高价或最低价时翻转并维持方向，默认禁用反向交易开关。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © ceyhun\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/highest_high_and_lowest_low_channel_strategy_1SMJivyk.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_1SMJivyk(bt.Strategy):\n    def __init__(self):\n        self.side = 0\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        if len(self)<2:\n            return\n        d = self.data\n        size = min(20,len(self)-1)\n        if d.close[0]>max(d.high.get(ago=-1,size=size)):\n            self.side = 1\n        elif d.close[0]<min(d.low.get(ago=-1,size=size)):\n            self.side = -1\n        if self.side:\n            self.target(self.side)\n",
+      "fingerprint": "afe9012cca15fff9df6bafe2ad97b761fb85f9319713944a1593de8a2a545576",
+      "sourceSha256": "d76d12471f5764ff051f7ff4253696b3f50063944783e5d3923b65caf614cc0f",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 484,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "cbd3a2ab223ddfb8ce47c3dc62a92badf8b7e0e8f81d36b6aa0002a96c976547",
+          "directions": "09d41771f5b47f6fc6a63f2a118298b60ebeaf4698061ed0d492db82a537e421"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "852d542bc65ef56877663d5e4116ad640b11e483c915a1e3f4c8990f675656d7",
+          "directions": "59d2fdf584c5504e00217d6b04dc2b7ce5b41ab5b2b87dda30f0554b53654733"
+        },
+        "shock": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "047c33a983ced906e96a02609ba00bd38ba9b08139f32b37724033c935e98e89",
+          "directions": "4f7e6bb03352c7111c8677ced7560ad7e2d9059ce0962667428667aacecfdf98"
+        }
+      }
+    },
+    {
+      "id": "d355cbf09385b1c2",
+      "title": "Coinrule dip below trend",
+      "entry": "Pine_Pm1WAtyI",
+      "path": "assets/strategy/bit-exact/optimized_rsi_strategy_buy_the_dips_by_coinrule_Pm1WAtyI.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/optimized_rsi_strategy_buy_the_dips_by_coinrule_Pm1WAtyI.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "2020年起收盘低于100根均线且14根RSI低于35时做多，RSI高于65时退出。目标仓位30%。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © Coinrule\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/optimized_rsi_strategy_buy_the_dips_by_coinrule_Pm1WAtyI.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_Pm1WAtyI(bt.Strategy):\n    def __init__(self):\n        self.rsi = bt.ind.RSI_Safe(self.data.close,period=14)\n        self.mean = bt.ind.SMA(self.data.close,period=100)\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_percent(target=0.3 * direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        if not '2020-01-01'<=self.data.datetime.date(0).isoformat()<='2112-01-01':\n            return\n        if len(self)>=100 and self.rsi[0]<35 and self.data.close[0]<self.mean[0]:\n            self.target(1)\n        elif len(self)>=15 and self.rsi[0]>65:\n            self.target(0)\n",
+      "fingerprint": "75508f0f01c7fed61ed02fe0de1b4f481dc4aaff6ae67b0cab750b616efb7d41",
+      "sourceSha256": "efcd9ae3b519dbfeb9a9ed61a7ceeddcfc68501debdf5ed68a80324f918bcbaa",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "b691025131f8e2121bc864ab307586e00971ab50d2ee0decaec94be21507d9f5",
+          "directions": "7d38e0303b22fdc3cdea4bfa38fb212e123f396115e2400bc7c8b293110bd06f"
+        },
+        "cycle": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "1ecb5da3b957c1473f487a53cc668050b1092048adc35f293310b7c42256baac",
+          "directions": "3e97320bd9c1462a30fab7e370b9118aee841ab9a0947dc2def1c6352b95c305"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "4fb09ec5999028e52601d9bc8bfc1421d5184cd47323af42e2f6c342496079e6",
+          "directions": "0782146517bf516a114501690d19fd1ac6931691180a64b5841ba2a3d0c3d194"
+        }
+      }
+    },
+    {
+      "id": "5819e2ee2757a289",
+      "title": "Pivot-weighted SuperTrend",
+      "entry": "Pine_DwdC6FT4",
+      "path": "assets/strategy/bit-exact/pivot_point_supertrend_backtest_DwdC6FT4.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/pivot_point_supertrend_backtest_DwdC6FT4.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "两根后确认枢轴，按2比1更新中心，以10根ATR三倍形成跟踪轨。穿越上一根轨道翻转，默认不开启半仓退出。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © LonesomeTheBlue\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/pivot_point_supertrend_backtest_DwdC6FT4.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_DwdC6FT4(bt.Strategy):\n    def __init__(self):\n        self.center = self.lower = self.upper = self.atr = None\n        self.ranges = []\n        self.side = 1\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        d = self.data\n        h,l,c = d.high,d.low,d.close\n        tr = h[0]-l[0] if len(self)==1 else max(h[0],c[-1])-min(l[0],c[-1])\n        if len(self)>=5:\n            point = None\n            if h[-2]>=max(h[-4],h[-3]) and h[-2]>max(h[-1],h[0]):\n                point = h[-2]\n            elif l[-2]<=min(l[-4],l[-3]) and l[-2]<min(l[-1],l[0]):\n                point = l[-2]\n            if point is not None:\n                self.center = point if self.center is None else (2*self.center+point)/3\n        if self.atr is None:\n            self.ranges.append(tr)\n            if len(self)<10:\n                return\n            self.atr = sum(self.ranges)/10\n        else:\n            self.atr += (tr-self.atr)/10\n        if self.center is None:\n            return\n        lo,hi = self.center-3*self.atr,self.center+3*self.atr\n        if self.lower is not None:\n            side = 1 if c[0]>self.upper else -1 if c[0]<self.lower else self.side\n            if side!=self.side:\n                self.target(side)\n                self.side = side\n            if c[-1]>self.lower:\n                lo = max(lo,self.lower)\n            if c[-1]<self.upper:\n                hi = min(hi,self.upper)\n        self.lower,self.upper = lo,hi\n",
+      "fingerprint": "605d0cb8372a91ae6539c2d30b80a44dfafa2290a8780aa98bcc113a50e710b4",
+      "sourceSha256": "55a1d3810720c5dd0d732821873cf33ecae5cc0f7ba4e919de840366786598c1",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 479,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "babc136684956db8a2dbd9a847d5bc58f8b5aca56e897785bc0cdf4a616f7e42",
+          "directions": "fab7a8fe5d82d08e2fe0510c62f6bebe3906a4a76229e2c005bf626071b37610"
+        },
+        "cycle": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "e78cddaebeefef987ffe72c2438f13e3295f2305bcd9e3c2e376579bf8bec1c5",
+          "directions": "8c36f3b2c7bb8fb8c1c1b445b91a282a686117fcbf01a42742b6a90f169ef7f8"
+        },
+        "shock": {
+          "fills": 18,
+          "rejected": 0,
+          "sha256": "ffa627e4861123b3bb0cc791cf9cc69d44af9f393b3dd71e5c55cebc8eb7d47a",
+          "directions": "d803bbeed9932843af4350e5a7e76d9e7c8e525b5b2d373d6782d7e0f694e529"
+        }
+      }
+    },
+    {
+      "id": "7b04e16a52dd413d",
+      "title": "MACD ReLoaded adaptive VAR",
+      "entry": "Pine_VO6DY8s1",
+      "path": "assets/strategy/verified/macd_reloaded_strategy_VO6DY8s1.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/verified/macd_reloaded_strategy_VO6DY8s1.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "三条自适应均线分别用各自输入的9根动量绝对比缩放，12与26根的差减去9根触发线，过零翻转。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © KivancOzbilgic\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/verified/macd_reloaded_strategy_VO6DY8s1.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_VO6DY8s1(bt.Strategy):\n    def __init__(self):\n        self.previous = {}\n        self.changes = {}\n        self.values = {}\n        self.hist = None\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        def adaptive(period,price):\n            change = price-self.previous.get(period,price)\n            self.previous[period] = price\n            window = (self.changes.get(period,[])+[change])[-9:]\n            self.changes[period] = window\n            total = sum(abs(x) for x in window)\n            factor = abs(sum(window))/total if total and len(window)==9 else 0\n            alpha = 2*factor/(period+1)\n            self.values[period] = alpha*price+(1-alpha)*self.values.get(period,0)\n            return self.values[period]\n        price = self.data.close[0]\n        spread = adaptive(12,price)-adaptive(26,price)\n        hist = spread-adaptive(9,spread)\n        if self.hist is not None:\n            if hist>0 and self.hist<=0:\n                self.target(1)\n            elif hist<0 and self.hist>=0:\n                self.target(-1)\n        self.hist = hist\n",
+      "fingerprint": "d8b1df3d3bef1f5a7e0b98fff2e54da340a7e891fb9fbc7f3ce9b2f8ebbafc1b",
+      "sourceSha256": "4c081b87fa03278d47e113ed684070600042e1449f4da1ba13d63f18a2d1ed18",
+      "fills": 26,
+      "rejected": 0,
+      "shortBars": 495,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "b7ad5ff9ddfa5ec97dbcc9364006fac6f7553e9342f99361e3e442ff35240959",
+          "directions": "ab3de7c31be70b85e5e5e109aee04feaec4dad8b45498f5ff60645b0318cad7e"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "4e2811d9da5784ff881afb492957080f5529e222b78551643195e265ff08ab1d",
+          "directions": "95472ad04867d099bdd722076bd40a14d4dc57fc463b8b0d5937962640e148b4"
+        },
+        "shock": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "3713852dbd8221d32cc85c834a42cd2376c7cbb11f6f68caa0267d79e3abf8eb",
+          "directions": "d8e3781dc0e53c0fc06ce340329b18823c743fafc2a0dcc48c934b5e2f3f0ac6"
+        }
+      }
+    },
+    {
+      "id": "6cf0c4732387465d",
+      "title": "vn.py · TurtleSignalStrategy",
+      "entry": "VN_TurtleSignalStrategy",
+      "path": "vnpy_ctastrategy/strategies/turtle_signal_strategy.py",
+      "sourceUrl": "https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/turtle_signal_strategy.py",
+      "framework": "vn.py",
+      "license": "MIT",
+      "note": "按原始信号移植为单股日线，使用最近 100 根日线、每次一股、逐日撤单重挂。按 Backtrader 成交规则及工作台费用计算，非原框架逐笔撮合。 空仓更新20根通道与ATR。双向每半个ATR分四级加仓，按最近成交价两倍ATR与10根反侧通道取较紧止损。同日多单触发顺序由Backtrader决定。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "ad8ed8bcfb4e69a4a5cd8db38bfde8981cb3660957ad537fc10d59b99887bffe",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/turtle_signal_strategy.py\n# Daily Backtrader adaptation. Original author: 用Python的交易员\n# The MIT License (MIT)\n#\n# Copyright (c) 2015-present, Xiaoyou Chen\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nimport talib\n\nclass VN_TurtleSignalStrategy(bt.Strategy):\n    def __init__(self):\n        self.pending = []\n\n    def next(self):\n        if len(self) < 100:\n            return\n        for order in self.pending:\n            if order.alive():\n                self.cancel(order)\n        self.pending = []\n        high, low, close = (np.array(line.get(size=100)) for line in\n                            (self.data.high, self.data.low, self.data.close))\n\n        size = self.position.size\n        if not size:\n            self.up,self.down = max(high[-20:]),min(low[-20:])\n            self.atr = talib.ATR(high,low,close,20)[-1]\n        for direction in (1,-1):\n            if size*direction < 0:\n                continue\n            base = self.up if direction>0 else self.down\n            submit = self.buy if direction>0 else self.sell\n            for unit in range(abs(int(size)),4):\n                level = base + direction * unit * self.atr * .5\n                self.pending.append(submit(size=1,price=level,exectype=bt.Order.Stop))\n        if size:\n            stop = (max(self.last_buy-2*self.atr,min(low[-10:])) if size>0\n                    else min(self.last_sell+2*self.atr,max(high[-10:])))\n            self.pending.append(self.close(price=stop,exectype=bt.Order.Stop))\n\n    def notify_order(self,order):\n        if order.status==order.Completed:\n            if order.isbuy():\n                self.last_buy = order.executed.price\n            else:\n                self.last_sell = order.executed.price\n",
+      "fingerprint": "b3c963d2fb9e0879629d84ab0cdba546d2cf75d27bade3b1bd50b8e638d8bb41",
+      "fills": 128,
+      "rejected": 0,
+      "shortBars": 360,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 66,
+          "rejected": 0,
+          "sha256": "9e7dfc16ca721149fa882b899ea96c6044d1ef641edb2ea49c9fa665fc637dbe",
+          "directions": "26754261949930a7a91e9c0d30285c724e0996c62ca0297badc47f0753f62c5a"
+        },
+        "cycle": {
+          "fills": 170,
+          "rejected": 0,
+          "sha256": "47bf7f33d574e9a0db1b4e02ee4bd2ddac016ac55c0d4163a745d3e2d24ea1c3",
+          "directions": "a1c8fdd3fc356c1ead7cc4df7ebdc61ad5fe75105240b7119bd97b0b086efc93"
+        },
+        "shock": {
+          "fills": 134,
+          "rejected": 0,
+          "sha256": "a55f81c978f8372c48f3376ab19f30711d857dbd74c1d5fb04c482ddb91ea3d2",
+          "directions": "f6df5c91dfb3f1bfdd17288aa19d46b8b7abf232bda69070f13dda1e5df641d5"
+        }
+      }
+    }
+  ]
+}

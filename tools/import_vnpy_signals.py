@@ -1,4 +1,4 @@
-"""Prepare three reviewed single-series vn.py daily ports without loading upstream code."""
+"""Prepare reviewed single-series vn.py daily ports without loading upstream code."""
 
 import argparse
 import hashlib
@@ -11,7 +11,34 @@ from import_community_catalog import entry, sha
 
 REPO = "https://github.com/vnpy/vnpy_ctastrategy"
 COMMIT = "da83e29f765fafd919ebb84f66c04614586d0d61"
+TURTLE = """
+        size = self.position.size
+        if not size:
+            self.up,self.down = max(high[-20:]),min(low[-20:])
+            self.atr = talib.ATR(high,low,close,20)[-1]
+        for direction in (1,-1):
+            if size*direction < 0:
+                continue
+            base = self.up if direction>0 else self.down
+            submit = self.buy if direction>0 else self.sell
+            for unit in range(abs(int(size)),4):
+                level = base + direction * unit * self.atr * .5
+                self.pending.append(submit(size=1,price=level,exectype=bt.Order.Stop))
+        if size:
+            stop = (max(self.last_buy-2*self.atr,min(low[-10:])) if size>0
+                    else min(self.last_sell+2*self.atr,max(high[-10:])))
+            self.pending.append(self.close(price=stop,exectype=bt.Order.Stop))
+
+    def notify_order(self,order):
+        if order.status==order.Completed:
+            if order.isbuy():
+                self.last_buy = order.executed.price
+            else:
+                self.last_sell = order.executed.price
+"""
+
 PORTS = {
+    "turtle_signal": ("TurtleSignalStrategy", TURTLE),
     "atr_rsi": (
         "AtrRsiStrategy",
         """
@@ -111,6 +138,12 @@ class {name}(bt.Strategy):
             stop = {stop}
             self.pending.append(self.close(price=stop, exectype=bt.Order.Stop))
 """
+        if stem == "turtle_signal":
+            code = code.split("        if not self.position:")[0] + TURTLE
+            row["sourceSha256"] = hashlib.sha256(source.encode()).hexdigest()
+            row["note"] += (
+                " 空仓更新20根通道与ATR。双向每半个ATR分四级加仓，按最近成交价两倍ATR与10根反侧通道取较紧止损。同日多单触发顺序由Backtrader决定。"
+            )
         row.update(code=code, fingerprint=hashlib.sha256(logic.encode()).hexdigest())
         rows.append(row)
     return dict(entries=rows)

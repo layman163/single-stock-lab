@@ -91,5 +91,50 @@ def bench(row):
         )
 
 
+def check_prefix(row):
+    traces = {}
+    for mode in ("trend", "cycle", "shock"):
+        full = run(row, market(mode, 768))
+        for size in (257, 513):
+            short = run(row, market(mode, size))
+            if short["equity"] != full["equity"][:size] or short["fills"] != [
+                fill for fill in full["fills"] if fill[0] < size
+            ]:
+                raise ValueError(f"{row['entry']} changed history at {mode}/{size}")
+        traces[mode] = {
+            "fills": len(full["fills"]),
+            "rejected": full["rejected"],
+            "sha256": digest(full),
+            "directions": digest([(f[0], f[1] > 0) for f in full["fills"]]),
+        }
+    return traces
+
+
+def check_distinct(row, results, seen):
+    path = tuple(results[m]["directions"] for m in ("trend", "cycle", "shock"))
+    if path in seen or not any(t["fills"] for t in results.values()):
+        raise ValueError(f"Indistinguishable or inactive on probes: {row['entry']}")
+    if "prefixChecks" in row and row["prefixChecks"] != results:
+        raise ValueError(f"Published trace differs for {row['entry']}")
+    seen.add(path)
+
+
+def verify(rows):
+    from concurrent.futures import ThreadPoolExecutor
+
+    seen = set()
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for row, results in zip(rows, pool.map(check_prefix, rows)):
+            check_distinct(row, results, seen)
+            print(
+                json.dumps({"id": row["id"], "entry": row["entry"], "checks": results}), flush=True
+            )
+
+
 if __name__ == "__main__":
-    bench(next(r for r in oss_catalog.load()["entries"] if r["id"] == BIN_ID))
+    if len(sys.argv) == 1:
+        bench(next(r for r in oss_catalog.load()["entries"] if r["id"] == BIN_ID))
+    elif sys.argv[1:] == ["--published"]:
+        verify([r for r in oss_catalog.load()["entries"] if r.get("sourceSha256")])
+    else:
+        verify([json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines()])
