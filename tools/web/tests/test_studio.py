@@ -233,3 +233,78 @@ class Own(bt.Strategy):
             run_csv(
                 "class Early(bt.Strategy):\n    def __init__(self):\n        self.x=self.data.close[0]\n"
             )
+
+
+@unittest.skipUnless(studio.local_available(), "requires isolated Backtrader")
+class ReversalTests(unittest.TestCase):
+    def replay(self, opening, buy):
+        rows = BARS.splitlines()
+        bars = [rows[0]]
+        for i, price in enumerate((100, 100, opening, 125)):
+            bars.append(f"AB,2024-03-0{i + 4},{price},{price},{price},{price},20,1,0,")
+        code = f"""import backtrader as bt
+class Flip(bt.Strategy):
+    def next(self):
+        if len(self)==1: self.sell(size=5)
+        if len(self)==2: self.buy(size={buy})
+"""
+        return studio.handle(
+            {
+                "action": "run",
+                "code": code,
+                "entry": "Flip",
+                "cash": 1000,
+                "fee": 0.05,
+                "years": 0,
+                "source": "csv",
+                "prices": "\n".join(bars),
+            }
+        )
+
+    def test_only_cover_executes_before_margin(self):
+        for opening in (120, 400):
+            with self.subTest(opening=opening):
+                r = self.replay(opening, 14)
+                net = 1499.75 - 5 * opening * 1.0005
+                self.assertEqual(
+                    r["fills"],
+                    [[1, -5, 100, 0.25, "Market"], [2, 5, opening, 5 * opening * 0.0005, "Market"]],
+                )
+                self.assertEqual(r["equity"], [1000, 999.75, round(net, 6), round(net, 6)])
+                self.assertEqual((r["rejected"], r["cancelled"], r["shortBars"]), (1, 0, 1))
+
+    def test_completed_reversal_and_rejection_before_execution(self):
+        done = self.replay(100, 14)
+        self.assertEqual(done["fills"], [[1, -5, 100, 0.25, "Market"], [2, 14, 100, 0.7, "Market"]])
+        self.assertEqual(done["rejected"], 0)
+        self.assertEqual(done["equity"][-1], 1224.05)
+        refused = self.replay(120, 15)
+        self.assertEqual(refused["fills"], [[1, -5, 100, 0.25, "Market"]])
+        self.assertEqual((refused["rejected"], refused["shortBars"]), (1, 3))
+        self.assertEqual(refused["equity"][-1], 874.75)
+
+    def test_studio_metrics_count_cover_in_both_versions(self):
+        import evaluation
+
+        plan = {"source": "demo", "capital": 100000, "stake": 1}
+        bars, _, prices, _ = evaluation.load_data(plan, "DEMO", False)
+        code = """import backtrader as bt
+class Flip(bt.Strategy):
+    def next(self):
+        if len(self)==1: self.sell(size=1000)
+        if len(self)==2: self.buy(size=2920)
+"""
+        strategy = {"entry": "Flip", "modules": {}, "params": {}, "code": code}
+        for version in (False, True):
+            metrics, _ = evaluation.studio_case(
+                strategy, {**plan, "v2": version}, prices, bars, "base"
+            )
+            self.assertEqual(
+                (metrics["fills"], metrics["rejected"], metrics["short_bars"]), (2, 1, 1)
+            )
+            end = 100000 + 1000 * (50.60 - 51.67) - 1000 * (50.60 + 51.67) * 0.0005
+            avg = (
+                100000 + (100000 + 1000 * (50.60 - 51.365) - 25.30) + (len(bars) - 2) * end
+            ) / len(bars)
+            self.assertAlmostEqual(metrics["turnover"], 1000 * (50.60 + 51.67) / avg)
+            self.assertAlmostEqual(metrics["ret"], end / 100000 - 1)

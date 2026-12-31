@@ -20,6 +20,21 @@ DATA = oss_catalog.load(CATALOG.parent)
 
 
 class CatalogTests(unittest.TestCase):
+    def check_demo_fills(self, row, result):
+        if row["id"] == "99d6c54687edb6a3":
+            # Round 35 archived completed orders only. The broker also
+            # covered this short before rejecting the new long leg.
+            self.assertEqual(row["fills"], 308)
+            self.assertEqual(len(result["fills"]), 309)
+            self.assertEqual(result["rows"][824][0], "2024-04-15")
+            self.assertEqual([f for f in result["fills"] if f[0] == 824],
+                             [[824, 625, 68.61, 21.440625, "Market"]])
+            self.assertEqual(result["rejected"], 160)
+            self.assertEqual(result["shortBars"], 452)
+            self.assertEqual(result["equity"][-1], 39464.2266)
+        else:
+            self.assertEqual(len(result["fills"]), row["fills"])
+
     def test_inventory_and_provenance(self):
         rows = DATA["entries"]
         self.assertEqual(DATA["schema"], 1)
@@ -91,7 +106,7 @@ class CatalogTests(unittest.TestCase):
                     response = conn.getresponse()
                     result = json.loads(response.read())
                     self.assertEqual(response.status, 200, result.get("error"))
-                    self.assertEqual(len(result["fills"]), row["fills"])
+                    self.check_demo_fills(row, result)
                     self.assertEqual(len(result["rows"]), row["bars"])
                 conn.close()
             finally:
@@ -171,7 +186,7 @@ assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://githu
                 self.assertIn(row["entry"], {x["name"] for x in inspected["classes"]})
                 result = studio.handle(dict(DATA["verification"], action="run",
                     code=row["code"], entry=row["entry"], params=row["params"]))
-                self.assertEqual(len(result["fills"]), row["fills"])
+                self.check_demo_fills(row, result)
                 self.assertEqual(len(result["rows"]), row["bars"])
 
     @unittest.skipUnless(studio.available(), "requires the isolated Studio runtime")
@@ -181,7 +196,7 @@ assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://githu
             with self.subTest(entry=entry):
                 result = studio.handle(dict(DATA["verification"], action="run",
                     code=row["code"], entry=entry, params=row["params"]))
-                self.assertEqual(len(result["fills"]), row["fills"])
+                self.check_demo_fills(row, result)
                 self.assertEqual(len(result["rows"]), row["bars"])
 
 

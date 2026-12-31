@@ -33,6 +33,42 @@ s.stdout.once("data", async (port) => {
       console.error(e.error().message);
       process.exitCode = 1;
     });
+    if (process.argv.includes("--partial-ledger")) {
+      await p.goto(url + "/studio?source=csv");
+      await p.waitForSelector(".CodeMirror");
+      const code = `import backtrader as bt
+class Flip(bt.Strategy):
+    def next(self):
+        if len(self)==1: self.sell(size=5)
+        if len(self)==2: self.buy(size=14)
+`;
+      await p.locator(".CodeMirror").first().evaluate((el, text) => el.CodeMirror.setValue(text), code);
+      await p.click("#inspect");
+      await p.waitForFunction(() => document.querySelector("#entry").value === "Flip");
+      await p.selectOption("#source", "csv");
+      await p.fill("#cash", "1000");
+      await p.fill("#fee", "0.05");
+      for (const open of [120, 100]) {
+        const csv = ["Symbol,Date,Open,High,Low,Close,Volume,Split,Dividend,PayDate",
+          ...[100,100,open,125].map((v,i) => `AB,2024-03-0${4+i},${v},${v},${v},${v},20,1,0,`)].join("\n");
+        await p.setInputFiles("#csv", { name: "flip.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+        const reply = p.waitForResponse(r => r.url().endsWith("/api/studio") && r.request().postDataJSON().action === "run");
+        await p.click("#run");
+        const response = await reply;
+        assert.equal(response.status(), 200);
+        const result = await response.json();
+        const gap = open === 120;
+        assert.deepEqual(result.fills, [[1,-5,100,0.25,"Market"], [2,gap ? 5 : 14,open,gap ? 0.30 : 0.70,"Market"]]);
+        assert.equal(result.rejected, Number(gap));
+        assert.equal(result.equity.at(-1), gap ? 899.45 : 1224.05);
+        await p.waitForFunction(n => document.querySelector("#trades tr:nth-child(2) td:nth-child(3)")?.textContent === String(n), gap ? 5 : 14);
+        assert.equal(await p.innerText("#count"), "2");
+        assert.match(await p.innerText("#metrics"), gap ? /0\.55/ : /0\.95/);
+        assert.equal((await p.innerText("#warn")).includes("1 笔订单被拒绝"), gap);
+        console.log(open, result.fills, result.rejected, result.equity.at(-1));
+      }
+      return;
+    }
     await p.goto(url);
     await p.click("#libTab");
     await p.click('[data-cat="开源策略"]');

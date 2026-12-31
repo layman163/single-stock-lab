@@ -341,6 +341,37 @@ class RemoteTests(unittest.TestCase):
         self.assertGreater(result["fills"], 0)
         detail = self.post({"action": "detail", "id": job, "uid": old["uid"]})
         self.assertEqual(detail["plan"]["strategies"][0]["dependencies"], old["dependencies"])
+        # The second close passes the cash check. The next open covers
+        # the short, but leaves insufficient cash to open the long leg.
+        flip = self.post(
+            {
+                **SAVE,
+                "legacy": "gap-reversal",
+                "title": "gap reversal",
+                "code": """import backtrader as bt
+class Buy(bt.Strategy):
+    def next(self):
+        if len(self)==1: self.sell(size=1000)
+        if len(self)==2: self.buy(size=2920)
+""",
+                "remoteConsent": consent("save"),
+            }
+        )
+        key = self.post(
+            dict(action="start", selection=[flip], remoteConsent=consent("start"), **CFG)
+        )["id"]
+        state = self.stopped(key)
+        self.assertEqual(state["state"], "complete")
+        detail = self.post({"action": "detail", "id": key, "uid": flip["uid"]})
+        self.assertEqual(detail["executor"], execution.TARGET)
+        base = next(
+            r["metrics"]
+            for r in detail["rows"]
+            if r["window"] == "full" and r["scenario"] == "base"
+        )
+        self.assertEqual((base["fills"], base["rejected"], base["short_bars"]), (2, 1, 1))
+        self.assertEqual(base["prefix_audit"], "consistent")
+        self.assertEqual(state["summaries"][0]["fills"], 2)
         if os.environ.get("STOCKLAB_TEST_REMOTE_UI") == "1":
             subprocess.run(
                 ["node", WEB.parent / "verify_hub_remote.cjs"],

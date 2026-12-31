@@ -293,8 +293,10 @@ def run(job, info, tree):
             self.short += int(self.strategy.position.size < 0)
 
         def notify_order(self, order):
-            if order.status == order.Completed:
-                v = order.executed
+            # Each notification owns only its pending execution bits. A reversal
+            # can close the short (Partial) before Margin rejects the long leg.
+            # The cumulative totals on the latter would count the cover twice.
+            for v in order.executed.iterpending():
                 self.fills.append(
                     [
                         by_date[bt.num2date(v.dt).date().isoformat()],
@@ -306,7 +308,7 @@ def run(job, info, tree):
                 )
                 if len(self.fills) > 20000:
                     raise Invalid("成交超过 20,000 笔，请缩短区间。")
-            elif order.status in (order.Rejected, order.Margin):
+            if order.status in (order.Rejected, order.Margin):
                 self.rejected += 1
             elif order.status in (order.Expired, order.Canceled):
                 self.cancelled += 1

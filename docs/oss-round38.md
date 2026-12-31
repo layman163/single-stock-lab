@@ -18,7 +18,7 @@
 
 再检查两档演示的空翻多条件。利差平滑在折算拆股的 1 万演示触及该条件，低波动分位在未折算拆股的原始数据压力检查中触及，亦暂缓。后者在正常折算的演示中没有触发。最终保留 13 条重新生成、重新发布验证。[回归测试](../tools/web/tests/test_daily38.py) 读取 Studio 折算后的行情，独立算两档演示的成交、拒单、最低权益，检查该缺口条件。任意其他行情仍可能触发，已在所有多空条目的风险提示披露。
 
-## 成交 / 拒单
+## 已发布 13 条 · 成交 / 拒单
 
 三种探针各以 10 万初资回放。链接直达原类。
 
@@ -26,21 +26,28 @@
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Finlib_VThreeBarReversal](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/three_bar_reversal.py#L18-L66) | 400/13 | 556/65 | 253/38 | 305/36 | 165/90 |
 | [Finlib_VDojiReversal](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/doji_reversal.py#L21-L82) | 46/11 | 36/16 | 34/12 | 14/14 | 28/13 |
-| [Finlib_VGapAndGo](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/gap_and_go.py#L23-L79) | 299/166 | 263/205 | 266/113 | 245/125 | 159/71 |
 | [Finlib_VVolumeSpike](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/volume_spike.py#L23-L78) | 90/38 | 62/59 | 159/55 | 142/55 | 155/51 |
 | [Finlib_VBollingerBreakout](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/bollinger_breakout.py#L21-L65) | 80/12 | 49/34 | 67/49 | 89/52 | 98/39 |
 | [Finlib_VRSIOverbought](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/rsi_overbought.py#L33-L74) | 280/15 | 320/97 | 236/21 | 140/48 | 70/108 |
-| [Finlib_VLowVolAnomaly](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/academic/low_vol_anomaly.py#L31-L98) | 416/12 | 374/175 | 230/82 | 229/121 | 184/19 |
 | [Finlib_VPostEarningsDrift](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/academic/post_earnings_drift.py#L32-L112) | 0/0 | 0/0 | 20/0 | 24/31 | 185/66 |
-| [Finlib_VCarryTrade](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/academic/carry_trade.py#L32-L103) | 327/4 | 335/324 | 420/59 | 494/0 | 492/0 |
 | [Finlib_VPowerLawTail](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/power_law_tail.py#L75-L151) | 1/0 | 2/6 | 2/0 | 2/7 | 511/0 |
 | [Finlib_VOrnsteinUhlenbeck](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/ornstein_uhlenbeck.py#L77-L168) | 0/0 | 0/0 | 0/0 | 11/8 | 3/32 |
-| [Finlib_VHurstExponent](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/hurst_exponent.py#L82-L160) | 392/24 | 445/127 | 361/238 | 379/31 | 289/174 |
 | [OrchDaily_AHeikinAshi](https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L392-L421) | 62/30 | 14/367 | 6/187 | 25/211 | 43/103 |
 | [OrchDaily_ADonchian](https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L424-L443) | 14/7 | 12/246 | 8/140 | 49/24 | 27/18 |
 | [OrchDaily_AKeltner](https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L524-L553) | 15/0 | 14/103 | 14/14 | 15/328 | 18/125 |
 | [OrchDaily_AInsideBar](https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L556-L576) | 28/3 | 27/148 | 21/123 | 47/73 | 29/113 |
 | [OrchDaily_ADualMomentum](https://github.com/arnavryie/orch-trading/blob/7013c56fc3a27165aae03edd4956b04bb4965fd0/engine/backtest.py#L579-L604) | 14/3 | 14/43 | 13/15 | 23/41 | 6/149 |
+
+## 暂缓 4 条 · 不计入目录或汇总
+
+以下是当时的初筛数据。演示列沿用修复前只列整单完成的 Studio 记录，三探针列为按整单拒绝假设推演的旧独立账本，遇到部分平空时两者均不完整。保留原数供追溯，实际新旧隔离回放见[部分成交核验](studio-partial-ledger.md)。
+
+| 原文件 | 1 万演示 | 10 万演示 | 趋势 | 周期 | 冲击 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Finlib_VGapAndGo](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/retail/gap_and_go.py#L23-L79) | 299/166 | 263/205 | 266/113 | 245/125 | 159/71 |
+| [Finlib_VLowVolAnomaly](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/academic/low_vol_anomaly.py#L31-L98) | 416/12 | 374/175 | 230/82 | 229/121 | 184/19 |
+| [Finlib_VCarryTrade](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/academic/carry_trade.py#L32-L103) | 327/4 | 335/324 | 420/59 | 494/0 | 492/0 |
+| [Finlib_VHurstExponent](https://github.com/vc-tr/finlib/blob/50727aa7e103a2b01831bedcda87e816c2ddc4eb/forecast/src/strategies/econophysics/hurst_exponent.py#L82-L160) | 392/24 | 445/127 | 361/238 | 379/31 | 289/174 |
 
 ## 验证证据
 
