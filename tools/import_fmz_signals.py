@@ -425,10 +425,32 @@ PERSISTENT = {
 }
 
 
+HISTORY = {
+    "KPL波动跟踪策略KPL-Swing-Trading-Strategy.md": (
+        "KPLSwing",
+        "按前一突破事件选取20日高低通道，收盘穿越切换方向",
+    ),
+    "动量与资金流量叉路兑现策略Momentum-and-Money-Flow-Crossroad-Cashing-Strategy.md": (
+        "StochasticCMF",
+        "20日随机指标与3日均线交叉，按10日资金流比率分别过滤开平仓",
+    ),
+    "RSI敢死队融合策略RSI-Daredevil-Squadron-Fusion-Strategy.md": (
+        "RSICloudDivergence",
+        "RSI确认枢轴背离并按云带与EMA200过滤，原多空平仓均用上穿",
+    ),
+    "基于移动平均线背离策略Moving-Average-Divergence-Strategy.md": (
+        "WMADivergence",
+        "14日加权均线枢轴与价格常规或隐藏背离，右侧五根确认后交易，原日期函数恒真",
+    ),
+}
+
+
 def collect(root: Path):
     require(sha(root) == COMMIT, "Unexpected FMZ revision")
     rows = []
-    for path, (name, note) in (REVIEWED | STATEFUL | DAILY | FUNCTIONS | PERSISTENT).items():
+    for path, (name, note) in (
+        REVIEWED | STATEFUL | DAILY | FUNCTIONS | PERSISTENT | HISTORY
+    ).items():
         raw = subprocess.check_output(
             ["git", "-C", str(root), "cat-file", "blob", COMMIT + ":" + path]
         )
@@ -459,7 +481,9 @@ def collect(root: Path):
             render(
                 source,
                 row,
-                stateful="persistent"
+                stateful="history"
+                if path in HISTORY
+                else "persistent"
                 if path in PERSISTENT
                 else "functions"
                 if path in FUNCTIONS

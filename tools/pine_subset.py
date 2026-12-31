@@ -259,6 +259,11 @@ def render(source, row, *, stateful=False):
 
             STATE_TEMPLATE = PERSISTENT_TEMPLATE
             parse = persistent
+        if stateful == "history":
+            from pine_persistent import HISTORY_TEMPLATE, persistent
+
+            STATE_TEMPLATE = HISTORY_TEMPLATE
+            parse = persistent
         orders, percent, states, layers, quantity, bracket = parse(source)
         if type(percent) is int:
             require(0 < percent < 100 and layers == 1, "Equity fraction")

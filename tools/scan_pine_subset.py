@@ -141,7 +141,10 @@ if __name__ == "__main__":
     mode.add_argument("--daily", action="store_true")
     mode.add_argument("--functions", type=Path, metavar="ARCHIVE")
     mode.add_argument("--persistent", type=Path, metavar="ARCHIVE")
+    mode.add_argument("--history", type=Path, metavar="ARCHIVE")
     args = parser.parse_args()
+    if args.history:
+        args.persistent = args.history
     if args.persistent:
         args.functions = args.persistent
     if args.functions:
@@ -156,6 +159,8 @@ if __name__ == "__main__":
         if args.functions:
             selected = fmz.PERSISTENT if args.persistent else fmz.FUNCTIONS
             paths = archive.PERSISTENT if args.persistent else archive.REVIEWED
+            if args.history:
+                selected, paths = fmz.HISTORY, {}
             entries.extend(
                 r for r in archive.collect(args.functions)["entries"] if r["path"] in paths
             )
@@ -198,6 +203,8 @@ if __name__ == "__main__":
                     path in (archive.PERSISTENT if args.persistent else archive.REVIEWED),
                 )
             )
+    if args.history:
+        rows = [(*r[:4], r[4] or r[5], r[1] in fmz.HISTORY) for r in rows]
     args.output.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf8")
     if args.daily:
         print("group total previous previous_published current either new_reviewed")

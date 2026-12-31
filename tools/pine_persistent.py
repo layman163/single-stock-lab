@@ -70,6 +70,42 @@ def expand(lines):
     return out
 
 
+def history_lines(lines):
+    """Join boolean continuations and lower a bounded two-series rolling sum."""
+    merged = []
+    for line in lines:
+        if merged and re.search(r"\s(?:or|and)$", merged[-1]) and line.startswith(" "):
+            require(
+                not re.search(r"[:=]|strategy\.", line.replace("<=", "<").replace(">=", ">")),
+                "Boolean continuation",
+            )
+            merged[-1] += " " + line.strip()
+        else:
+            merged.append(line)
+    for i, line in enumerate(merged):
+        m = re.fullmatch(r"for i = 0 to (\w+) - 1", line)
+        if not m or i < 2 or i + 2 >= len(merged):
+            continue
+        sums = []
+        for j in (1, 2):
+            match = re.fullmatch(r"    (\w+) := \1 \+ (\w+)\[i\]", merged[i + j])
+            require(match and merged[i + j - 3] == match[1] + " = 0.0", "Rolling sum reset")
+            sums.append((match[1], match[2]))
+        targets = {a for a, b in sums}
+        require(
+            len(targets) == 2
+            and not targets.intersection([m[1], *(b for a, b in sums)])
+            and (i + 3 == len(merged) or not merged[i + 3].startswith(" ")),
+            "Independent rolling sums",
+        )
+        return (
+            merged[: i - 2]
+            + [a + " = math.sum(" + b + "," + m[1] + ")" for a, b in sums]
+            + merged[i + 3 :]
+        )
+    return merged
+
+
 def persistent(source):
     require(not re.search(r"\b(_slot\w*|_hold|_reset|_store|varip)\b", source), "Reserved state")
     versions = re.findall(r"//@version=(\d+)", source)
@@ -78,7 +114,7 @@ def persistent(source):
     lines = [l for l in lines if l]
     # Third-party function definitions cannot silently strip a strategy declaration.
     require(not any("strategy." in l and "=>" in l for l in lines), "Embedded order")
-    lines = expand(lines)
+    lines = expand(history_lines(lines))
     names = []
     out = ["//@version=" + versions[0]]
     # A non-var accumulator resets before its first write each day.
@@ -117,6 +153,15 @@ def persistent(source):
                 super().__init__(states)
 
             def period(self, n, minimum=1):
+                if (
+                    isinstance(n, ast.Call)
+                    and ast.unparse(n.func) == "math.max"
+                    and len(n.args) == 2
+                    and not n.keywords
+                ):
+                    length = max(self.period(arg, 0) for arg in n.args)
+                    require(length >= minimum, "Static period")
+                    return length
                 if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub)):
                     x, y = self.period(n.left, 0), self.period(n.right, 0)
                     v = x + y if isinstance(n.op, ast.Add) else x - y
@@ -144,6 +189,11 @@ def persistent(source):
                 if isinstance(n, ast.Call) and not n.keywords:
                     f = ast.unparse(n.func).removeprefix("ta.")
                     a = n.args
+                    if f == "valuewhen" and len(a) == 3 and ast.unparse(a[2]) == "1":
+                        # At each event take yesterday's latest event value. This
+                        # also handles adjacent hits and an absent first event.
+                        event, source = map(self.expr, a[:2])
+                        return (f, event, ("lag", (f, event, source), 1))
                     if f in ("highestbars", "lowestbars", "mfi", "vwma") and len(a) == 2:
                         return (f, self.expr(a[0]), self.period(a[1]))
                     if f == "tsi" and len(a) == 3:
@@ -256,4 +306,11 @@ PERSISTENT_TEMPLATE = FUNCTION_TEMPLATE.replace(
                     down+=w[i]*v[i]
             return 100*up/(up+down) if down else 100
         if op=='missing':""",
+)
+
+# A confirmed pivot requires a full, defined oscillator window on both sides.
+# Keep the previously shipped adapter text byte-for-byte reproducible.
+HISTORY_TEMPLATE = PERSISTENT_TEMPLATE.replace(
+    "if len(h)<left+right+1:",
+    "if len(h)<left+right+1 or None in h[-left-right-1:]:",
 )
