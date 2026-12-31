@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>策略管理与评判 · Single Stock Lab</title
+  ><link rel="stylesheet" href="/hub.css" />
+  <script defer src="/dependencies.js"></script>
+<script defer src="/hub.js"></script>
+  <header>
+    <nav>
+      <a href="/">Single Stock Lab</a><b>策略管理</b
+      ><a href="/studio">策略编辑器</a><a href="/evaluation">V1 报告</a>
+    </nav>
+  </header>
+  <main>
+    <div class="line">
+      <h1>策略管理与评判 <small>V2</small></h1>
+      <button id="sync">同步私有库</button>
+    </div>
+    <section id="login">
+      <div class="line">
+        <input
+          type="password"
+          id="token"
+          placeholder="个人访问凭证"
+          autocomplete="off"
+          aria-label="个人访问凭证"
+        /><button id="connect">连接</button
+        ><span>已有部署登录会话可直接同步。凭证仅留在当前页面内存。</span>
+      </div>
+    </section>
+    <p id="msg" role="status"></p>
+    <div class="grid">
+      <section>
+        <div class="line">
+          <h2>全部策略</h2>
+          <span id="count"></span><button id="migrate">导入浏览器记录</button>
+        </div>
+        <div class="line">
+          <input
+            id="query"
+            placeholder="名称、标签、ID、来源"
+            type="search"
+            aria-label="搜索"
+          /><select id="source" aria-label="来源">
+            <option value="">所有来源</option>
+            <option value="native">原生</option>
+            <option value="oss">开源</option>
+            <option value="private">私有</option></select
+          ><select id="engine" aria-label="引擎">
+            <option value="">所有引擎</option>
+            <option value="native">原生</option>
+            <option value="studio">Studio</option>
+          </select>
+        </div>
+        <div class="line">
+          <button id="all">选中筛选结果</button><button id="clear">清空</button
+          ><b id="selected"></b>
+        </div>
+        <div id="list"></div>
+      </section>
+      <section>
+        <h2>批量评判</h2>
+        <label
+          >行情<select id="market">
+            <option value="demo">合成演示</option>
+            <option value="ticker">真实股票日线</option>
+          </select></label
+        >
+        <label id="tickers" hidden
+          >股票代码（最多 10 只）<input id="symbols" placeholder="AAPL, SPY"
+        /></label>
+        <div class="line">
+          <label>开始<input id="start" type="date" value="2021-01-04" /></label
+          ><label
+            >留出起点<input id="split" type="date" value="2023-01-01" /></label
+          ><label>结束<input id="end" type="date" value="2024-12-31" /></label>
+        </div>
+        <div class="line">
+          <label
+            >初始资金<input id="capital" type="number" value="100000" /></label
+          ><label
+            >Studio 默认股数<input id="stake" type="number" value="1"
+          /></label>
+        </div>
+        <label
+          ><input type="checkbox" id="rolling" />两年滚动，每年移动一次</label
+        >
+        <h3>评分权重 · 合计 100%</h3>
+        <div id="weights"></div>
+        <p>
+          按策略逐条落盘，最多 1024
+          条。停止后保留完整策略结果，恢复时从未完成项开始。仅在同一引擎内排名。
+        </p>
+        <button class="primary" id="run">开始评判</button
+        ><button id="cancel" disabled>暂停</button
+        ><button id="resume" disabled>恢复</button>
+        <p id="progress" role="status"></p>
+        <progress id="bar" max="1" value="0"></progress>
+        <label>最近批次<select id="history"></select></label
+        ><button id="load">打开批次</button>
+      </section>
+    </div>
+    <section id="results" hidden>
+      <h2>评判结果</h2>
+      <p id="meta"></p>
+      <div class="line">
+        <select id="ranking" aria-label="排名引擎">
+          <option value="native">原生 · 含股息</option>
+          <option value="studio">Studio · 价格收益</option></select
+        ><label
+          >最低成交<input
+            type="number"
+            id="minTrades"
+            min="0"
+            value="0" /></label
+        ><label
+          >最大回撤上限 %<input
+            type="number"
+            id="maxDD"
+            min="0"
+            value="100" /></label
+        ><label
+          >最低年化超额 %<input
+            type="number"
+            id="floor"
+            placeholder="不限" /></label
+        ><label><input id="eligible" type="checkbox" />仅可评分</label>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>策略 · 明细</th>
+              <th>评分</th>
+              <th>年化</th>
+              <th>基准年化</th>
+              <th>年化超额</th>
+              <th>最大回撤</th>
+              <th>Sortino</th>
+              <th>Calmar</th>
+              <th>恢复交易日</th>
+              <th>留出超额</th>
+              <th>滚动胜率</th>
+              <th>滚动离散</th>
+              <th>成本冲击</th>
+              <th>成交</th>
+              <th>拒单</th>
+              <th>失败</th>
+            </tr>
+          </thead>
+          <tbody id="scores"></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <details>
+        <summary>研究口径与限制</summary>
+        <p>
+          同引擎买入持有为基准。年化按首末日期实际天数和每年 365.2425
+          天复合计算，年化超额为两者年化之差。Sortino 使用零目标收益和每年 252
+          个交易日，Calmar
+          为年化除以最大回撤绝对值。恢复期从最大回撤谷底到前高。多股票指标取中位数，成交、拒单与错误显示总数。缺失值显示
+          —。
+        </p>
+        <p>
+          前一日可见的基准 20 日收益高于 3%、低于 −3%
+          或居中，分别标记上涨、下跌、横盘。留出段独立重跑，不保证从未经研究。滚动超额显示总体标准差，重叠窗口不能当作独立样本。单边手续费从
+          5 升至 25
+          基点，成本冲击按同情景相对基准的超额差计算。仅原生支持延迟一天，额外滑点压力不可用。私有代码可能自行设置费用，需人工复核。前缀检查不能证明无未来数据。V1
+          不补算新增指标。
+        </p>
+      </details>
+    </section>
+  </main>
+  <dialog id="editor">
+    <div class="line">
+      <h2 id="title"></h2>
+      <button id="dismiss">关闭</button>
+    </div>
+    <p id="info"></p>
+    <div id="fields"></div>
+    <p id="warning" role="alert"></p>
+  </dialog>
+</html>

@@ -3,14 +3,15 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>策略评判中心 · Single Stock Lab</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/evaluation.css">
+<script defer src="/dependencies.js"></script>
 <script defer src="/evaluation.js?v=oss-remote-20261231"></script></head>
 <body class="evaluation-page">
 <header class="topbar"><div class="wrap evaluation-nav">
 <a class="brand" href="/"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#087f72"/><path d="M9 25.5v-7m6 7V13m6 12.5V17m6 8.5V8.7" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>Single Stock Lab</a>
-<nav aria-label="主导航"><a class="nav-btn" href="/">回测工作台</a><a class="nav-btn" href="/#library">策略库</a><a class="nav-btn active" href="/evaluation" aria-current="page">策略评判</a><a class="nav-btn" href="/studio">策略编辑器</a></nav>
+<nav aria-label="主导航"><a class="nav-btn" href="/">回测工作台</a><a class="nav-btn" href="/strategies">策略管理 V2</a><a class="nav-btn active" href="/evaluation" aria-current="page">策略评判</a><a class="nav-btn" href="/studio">策略编辑器</a></nav>
 </div></header>
 <main class="wrap evaluation-main">
-<section class="evaluation-heading"><div><h1>策略评判中心</h1><p>以同一股票、同一期间的买入持有为基准，比较收益、风险与稳定性。</p></div><span class="eval-badge">研究回测 · 不执行交易</span></section>
+<section class="evaluation-heading"><div><h1>策略评判中心</h1><a href="/strategies">使用 V2 批量评判</a> · V1 历史报告缺少逐日曲线，新增指标不可用。<p>以同一股票、同一期间的买入持有为基准，比较收益、风险与稳定性。</p></div><span class="eval-badge">研究回测 · 不执行交易</span></section>
 <div class="evaluation-layout">
 <section class="panel eval-config"><h2>评判配置</h2>
 <form id="evaluationForm">

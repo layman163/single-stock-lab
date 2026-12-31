@@ -207,7 +207,7 @@ let active='',dirty=false,info=null,inspection=0,debounce,loading=false,pending=
 let years=3,lastRun=null,pinned=null,view='return',chart=null,page=0,busy=false;
 const query=new URLSearchParams(location.search);
 const storage='stocklab.studio.v1';
-let library=[];
+let library=[],frozenDependencies=null;
 try{
   const stored=JSON.parse(localStorage.getItem(storage)||'[]');
   if(Array.isArray(stored))library=stored;
@@ -225,6 +225,7 @@ function confirmChange(){
   return !dirty||confirm('当前代码或参数尚未保存，确定要替换吗？');
 }
 function loadCode(code,key,name,version=null,modified=false){
+  frozenDependencies=version?.frozen||null;
   loading=true;active=key;pending=version;info=null;
   cm.setValue(code);cm.clearHistory();cm.setCursor(0,0);
   $('file').textContent=name+'.py';dirty=modified;$('unsaved').hidden=!dirty;
@@ -399,7 +400,7 @@ function importOss(data){
     const id='strategy:'+name;
     if(current.has(id))continue;
     current.add(id);
-    records.push({name,kind:'strategy',id,versions:[{version:1,date:Date.now(),code:row.code,entry:row.entry,params:row.params||{},setup:captureSetup()}]});
+    records.push({name,kind:'strategy',id,versions:[{version:1,date:Date.now(),sourceUrl:row.sourceUrl,code:row.code,entry:row.entry,params:row.params||{},setup:captureSetup()}]});
   }
   if(!records.length)return toast('已导入全部可运行策略，不重复覆盖。');
   if(!confirm('导入 '+records.length+' 个开源策略到我的库？现有策略不被覆盖。'))return;
@@ -514,11 +515,15 @@ function save(){
       params=inputValues();
     }catch(err){problem.textContent=err.message;return;}
     const r={version:(old[0]?.version||0)+1,date:Date.now(),code:cm.getValue(),entry:$('entry').value,params};
-    if(mode.value==='strategy')r.setup=captureSetup();
+    if(mode.value==='strategy'){
+      r.setup=captureSetup();
+      try{r.frozen=StockLabDependencies.resolve(info.custom,library,frozenDependencies);}
+      catch(err){problem.textContent=err.message;return;}
+    }
     if(!storeLibrary([{name:tag,kind:mode.value,id,versions:[r,...old].slice(0,10)},...library.filter(k=>k.id!==id)])){
       problem.textContent='保存失败，请检查存储空间。';return;
     }
-    active=id;dirty=false;$('unsaved').hidden=true;$('file').textContent=tag+'.py';
+    frozenDependencies=r.frozen||null;active=id;dirty=false;$('unsaved').hidden=true;$('file').textContent=tag+'.py';
     $('modal').close();drawShelf();toast('已保存 '+tag+' · v'+r.version);
   };
   b.append(form);if(name.required)name.select();
@@ -641,7 +646,7 @@ async function inspect(){
 }
 cm.on('change',()=>{
   if(loading)return;
-  markDirty();pending=null;resetCheck();statusText('正在等待输入…');debounce=setTimeout(inspect,550);
+  frozenDependencies=null;markDirty();pending=null;resetCheck();statusText('正在等待输入…');debounce=setTimeout(inspect,550);
 });
 $('inspect').onclick=inspect;
 function selectRange(n){
@@ -728,14 +733,10 @@ async function run(e){
   if(!info||busy||!$('entry').value)return;
   if(document.querySelector('.expanded'))expand();
   const ticket=inspection;
-  const modules={},entry=$('entry').value,code=cm.getValue();
+  const entry=$('entry').value,code=cm.getValue();
   $('error').hidden=true;highlight();
   try{
-    for(const name of info.custom){
-      const record=library.find(x=>x.kind==='indicator'&&x.name===name);
-      if(!record)throw new Error('请先将 '+name+' 保存到指标库，或直接在代码中定义。');
-      modules[name]=record.versions[0].code;
-    }
+    const {modules}=StockLabDependencies.resolve(info.custom,library,frozenDependencies);
     const job={action:'run',code,entry,params:inputValues(),modules,
       source:$('source').value,ticker:$('ticker').value.trim().toUpperCase(),years:Math.max(0,years),
       cash:Number($('cash').value),fee:Number($('fee').value),stake:Number($('stake').value)};

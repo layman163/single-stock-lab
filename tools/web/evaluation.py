@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from threading import Event, Lock, Thread
 
+import evaluation_v2
 import intraday
 import bar_rules
 import technical
@@ -76,8 +77,8 @@ def windows(start, split, end, rolling):
     return result
 
 
-def validate(req):
-    public, sources = catalog()
+def validate(req, *, snapshot=None):
+    public, sources = snapshot if snapshot is not None else catalog()
     native_ids = {x["id"]: x["title"] for x in public["native"]}
     selected = req.get("strategies")
     if not isinstance(selected, list) or not 1 <= len(selected) <= 200:
@@ -249,7 +250,11 @@ def native_case(strategy, plan, bars, reference, scenario):
     def metrics(key):
         return curve_metrics([p.equity / 100 for p in books[key].path], plan["capital"],
                              results[key]["orders"], results[key]["turnover"])
-    return metrics(strategy["id"]), metrics("hold")
+    result = metrics(strategy["id"])
+    if plan.get("v2"):
+        evaluation_v2.enrich(result, [p.equity / 100 for p in books[strategy["id"]].path],
+                             [p.equity / 100 for p in books["hold"].path], labels, plan["capital"])
+    return result, metrics("hold")
 
 
 def studio_case(strategy, plan, prices, bars, scenario, *, audit=False):
@@ -263,6 +268,15 @@ def studio_case(strategy, plan, prices, bars, scenario, *, audit=False):
     units = math.floor(plan["capital"] / (price * (1 + SCENARIOS[scenario].fee_bp / 10000)))
     baseline_turnover = units * price / max(1, statistics.mean(baseline))
     result_metrics = curve_metrics(equity, plan["capital"], len(fills), turnover, result["rejected"], result["shortBars"])
+    if plan.get("v2"):
+        fee_rate = SCENARIOS[scenario].fee_bp / 10000
+        if any(not math.isclose(f[3], abs(f[1] * f[2]) * fee_rate, abs_tol=1e-7, rel_tol=1e-7)
+               for f in fills):
+            raise EvaluationError("实际成交手续费与指定费率不一致，成本压力不可用。")
+        labels = [b.day for b in bars]
+        if labels != [row[0] for row in result["rows"]]:
+            raise EvaluationError("Python 回放日期未对齐。")
+        evaluation_v2.enrich(result_metrics, equity, baseline, labels, plan["capital"])
     if audit:
         # Re-run on the exact normalized prefix, not a re-adjusted history.
         # End-of-series behavior on the final prefix bar is not compared.

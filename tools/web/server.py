@@ -37,6 +37,7 @@ import technical
 import studio
 import evaluation
 import oss_catalog
+import strategy_hub
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -45,6 +46,10 @@ RUNS = PROJECT / "runs" / "web"
 ASSETS = {
     "/": ("index.html", "text/html"),
     "/studio": ("studio.html", "text/html"),
+    "/strategies": ("hub.html", "text/html"),
+    "/dependencies.js": ("dependencies.js","application/javascript"),
+    "/hub.js": ("hub.js", "application/javascript"),
+    "/hub.css": ("hub.css", "text/css"),
     "/evaluation": ("evaluation.html", "text/html"),
     "/evaluation.js": ("evaluation.js", "application/javascript"),
     "/evaluation.css": ("evaluation.css", "text/css"),
@@ -387,7 +392,7 @@ class Handler(BaseHTTPRequestHandler):
         # Browser API requests and result downloads must stay local.
         if len(self.headers.get_all("Host", [])) != 1 or host not in hosts:
             return False
-        if self.command in ("GET", "HEAD") and self.path.partition("?")[0] in ("/", "/index.html", "/studio", "/evaluation"):
+        if self.command in ("GET", "HEAD") and self.path.partition("?")[0] in ("/", "/index.html", "/studio", "/evaluation", "/strategies"):
             return True
         return (not origin or origin == [f"http://{host}"]) and self.headers.get(
             "Sec-Fetch-Site"
@@ -488,8 +493,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.respond({"error": "仅允许本机同源访问。"}, 403)
         path = self.path.partition("?")[0]
-        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor", "/api/observations", "/api/features", "/api/studio", "/api/evaluation"):
+        if path not in ("/api/hub", "/api/run", "/api/validate", "/api/alpaca", "/api/monitor", "/api/observations", "/api/features", "/api/studio", "/api/evaluation"):
             return self.respond({"error": "接口不存在。"}, 404)
+        if path == "/api/hub" and (
+            self.path != path or hasattr(self.server, "pairing")
+            or self.headers.get_all("Origin") != [getattr(self.server,"hub_origin","http://" + self.headers["Host"])]
+            or self.headers.get_all("X-StockLab-Hub") != ["2"]
+        ):
+            return self.respond({"error": "策略管理仅接受同源请求。"}, 403)
         if path == "/api/evaluation" and (
             self.path != path or hasattr(self.server, "pairing")
             or self.headers.get_all("Origin") != ["http://" + self.headers["Host"]]
@@ -533,8 +544,10 @@ class Handler(BaseHTTPRequestHandler):
         ):
             return self.respond({"error": "请提供有效的请求长度。"}, 400)
         size = int(sizes[0])
-        if size > {"/api/alpaca": 4096, "/api/monitor": 65536, "/api/observations": 512,
+        if size > {"/api/hub": 512*1024, "/api/alpaca": 4096, "/api/monitor": 65536, "/api/observations": 512,
                    "/api/features": 1024, "/api/evaluation": 2*1024*1024}.get(path, MAX_BODY):
+            if path == "/api/hub":
+                return self.respond({"error":"请求超过 512 KiB。"},413)
             return self.respond({"error": "评判请求超过 2 MiB，请减少自存代码数量。" if path == "/api/evaluation"
                                  else "请求超过 16 MiB，请缩小 CSV 文件。"}, 413)
         slots = OBSERVATION_SLOTS if path in ("/api/observations","/api/features") else SLOTS
@@ -547,6 +560,18 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(obj, dict):
                 raise Invalid("请提供有效的参数。")
             library = getattr(self.server, "features", None)
+            if path == "/api/hub":
+                try:
+                    authenticate = getattr(self.server, "hub_auth", strategy_hub.identity)
+                    subject = authenticate(self.headers)
+                    root = getattr(self.server, "hub_root", os.environ.get("STOCKLAB_DATA_DIR") or HERE.parents[1] / "private")
+                    return self.respond(strategy_hub.dispatch(root, subject, obj))
+                except PermissionError:
+                    return self.respond({"error":"请先登录或提供个人访问凭证。"},401)
+                except (ValueError, minute_store.PeriodError) as exc:
+                    return self.respond({"error":str(exc)[:180]},400)
+                except Exception:
+                    return self.respond({"error":"无法访问私有策略库。"},500)
             if path == "/api/evaluation":
                 try:
                     return self.respond(evaluation.JOBS.action(obj))
