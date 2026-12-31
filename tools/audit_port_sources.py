@@ -26,6 +26,7 @@ import import_daily39 as daily39
 import import_daily42 as daily42
 import import_daily43 as daily43
 import import_daily44 as daily44
+import import_daily45 as daily45
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -92,7 +93,7 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
-    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily34.PROJECTS, *daily35.PROJECTS, daily36.OWNER, *daily37.PROJECTS, *daily38.PROJECTS, daily39.X, daily42.Q, daily43.OWNER, daily44.OWNER):
+    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily34.PROJECTS, *daily35.PROJECTS, daily36.OWNER, *daily37.PROJECTS, *daily38.PROJECTS, daily39.X, daily42.Q, daily43.OWNER, daily44.OWNER, daily45.OWNER):
         parser.add_argument(owner, type=Path)
     parser.add_argument("ampyfin", type=Path)
     a = parser.parse_args()
@@ -122,6 +123,7 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily42.importer(owner)) for owner in daily42.PROJECTS),
             *((getattr(a, owner), daily43.importer(owner)) for owner in daily43.PROJECTS),
             *((getattr(a, owner), daily44.importer(owner)) for owner in daily44.PROJECTS),
+            *((getattr(a, owner), daily45.importer(owner)) for owner in daily45.PROJECTS),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),

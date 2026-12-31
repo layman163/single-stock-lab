@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 834,
-    "validated": 683,
-    "noTrades": 99,
+    "total": 843,
+    "validated": 691,
+    "noTrades": 100,
     "excluded": 52
   },
   "verification": {
@@ -4056,6 +4056,12 @@
       "commit": "19c49e186681201bd5efc6616d0bda997f9b904b",
       "license": "MIT",
       "scope": "Devin Liang · single-symbol daily target weights"
+    },
+    {
+      "repository": "https://github.com/mangalvinayak13-vin/Backtest-lab",
+      "commit": "4c60b846914cbfd0932e47b39f493636c8f58116",
+      "license": "MIT",
+      "scope": "mangalvinayak13-vin · single-symbol daily target weights"
     }
   ],
   "chunks": [
@@ -4270,6 +4276,10 @@
     {
       "file": "opensource-strategies-053.json",
       "sha256": "37122dfa6fc5762f92ce1696accc7e277012281b091d6a2d1628c14e5cde2a20"
+    },
+    {
+      "file": "opensource-strategies-054.json",
+      "sha256": "0f53438e91a1edd07d4a5931817642c2094776680a49cc62b7f03365f5d107b2"
     }
   ]
 }

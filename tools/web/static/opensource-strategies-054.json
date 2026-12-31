@@ -1,0 +1,562 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "75350cbe4e57eef4",
+      "title": "LabTargets · 分档波动目标",
+      "entry": "LabTargets_BVolatilityTarget",
+      "path": "src/backtestlab/exposure.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/exposure.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第14–41行。21根起按20日对数收益年化样本波动反比配置，目标15%，四舍六入五取偶至一成档，最高满仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为138/0、138/0、173/1、171/1、124/0。两档演示最低权益约7749、77429，三组10万探针最低约59175。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "VolatilityTarget",
+      "sourceLines": [
+        14,
+        41
+      ],
+      "sourceSha256": "334d601e598844dc3152f4d36ac88c808cd5fbed46ef3b461edf7895bd789f35",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/exposure.py": "334d601e598844dc3152f4d36ac88c808cd5fbed46ef3b461edf7895bd789f35"
+      },
+      "fingerprint": "bec62f6adf6d7e35401bf673907903f673839ddaee32fa917a75afd950b620f5",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/exposure.py#L14-L41\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BVolatilityTarget, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<20:return 0\n        u=np.std(np.log(np.array(C[-20:])/C[-21:-1]),ddof=1)*np.sqrt(252)\n        return np.round(min(.15/u,1)/.1)*.1 if u else 1\n\nclass LabTargets_BVolatilityTarget(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 138,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 173,
+          "rejected": 1,
+          "sha256": "83d6eff0620d6a0cccd34fb1289e9903107c3e5e18ba1a307876ccf1221b5e57",
+          "directions": "c605e8c9a62e64ea66a4d7c8194472c7ccfe9e61893c455630699b0924a6c4d5"
+        },
+        "cycle": {
+          "fills": 171,
+          "rejected": 1,
+          "sha256": "3bcf3a1fb997c931a6c9a9cd6f92b2de27d0f38c2f5f64905911fad05b599129",
+          "directions": "ac3407d0a53de13a2f81aac221f1968d7e3936cfa94148c51fc4258a4225ed09"
+        },
+        "shock": {
+          "fills": 124,
+          "rejected": 0,
+          "sha256": "5eb423a0c96ad8ad5b7cf22e671e84b936dafc7ee79b82f61b7443959f571f5b",
+          "directions": "a60bb55a8b07ba5a7f5d4f52df8c28a92d013a1b862fdca6c53a0168e72a837d"
+        }
+      }
+    },
+    {
+      "id": "084c0ac950a7cd8d",
+      "title": "LabTargets · 长窗波动中位数过滤",
+      "entry": "LabTargets_BVolatilityFilter",
+      "path": "src/backtestlab/exposure.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/exposure.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第46–70行。272根起仅当20日对数收益波动低于过去252个读数的中位数持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为67/24、24/46、6/20、8/22、12/7。两档演示最低权益约6556、82436，三组10万探针最低约44132。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 46 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "VolatilityFilter",
+      "sourceLines": [
+        46,
+        70
+      ],
+      "sourceSha256": "334d601e598844dc3152f4d36ac88c808cd5fbed46ef3b461edf7895bd789f35",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/exposure.py": "334d601e598844dc3152f4d36ac88c808cd5fbed46ef3b461edf7895bd789f35"
+      },
+      "fingerprint": "23eb70d81670bf99720a562e5c876d5ecf6c8967cdae731896abf53e407e1bf3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/exposure.py#L46-L70\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BVolatilityFilter, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<20:return 0\n        s.vols.append(np.std(np.log(np.array(C[-20:])/C[-21:-1]),ddof=1))\n        return int(i>=271 and s.vols[-1]<np.median(s.vols[-252:]))\n\nclass LabTargets_BVolatilityFilter(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 24,
+      "rejected": 46,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 20,
+          "sha256": "0a9781a32454137f5728374b5af9d00d1a199e12f65e2aac4be1bd680a472c33",
+          "directions": "2e12979f725bc65f176ef8adca6da8878ac52ba66f7310a8d47fdef07e9bb579"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 22,
+          "sha256": "bd79e26c569550cc661a7372e1717c97216b9d628bfcc5c9cad1a6d9a69f40f8",
+          "directions": "4fd0a31fc1837c548ee522bf37f7e801f2ae69b3d943a957a3c287736ba5d79e"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 7,
+          "sha256": "10ad3d991e17d4f348324050a21f9b27b2b99435c5289ec143fbefc910e2acbf",
+          "directions": "482ec99a31991abec4a86007965a842aa7d966291c27fe68c94eb38b928273aa"
+        }
+      }
+    },
+    {
+      "id": "33b24660fec7f405",
+      "title": "LabTargets · 真实波幅风险预算",
+      "entry": "LabTargets_BATRSizing",
+      "path": "src/backtestlab/exposure.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/exposure.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第75–101行。220根起按1%价格风险除以20日 Wilder 真实波幅调整敞口，上限100%。1万、10万演示及趋势、周期、冲击的成交/拒单分别为609/0、768/0、514/0、534/0、527/0。两档演示最低权益约7854、78427，三组10万探针最低约76329。换手频繁，成本敏感。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "ATRSizing",
+      "sourceLines": [
+        75,
+        101
+      ],
+      "sourceSha256": "334d601e598844dc3152f4d36ac88c808cd5fbed46ef3b461edf7895bd789f35",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/exposure.py": "334d601e598844dc3152f4d36ac88c808cd5fbed46ef3b461edf7895bd789f35"
+      },
+      "fingerprint": "9979a0868a1329dbae7a372ed59b59973f93d0832a3627c04e287bad574972d4",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/exposure.py#L75-L101\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BATRSizing, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if not i:return 0\n        x=max(h-l,abs(h-C[-2]),abs(l-C[-2]))\n        s.vols.append(x)\n        if i==20:s.atr=np.mean(s.vols)\n        if i>20:s.atr=(1-1/20)*s.atr+1/20*x\n        if i<219:return 0\n        return min(.01/(s.atr/c),1) if s.atr else 1\n\nclass LabTargets_BATRSizing(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 768,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 514,
+          "rejected": 0,
+          "sha256": "5a20a01d8365304a6899b0b00cfd619f7098334103029d409998c36ba582be26",
+          "directions": "ebfa76056e8aac09a252d737137f2f51784e3c3af18e72605ba3bec555ac989e"
+        },
+        "cycle": {
+          "fills": 534,
+          "rejected": 0,
+          "sha256": "39e75037c969c5c0e92b92a9c419e9ba66de6b09e305e80300dec6830421ecb9",
+          "directions": "f89da2fde151dc8399981aa979249095e16fd8ece42b2779224b248bf6671ffe"
+        },
+        "shock": {
+          "fills": 527,
+          "rejected": 0,
+          "sha256": "58edcff1401a09f23e9c6f337ff6f0d7350c174ad30d6568c732b459269e51cd",
+          "directions": "7a5e563eb4303f4792de9f4f7ed6d92ba2f8f7c9610fb888cd6618898c766222"
+        }
+      }
+    },
+    {
+      "id": "94a83895463a2ef5",
+      "title": "LabTargets · 四均线趋势表决",
+      "entry": "LabTargets_BTrendEnsemble",
+      "path": "src/backtestlab/trendrules.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/trendrules.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第83–106行。200根起按收盘高于50、100、150、200日均线的比例持仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为59/2、57/4、48/5、80/7、74/8。两档演示最低权益约9815、89778，三组10万探针最低约78423。 合成回测中出现 4 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "TrendEnsemble",
+      "sourceLines": [
+        83,
+        106
+      ],
+      "sourceSha256": "28cf2955e71c5c973ff9d912604dcbcc3b54d2b62c95caefd45ab2960c1be335",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/trendrules.py": "28cf2955e71c5c973ff9d912604dcbcc3b54d2b62c95caefd45ab2960c1be335"
+      },
+      "fingerprint": "c3b1d00c5ca656b793cd5626df98eed0f2daf5472b09b3ec9b9c0888d7a48ac4",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/trendrules.py#L83-L106\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BTrendEnsemble, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<199:return 0\n        return sum(c>sum(C[-n:])/n for n in (50,100,150,200))/4\n\nclass LabTargets_BTrendEnsemble(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 57,
+      "rejected": 4,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 48,
+          "rejected": 5,
+          "sha256": "87c21261f19786924d4ce94786e70b382f5e7848a86194edb56ab969fca3ca3c",
+          "directions": "0bfa155f35c66e865958a6b5a1da7ba82621d65c05dce0c54048fdc584b678e7"
+        },
+        "cycle": {
+          "fills": 80,
+          "rejected": 7,
+          "sha256": "357851f86b86eee3efc4ad1297d36d97d20489ff35cfbb67c73462806c4292dc",
+          "directions": "de7ef351d45fd99d5a4c273925ff4f6e8da37745d190a3bb4569b29a5e3b2be7"
+        },
+        "shock": {
+          "fills": 74,
+          "rejected": 8,
+          "sha256": "f8a05953c9ca5b92048a576c54cd40cc755e471622ea8b9b07e40c10a31ad1ca",
+          "directions": "b7739b94a4c1986c2c34ff8950166e6dc6aa3a76b2c91e3761474fb846bf473c"
+        }
+      }
+    },
+    {
+      "id": "b75cb55fd1a93413",
+      "title": "LabTargets · 四路通道持仓表决",
+      "entry": "LabTargets_BBreakoutEnsemble",
+      "path": "src/backtestlab/extras.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/extras.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第217–245行。201根起分别突破前20、50、100、200日高点锁存，跌破半窗低点退出，按激活比例持仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为37/0、33/4、23/0、40/0、27/0。两档演示最低权益约9190、92855，三组10万探针最低约73221。 合成回测中出现 4 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "BreakoutEnsemble",
+      "sourceLines": [
+        217,
+        245
+      ],
+      "sourceSha256": "b851e1bb6f8ab7e37d67a7a279cd1ad61169dbc9cb8f08ab413f8deaf858691b",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/extras.py": "b851e1bb6f8ab7e37d67a7a279cd1ad61169dbc9cb8f08ab413f8deaf858691b"
+      },
+      "fingerprint": "5ec4ebf90daf89a0bb78c93d93eb807b1e3c5c5886f2fd9b89002f52c57de81b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/extras.py#L217-L245\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BBreakoutEnsemble, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<200:return 0\n        if i==200:s.states=[0,0,0,0]\n        for j,n in enumerate((20,50,100,200)):\n            if c>max(H[-n-1:-1]):s.states[j]=1\n            if c<min(L[-n//2-1:-1]):s.states[j]=0\n        return sum(s.states)/4\n\nclass LabTargets_BBreakoutEnsemble(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 33,
+      "rejected": 4,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "7a564600be5a1f47256896b831f05d97b312d2b5fe55d24d10ff777d0fe6f59a",
+          "directions": "8ec19902d328272ccfb3088728265fb29928aeecb749dc960c1db86378113824"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "f11cf83ac7f3aea0352fb7a1b4cdcc99c2155d153bb8791628b6538f5c4eb362",
+          "directions": "6555c06684cddf6785f3ee3a2ff6c8d4feb9b924a2137cfc785491998f5715b3"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "7356c890f4ee55d4911586c96422bd64cf8619c9ecf029cbcd4d24d6d0a2a095",
+          "directions": "1f54d4bffe658b824c1906a576a2d593fe5ce0526df71f33aacb2a9a636d19b5"
+        }
+      }
+    },
+    {
+      "id": "9b0c2f9f1ff81714",
+      "title": "LabTargets · 空头力量回升",
+      "entry": "LabTargets_BElderRay",
+      "path": "src/backtestlab/extras.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/extras.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第307–330行。78根起EMA13上升且低价在均线下方、负偏离收窄时入场，均线转降退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为46/16、12/33、0/14、10/18、4/32。两档演示最低权益约9799、100000，三组10万探针最低约94884。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 33 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "ElderRay",
+      "sourceLines": [
+        307,
+        330
+      ],
+      "sourceSha256": "b851e1bb6f8ab7e37d67a7a279cd1ad61169dbc9cb8f08ab413f8deaf858691b",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/extras.py": "b851e1bb6f8ab7e37d67a7a279cd1ad61169dbc9cb8f08ab413f8deaf858691b"
+      },
+      "fingerprint": "009e03b062baede1681da50f60e29221a6e076b6886a652c3264598eda86e536",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/extras.py#L307-L330\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BElderRay, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<12:return 0\n        old=s.prev\n        s.prev=np.mean(C) if i==12 else (1-1/7)*old+c/7\n        bear=l-s.prev\n        enter=i>=77 and s.prev>old and bear<0 and bear>s.bottom\n        leave=s.prev<old\n        s.bottom=bear\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass LabTargets_BElderRay(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 12,
+      "rejected": 33,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 14,
+          "sha256": "3e62ff2ed7e6873db87141e84696ed70d0f6b3f34d6627638550c01ba8ac6aad",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 10,
+          "rejected": 18,
+          "sha256": "754fea8546793a9e7ff0ffeeb65115aaaf3b56a35ebac063e86800f951a9a350",
+          "directions": "806376c182f384fd9fc05b639e76f6017a24f2aa99a0ab337027aa8a4e3a72ef"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 32,
+          "sha256": "ce54f571a0e67c20d631a6a4f855bbfebc572d37495507e67f4df1d1d8382579",
+          "directions": "bec09bd70c3661fd718a6acd839f8f8177bea9197465d0f24ee0750c5619d047"
+        }
+      }
+    },
+    {
+      "id": "508a6023c85305ff",
+      "title": "LabTargets · 已结束月份趋势",
+      "entry": "LabTargets_BFaberTiming",
+      "path": "src/backtestlab/extras.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/extras.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第79–106行。253根起用上个已结束月份的末收盘与十个已结束月份的末收均值比较。1万、10万演示及趋势、周期、冲击的成交/拒单分别为7/1、3/3、3/3、0/3、0/4。两档演示最低权益约7084、87869，三组10万探针最低约73714。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 3 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "FaberTiming",
+      "sourceLines": [
+        79,
+        106
+      ],
+      "sourceSha256": "b851e1bb6f8ab7e37d67a7a279cd1ad61169dbc9cb8f08ab413f8deaf858691b",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/extras.py": "b851e1bb6f8ab7e37d67a7a279cd1ad61169dbc9cb8f08ab413f8deaf858691b"
+      },
+      "fingerprint": "9c58a6369d7eb2f7d233c0551fc2b19f5a6c3a9780414ad23aec20eef197ab70",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/extras.py#L79-L106\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BFaberTiming, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i and s.month!=(day.year,day.month):s.vols.append(C[-2])\n        s.month=(day.year,day.month)\n        return int(i>=252 and len(s.vols)>=10 and s.vols[-1]>sum(s.vols[-10:])/10)\n\nclass LabTargets_BFaberTiming(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 3,
+      "rejected": 3,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 3,
+          "sha256": "651772e177af8142afb05677cfc2ba290fa896a9220675eae142b2658dc30fb0",
+          "directions": "56616cf9653f370bbc304522e65d1d84f7e11ab9d2458d07b0a710dac54183cc"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 3,
+          "sha256": "8589b4dc01066caa86ca162a04b77cccaf09e0930329849df8f10ae2d382031a",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 4,
+          "sha256": "b8fb6583a8380c0143d83fac839d0e12a7dc09999c394c07bf8b64914518af46",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "3cc305824501aa4b",
+      "title": "LabTargets · 低位双慢线交叉",
+      "entry": "LabTargets_BStochasticReversion",
+      "path": "src/backtestlab/reversion.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/reversion.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第157–193行。20根起14日区间位置连续两次三日平滑，两线低于20且慢K上穿慢D时入，慢K超过80出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为11/0、3/4、8/1、6/17、0/14。两档演示最低权益约1998、62954，三组10万探针最低约28324。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 4 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "StochasticReversion",
+      "sourceLines": [
+        157,
+        193
+      ],
+      "sourceSha256": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa"
+      },
+      "fingerprint": "1a510bc05ea84b379fd54d8164bb834ec763096fbda3870de814362a8ae876ba",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/reversion.py#L157-L193\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BStochasticReversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<13:return 0\n        a=min(L[-14:])\n        b=max(H[-14:])\n        s.vols.append(100*(c-a)/(b-a) if b>a else float('nan'))\n        if i<15:return 0\n        k=sum(s.vols[-3:])/3\n        s.slow.append(k)\n        d=sum(s.slow[-3:])/3\n        enter=i>=19 and k<20 and d<20 and k>d and s.prev<=s.bottom\n        leave=k>80\n        s.prev,s.bottom=k,d\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass LabTargets_BStochasticReversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 3,
+      "rejected": 4,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 1,
+          "sha256": "dda9669e96ddbbf55c41581d8d74c1a8a51826519652b2a24cb7a7b00460f19f",
+          "directions": "e6168f0d8f5a554f05cc78d9e4fd61eb86fdacc9edf418d86643bb6387d0d6d8"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 17,
+          "sha256": "d325e43adf6e74fa841866f2dcd0a2670131246e0983cbc685e028aaf3213e9e",
+          "directions": "fb80cc94fe93bd330ba956533c4a8d5d6093c50ade54ddacf2fa676bd99b3b65"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 14,
+          "sha256": "3e62ff2ed7e6873db87141e84696ed70d0f6b3f34d6627638550c01ba8ac6aad",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "5858e4f60e61d4cf",
+      "title": "LabTargets · 滞后云顶双重过滤",
+      "entry": "LabTargets_BIchimokuCloud",
+      "path": "src/backtestlab/trendrules.py",
+      "sourceUrl": "https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/trendrules.py",
+      "framework": "LabTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。仅移植独立日线目标及变化时点。原版按次开权益和开盘价取整股、佣金0.1%、不利滑点0.05%，买入缩至可付数量。平台按收盘定股，成交和股数可能不同。仅目标改变才提交，拒单后不补单，可能长期空仓。源文件第204–237行。78根起收盘高于26日前计算的云顶，且当前9日区间中点高于26日区间中点才持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为10/2、0/7、2/7、8/13、4/12。两档演示最低权益约9898、100000，三组10万探针最低约71760。10万演示无成交，1万演示和探针有成交。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 7 次拒单或保证金不足。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "mangalvinayak13-vin",
+      "sourceClass": "IchimokuCloud",
+      "sourceLines": [
+        204,
+        237
+      ],
+      "sourceSha256": "28cf2955e71c5c973ff9d912604dcbcc3b54d2b62c95caefd45ab2960c1be335",
+      "sourceFiles": {
+        "LICENSE": "2191d42f0e2784fddfe0b7600308961da3dc5b258e02c3ae55b2764778eb287f",
+        "src/backtestlab/errors.py": "ae0ee7fe7391cd7a05f7133b3f2991db50418d20be64a69fb4a3a031629f8aa0",
+        "src/backtestlab/indicators.py": "b417c856b54ef79edfadbc59dcba5fce9cc2948e70575ea7f80847454f7920b2",
+        "src/backtestlab/signals.py": "58bed754be9a017b94401cad218ec5cce7b85ec33e066dfb6c3a08cc1ea23b85",
+        "src/backtestlab/strategy.py": "e1ec209583beabf72a31cc885e90298bbc2b41549d7217eb6e1fcc4c06f53d05",
+        "src/backtestlab/vectorstrategy.py": "c83520674e0b2245ec9a80730a47a75d2de5aa1bab1714b3cb3edcd3b4d881bc",
+        "src/backtestlab/settings.py": "960cc24c566bafb60de85208b9d66d01adfad69b3483f977934afa621ed50d63",
+        "src/backtestlab/costs.py": "1f2e508a5daddbae49ef9e47a61d7335f0c5134287b4df9070084150ce1b563f",
+        "src/backtestlab/engine.py": "1f993bbaf851462b0c08f2686bb93b3f6462fc3600f6a64d6e823ba37a3e6738",
+        "src/backtestlab/vectordriver.py": "c29cb71201b611afe213be8317258410f263feed4cab430630207893ce82cfdf",
+        "src/backtestlab/reversion.py": "a93816c218533b5820581ff393730830f4334bdeba1b68a70465f220a4f737ae",
+        "src/backtestlab/pricewarnings.py": "4d4c2a9313926e96aea9ad2471babe1c4906e98980df82a3d675217d05afa573",
+        "src/backtestlab/window.py": "d92c68eeeb71eefb055d7881b797e36f70d2e04bbe861928c220de45fa4aa0fa",
+        "src/backtestlab/trendrules.py": "28cf2955e71c5c973ff9d912604dcbcc3b54d2b62c95caefd45ab2960c1be335"
+      },
+      "fingerprint": "11c125374fdc2805ed8b5bd20bfb8e9bdc9983bacde342fa41adc081a4d64a3c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/mangalvinayak13-vin/Backtest-lab/blob/4c60b846914cbfd0932e47b39f493636c8f58116/src/backtestlab/trendrules.py#L204-L237\n# Author: mangalvinayak13-vin\n# Modified for StockLab: BIchimokuCloud, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 mangalvinayak13-vin\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<77:return 0\n        a=(max(H[-9:])+min(L[-9:]))/2\n        b=(max(H[-26:])+min(L[-26:]))/2\n        u=(max(H[-35:-26])+min(L[-35:-26])+max(H[-52:-26])+min(L[-52:-26]))/4\n        w=(max(H[-78:-26])+min(L[-78:-26]))/2\n        return int(a>b and c>max(u,w))\n\nclass LabTargets_BIchimokuCloud(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.last_weight=0\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if w==self.last_weight:return\n        self.last_weight=w\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 0,
+      "rejected": 7,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 7,
+          "sha256": "042dd3321884978a82aad458c5c9de226e11b3720d308637b1c47bdd5667e786",
+          "directions": "e5d488940fd80e8ae05ecc35343fe35c7d67d4bbbb24d4b64e70a5692eac80da"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 13,
+          "sha256": "7c069f344a4757fa8b1989e169172c7dd7a068ffc8e43d01ad20b365e026dd08",
+          "directions": "07217582d8d9b23a158f551307956addaf4737aa182c0a331c804d6edda23897"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 12,
+          "sha256": "3462c60a9624d9b3b4e6074ec03461b35218990c4329f3c0ba2448c4069d27b9",
+          "directions": "64cf4f377c5db2d6b873c9133540fec50bdf7f1dd6bebd82f546f93d2c93b9ae"
+        }
+      }
+    }
+  ]
+}

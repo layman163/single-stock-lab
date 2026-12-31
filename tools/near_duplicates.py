@@ -11,10 +11,17 @@ def screen(row):
     for decision in DECISIONS:
         if repo != decision["repository"].casefold() or row.get("path") != decision["path"]:
             continue
-        name = decision["sourceClass"]
+        field = "sourceFunction" if "sourceFunction" in decision else "sourceClass"
+        name = decision[field]
         # Legacy StocksX adapters prefix the original class with X.
-        entry = row.get("entry", "").split("_")[-1]
-        if row.get("sourceClass") != name and entry not in (name, "X" + name):
+        entry = row.get("entry", "")
+        legacy = field == "sourceClass" and entry.split("_")[-1] in (name, "X" + name)
+        if (
+            not legacy
+            and row.get(field) != name
+            and entry != name
+            and entry not in decision.get("entries", ())
+        ):
             continue
         status = (
             "reject" if row.get("sourceSha256") == decision["sourceSha256"] else "manual-review"

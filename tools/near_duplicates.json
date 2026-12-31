@@ -18,5 +18,31 @@
     "comparison": "StocksX_XFlagPennant",
     "reason": "共用滞后区间突破结构，三行情触发稀疏，未证明有独立的出入场规则",
     "evidence": "docs/oss-round42.md"
+  },
+  {
+    "repository": "https://github.com/244196806qq/quant-research-platform",
+    "commit": "19c49e186681201bd5efc6616d0bda997f9b904b",
+    "path": "src/strategies.py",
+    "sourceFunction": "atr_strategy",
+    "entries": [
+      "LiangDaily_Latr"
+    ],
+    "sourceSha256": "b93d709c26c7c7ad9a7d9d4c41ed2c77dbc79e637d5be0fdc081f23d6d1fa0e0",
+    "comparison": "LiangDaily_Lewma",
+    "reason": "同为波动超过自身百日均值的1.5倍时减半，原版指标不同但两档演示成交与拒单一致，保守排除。",
+    "evidence": "docs/oss-round44.md"
+  },
+  {
+    "repository": "https://github.com/244196806qq/quant-research-platform",
+    "commit": "19c49e186681201bd5efc6616d0bda997f9b904b",
+    "path": "src/strategies.py",
+    "sourceFunction": "annual_std_strategy",
+    "entries": [
+      "LiangDaily_Lannual_std"
+    ],
+    "sourceSha256": "b93d709c26c7c7ad9a7d9d4c41ed2c77dbc79e637d5be0fdc081f23d6d1fa0e0",
+    "comparison": "LiangDaily_Lrolling_std",
+    "reason": "年化仅对同一20日样本标准差乘固定系数，调整阈值及敞口档位不足以判定为独立策略。",
+    "evidence": "docs/oss-round44.md"
   }
 ]
