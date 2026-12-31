@@ -377,6 +377,7 @@ function item(label,i,fn,on=false){
   b.append(icon(i),el('span',label));return b;
 }
 let ossCatalog=null;
+const researchNotes=new Set(['SysStrat','QuantApp','StratPy','Falsify']);
 const ossUsable=r=>r.status==='validated'||r.status==='no_trades';
 async function ossData(){
   if(ossCatalog)return ossCatalog;
@@ -391,7 +392,7 @@ function loadOss(row){
   if(!confirmChange())return;
   $('modal').close();
   loadCode(row.code,'opensource:'+row.id,row.entry,{entry:row.entry,params:row.params||{}});
-  if(row.framework==='SysStrat'){
+  if(researchNotes.has(row.framework)){
     $('ossRisk').textContent=row.note;
     $('ossRisk').hidden=false;
   }
@@ -429,10 +430,10 @@ async function openOss(){
       for(const row of data.entries.filter(x=>[x.title,x.path,x.entry,x.framework,x.reason].join(' ').toLowerCase().includes(q)).sort((a,b)=>Number(ossUsable(b))-Number(ossUsable(a)))){
         const line=el('div',null,'dialog-item');
         line.append(el('strong',row.title),el('p',row.framework+' · '+row.reason,'small'));
-        if(row.framework==='SysStrat')line.append(el('p',row.note,'oss-risk'));
+        if(researchNotes.has(row.framework))line.append(el('p',row.note,'oss-risk'));
         const links=el('div',null,'row');
         if(ossUsable(row))links.append(button('打开策略',()=>loadOss(row)));
-        if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies|vnpy\/vnpy_ctastrategy|ta4j\/ta4j|fmzquant\/strategies|trading-developer\/tradingview-pine-scripts|askmike\/gekko|braverock\/quantstrat|charliedream1\/ai_quant_trade|bbeale\/py-trade-signal|namuan\/trading-utils|crypto49er\/Gekko-Strategies|faryhuo\/backtrader|wshobson\/maverick-mcp|Solano96\/AI-Strategies-StockMarket|Essa-Shakeel\/quant-100|MiniBtMaster\/minibt|yeonholee50\/ampyfin|KingOfNight\/solo-quant|IvanVenkov712\/Hypothiq|leejh3224\/bitrush|primitvd\/financial_benchmarking_simulation_strategies|WasabiWang\/dsl-quant-trading-hybrid|jerdaw\/finbot|krunlp\/AlgoT|QU3B1M\/python-backtesting|ohmura39\/BackTrader|ran803\/MACD_EMA-analysis-easy-|xiaxiaxiamagic\/msb|anson940315\/naive-trading-strategy-backtester|samrendra-singh\/Cross-PlatformBacktestingApplication|Debashis7307\/adaptive-regime-trader|texmaxcode\/OptionsLab|cpucorecore\/backtrader|iamnamja\/MrTrader|Just0sAnd1s\/Algo-Trader-mvp|samLeung24\/alpaca-market-data-terminal|localghosters\/StockForge|Softpandaa\/technical-analysis-backtest|constverum\/Quantdom|EternaHybridExchange\/tradingview-strategies|carlosrtarque-arch\/spy-volatility-targeting|scaso01\/quant-tools|SoulDancer27\/sysstrat)\/blob\/[a-f0-9]{40}\//.test(row.sourceUrl) || row.sourceUrl === "https://github.com/KevyQuant/RsiMacdLongTerm/blob/5a0c537424069116cfc6d1d2f1a37b35296dc53f259837ce5a2c43ba03c2cbf9/Backtest/BackTestKrakenRsiMacdSource.py"){
+        if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies|vnpy\/vnpy_ctastrategy|ta4j\/ta4j|fmzquant\/strategies|trading-developer\/tradingview-pine-scripts|askmike\/gekko|braverock\/quantstrat|charliedream1\/ai_quant_trade|bbeale\/py-trade-signal|namuan\/trading-utils|crypto49er\/Gekko-Strategies|faryhuo\/backtrader|wshobson\/maverick-mcp|Solano96\/AI-Strategies-StockMarket|Essa-Shakeel\/quant-100|MiniBtMaster\/minibt|yeonholee50\/ampyfin|KingOfNight\/solo-quant|IvanVenkov712\/Hypothiq|leejh3224\/bitrush|primitvd\/financial_benchmarking_simulation_strategies|WasabiWang\/dsl-quant-trading-hybrid|jerdaw\/finbot|krunlp\/AlgoT|QU3B1M\/python-backtesting|ohmura39\/BackTrader|ran803\/MACD_EMA-analysis-easy-|xiaxiaxiamagic\/msb|anson940315\/naive-trading-strategy-backtester|samrendra-singh\/Cross-PlatformBacktestingApplication|Debashis7307\/adaptive-regime-trader|texmaxcode\/OptionsLab|cpucorecore\/backtrader|iamnamja\/MrTrader|Just0sAnd1s\/Algo-Trader-mvp|samLeung24\/alpaca-market-data-terminal|localghosters\/StockForge|Softpandaa\/technical-analysis-backtest|constverum\/Quantdom|EternaHybridExchange\/tradingview-strategies|carlosrtarque-arch\/spy-volatility-targeting|scaso01\/quant-tools|SoulDancer27\/sysstrat|xozai\/quant_app|quantbirrd\/stratpy|bredy00\/falsify)\/blob\/[a-f0-9]{40}\//.test(row.sourceUrl) || row.sourceUrl === "https://github.com/KevyQuant/RsiMacdLongTerm/blob/5a0c537424069116cfc6d1d2f1a37b35296dc53f259837ce5a2c43ba03c2cbf9/Backtest/BackTestKrakenRsiMacdSource.py"){
           const source=el('a','原始源码 ↗');source.href=row.sourceUrl;source.target='_blank';source.rel='noopener noreferrer';links.append(source);
         }
         line.append(links);results.append(line);

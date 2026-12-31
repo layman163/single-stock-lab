@@ -49,10 +49,12 @@ s.stdout.once("data", async (port) => {
       return p;
     }
     const p = await connect();
-    if (process.argv.includes("--risk28")) {
+    const round29 = process.argv.includes("--risk29");
+    if (round29 || process.argv.includes("--risk28")) {
       const catalog = await (await p.request.get(new URL("/opensource-strategies.json", url).href)).json();
-      const rows = catalog.entries.filter(r => r.framework === "SysStrat");
-      assert.equal(rows.length, 11);
+      const frameworks = round29 ? ["QuantApp", "StratPy", "Falsify"] : ["SysStrat"];
+      const rows = catalog.entries.filter(r => frameworks.includes(r.framework));
+      assert.equal(rows.length, round29 ? 5 : 11);
       const studio = await p.context().newPage();
       for (const row of rows) {
         await p.fill("#query", "oss:" + row.id);
@@ -60,7 +62,8 @@ s.stdout.once("data", async (port) => {
         const notice = p.locator("#fields .oss-risk");
         await notice.waitFor({state: "visible"});
         assert.equal(await notice.innerText(), row.note);
-        assert.match(row.note, /不模拟借券.*强平.*持续偏离目标.*不能当作可投资业绩/);
+        if (round29) assert.match(row.note, /标准化研究回放.*原成本及收益不可直接比较.*不代表可投资业绩/);
+        else assert.match(row.note, /不模拟借券.*强平.*持续偏离目标.*不能当作可投资业绩/);
         await p.click("#dismiss");
         await studio.goto(new URL("/studio?opensource=" + row.id, url).href);
         const banner = studio.locator("#ossRisk");

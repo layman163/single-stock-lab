@@ -39,6 +39,7 @@ ROOT_FILES = {
     "tools/web/tests/batch26_orders.txt",
     "tools/web/tests/batch27_orders.txt",
     "tools/web/tests/batch28_orders.txt",
+    "tools/web/tests/batch29_orders.txt",
     "tools/web/tests/ampyfin_orders.txt",
     "tools/web/tests/ampyfin_followup.txt",
     "tools/web/tests/ampyfin_candles.txt",

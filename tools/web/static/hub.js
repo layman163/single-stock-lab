@@ -191,16 +191,17 @@ function field(parent, text, value, rows = 0) {
   return input;
 }
 // Keep display-only notices outside the versioned execution snapshot.
+const researchNotes = new Set(["SysStrat", "QuantApp", "StratPy", "Falsify"]);
 let riskNotes;
 async function riskFor(row) {
-  if (row.origin !== "oss" || !row.tags.includes("SysStrat")) return "";
+  if (row.origin !== "oss" || !row.tags.some(tag => researchNotes.has(tag))) return "";
   if (!riskNotes) {
     const response = await fetch("/opensource-strategies.json?v=oss-shards-1", {
       redirect: "error", cache: "no-store",
     });
     if (!response.ok) throw Error("无法读取研究回放风险说明");
     const data = await response.json();
-    riskNotes = new Map(data.entries.filter(x => x.framework === "SysStrat")
+    riskNotes = new Map(data.entries.filter(x => researchNotes.has(x.framework))
       .map(x => ["oss:" + x.id, {entry: x.entry, note: x.note}]));
   }
   const item = riskNotes.get(row.uid);

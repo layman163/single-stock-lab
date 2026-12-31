@@ -1,0 +1,249 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "0445b3202a831c4e",
+      "title": "QuantApp · 跳空趋势确认",
+      "entry": "QuantApp_trend_join",
+      "path": "strategies/trend_join.py",
+      "sourceUrl": "https://github.com/xozai/quant_app/blob/6d7296b03304d607889858bba73a549a3612cd0a/strategies/trend_join.py",
+      "framework": "QuantApp",
+      "license": "MIT",
+      "note": "原版按收盘收益扣0.05%佣金和0.1%滑点，平台不模拟这项滑点。标准化研究回放按方向映射为空仓或多一股，次开市价、每边0.05%。原成本及收益不可直接比较，拒单可能使实际持仓持续偏离目标，不代表可投资业绩。前收高于200日均线，向上跳空且收盘突破前高，成交量超过5万且收盘高于3。收盘低于前收减前日ATR14退出，不挂盘中保护单。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "xozai",
+      "sourceSha256": "44ca8c040cd9a65feec7333f7e95b276a188ae2e759a9238c046e6f9daca6ffb",
+      "sourceFiles": {
+        "LICENSE": "b86d52690984763413944e125b492117b056d3fd2a225d45667f1e0cbadda2eb",
+        "engine/risk.py": "49dec626ece66ba2c2d395097c32f29dbba9df36fa8d6573d98d992ae57167ca",
+        "engine/backtest.py": "91eea923ee13f5e83178f4695c0db53fc90dcf2abef5350e60b141c001ddd979",
+        "app.py": "7f1a3397057bd84ab56a85c7e55c8bb9b3cbcc240f5ee669fea5774f809e2fe3",
+        "strategies/trend_join.py": "44ca8c040cd9a65feec7333f7e95b276a188ae2e759a9238c046e6f9daca6ffb"
+      },
+      "fingerprint": "fd949d2e875590a50766a21bb43b6efd9fe6fe40a2d77d795c752e90306bae6b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/xozai/quant_app/blob/6d7296b03304d607889858bba73a549a3612cd0a/strategies/trend_join.py\n# Modified for StockLab: trend_join, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 xozai\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i:\n            if s.active:\n                s.active=c>=C[-2]-s.atr\n            elif i>=200:\n                s.active=c>H[-2] and C[-2]>sum(C[-201:-1])/200 and o>C[-2] and v>50000 and c>3\n\n        if not i:\n            s.atr=h-l\n        else:\n            tr=max(h-l,abs(h-C[-2]),abs(l-C[-2]))\n            s.atr+=(tr-s.atr)*2/15\n        return int(s.active)\n\n\nclass QuantApp_trend_join(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 45,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "beaa68db4fe831e5fc68ad0ded70941d4fdde3ccd56c89a3cd131401e374671f",
+          "directions": "b36741c1495460f961ce9ed67c490b7724f4101a00858d2f753955a97942d50c"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "44aae8fa02da9d3cd32e0e70a20ce60c8f9f3008aefd534d7131c32e916958a6",
+          "directions": "d5a13e0e9da01856692e31884053774ce3222465630c716dca7830575f686522"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "7dc621ffed5f85ef48770bdcd2d4cd5b76df8fa89bf7b8b2ac53f5f5b94e0f57",
+          "directions": "afefab633b4659f6f163ba255951c7bd891ded785378221629c6d9893d2b2337"
+        }
+      }
+    },
+    {
+      "id": "5fe6a0b914735aa9",
+      "title": "QuantApp · 日周双通道确认",
+      "entry": "QuantApp_donchian",
+      "path": "strategies/donchian.py",
+      "sourceUrl": "https://github.com/xozai/quant_app/blob/6d7296b03304d607889858bba73a549a3612cd0a/strategies/donchian.py",
+      "framework": "QuantApp",
+      "license": "MIT",
+      "note": "原版按收盘收益扣0.05%佣金和0.1%滑点，平台不模拟这项滑点。标准化研究回放按方向映射为空仓或多一股，次开市价、每边0.05%。原成本及收益不可直接比较，拒单可能使实际持仓持续偏离目标，不代表可投资业绩。突破前20日高点并超过上一交易日可见的20个完整周高点。收盘低于前收减两倍前日ATR14退出，不挂盘中保护单。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "xozai",
+      "sourceSha256": "a4d3a10dd9acafca72816db95ca4823cf1bc3a54c88a06c7fb95d7a35a0dd1da",
+      "sourceFiles": {
+        "LICENSE": "b86d52690984763413944e125b492117b056d3fd2a225d45667f1e0cbadda2eb",
+        "engine/risk.py": "49dec626ece66ba2c2d395097c32f29dbba9df36fa8d6573d98d992ae57167ca",
+        "engine/backtest.py": "91eea923ee13f5e83178f4695c0db53fc90dcf2abef5350e60b141c001ddd979",
+        "app.py": "7f1a3397057bd84ab56a85c7e55c8bb9b3cbcc240f5ee669fea5774f809e2fe3",
+        "strategies/donchian.py": "a4d3a10dd9acafca72816db95ca4823cf1bc3a54c88a06c7fb95d7a35a0dd1da"
+      },
+      "fingerprint": "154de7f6b341fc8ed36d5516d5d93c1bc0705257567f20d2c1027946c8b7609a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/xozai/quant_app/blob/6d7296b03304d607889858bba73a549a3612cd0a/strategies/donchian.py\n# Modified for StockLab: donchian, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 xozai\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        # Pandas W-SUN labels are visible only at or after Sunday. The strategy\n        # then shifts the reindexed level by one observed trading bar.\n        week=(day.toordinal()-1)//7\n        if not i:\n            s.week=week\n            s.weekhigh=h\n            s.weeks=[]\n            s.level=None\n        if s.active:\n            s.active=c>=C[-2]-2*s.atr\n        elif s.level is not None:\n            s.active=c>max(H[-21:-1]) and c>s.level\n        if week!=s.week:\n            if week==s.week+1:\n                s.weeks.append(s.weekhigh)\n            else:\n                s.weeks=[]\n            s.week=week\n            s.weekhigh=h\n        s.weekhigh=max(s.weekhigh,h)\n        known=s.weeks+[s.weekhigh] if day.weekday()==6 else s.weeks\n        s.level=max(known[-20:]) if len(known)>=20 else None\n\n        if not i:\n            s.atr=h-l\n        else:\n            tr=max(h-l,abs(h-C[-2]),abs(l-C[-2]))\n            s.atr+=(tr-s.atr)*2/15\n        return int(s.active)\n\n\nclass QuantApp_donchian(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 1,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "423056b9a00853450240ef3d6fb86affe17ac87ffd88ad05acbcb6c18eab7474",
+          "directions": "3e1e4915417e950a4f30a8c12a8da914416a397736bb7279de8fa15b56be5bdb"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "39b32358a47006252ef2c79cf2f11b318da4b19015cb19a5906e1070f94eee3e",
+          "directions": "4afd284336068e6e082670e9778b3904635ce45b2a49b892136f1c7a0d8fbc5b"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "5fcb8bafdd5b5abefdcc341c78fe5dd2594c411c36e9af3aee851c0595f14873",
+          "directions": "80d462869e295698fbc0ccaae66a7d5aaac98e64d1bffbc1772c516b50fe2f77"
+        }
+      }
+    },
+    {
+      "id": "827f1fe759ede635",
+      "title": "QuantApp · 长短动量中位门槛",
+      "entry": "QuantApp_spy_factor_signal",
+      "path": "strategies/factor.py",
+      "sourceUrl": "https://github.com/xozai/quant_app/blob/6d7296b03304d607889858bba73a549a3612cd0a/strategies/factor.py",
+      "framework": "QuantApp",
+      "license": "MIT",
+      "note": "原版按收盘收益扣0.05%佣金和0.1%滑点，平台不模拟这项滑点。标准化研究回放按方向映射为空仓或多一股，次开市价、每边0.05%。原成本及收益不可直接比较，拒单可能使实际持仓持续偏离目标，不代表可投资业绩。单标的分支。昨日252日与21日收益之差高于截至昨日的63日中位数时持多，否则空仓。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "xozai",
+      "sourceSha256": "e742b78c1ad0dd51a81ba8d8af62f40f6d8b148053657a577f8a1a79698fef80",
+      "sourceFiles": {
+        "LICENSE": "b86d52690984763413944e125b492117b056d3fd2a225d45667f1e0cbadda2eb",
+        "engine/risk.py": "49dec626ece66ba2c2d395097c32f29dbba9df36fa8d6573d98d992ae57167ca",
+        "engine/backtest.py": "91eea923ee13f5e83178f4695c0db53fc90dcf2abef5350e60b141c001ddd979",
+        "app.py": "7f1a3397057bd84ab56a85c7e55c8bb9b3cbcc240f5ee669fea5774f809e2fe3",
+        "strategies/factor.py": "e742b78c1ad0dd51a81ba8d8af62f40f6d8b148053657a577f8a1a79698fef80"
+      },
+      "fingerprint": "02094b7d017bd4900b9c1d9c58fb90d48f6e6c443aced434ba03b973fc5a277c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/xozai/quant_app/blob/6d7296b03304d607889858bba73a549a3612cd0a/strategies/factor.py\n# Modified for StockLab: spy_factor_signal, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 xozai\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        target=s.side\n        if i>=252:\n            s.vols.append((c/C[-253]-1)-(c/C[-22]-1))\n            if len(s.vols)>=63:\n                s.side=int(s.vols[-1]>sorted(s.vols[-63:])[31])\n        return target\n\n\nclass QuantApp_spy_factor_signal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "4df1424aba200ee1ed9be193e78dd52c9e825801019e89dc17376227aa00313a",
+          "directions": "b4280fe466fc5b237669c3176e3dc0c69c5c294fbcc86594ee1bae6e0ef6a346"
+        },
+        "cycle": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "4ac21eacafb0a6326a090a5956459587786fa3b04ef5e8a59e986e9ceb0b30e5",
+          "directions": "b77e22a1204a2da679e582b24a41b42a81f82fad170c2f6736a8b3b3838596ae"
+        },
+        "shock": {
+          "fills": 30,
+          "rejected": 0,
+          "sha256": "642173adff14b49920c2fd5bea015a54c516350d67e451dca2c9f07280a17b4d",
+          "directions": "9ed877a62cc447ee86a22a4533865b5311e3199c085581c7477508aeaf99763a"
+        }
+      }
+    },
+    {
+      "id": "7a4046c2ed2d4a4b",
+      "title": "StratPy · 双轨突破锁存",
+      "entry": "StratPy_BollingerBreakout",
+      "path": "src/stratpy/strategies.py",
+      "sourceUrl": "https://github.com/quantbirrd/stratpy/blob/d83f6e8749855662b85c3e9a34bdf4f5c16d4275/src/stratpy/strategies.py",
+      "framework": "StratPy",
+      "license": "MIT",
+      "note": "原版按收盘收益，未计费用。标准化研究回放按方向映射为多一股、空仓或空一股，不模拟借券和强平，次开市价、每边0.05%。原成本及收益不可直接比较，拒单可能使实际持仓持续偏离目标，不代表可投资业绩。收盘严格突破20日均值上下两倍样本标准差时做多或做空，区间内保持方向，直至反向突破。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "quantbirrd",
+      "sourceSha256": "1153d96547a3a381c3749c1184299442370a80c0a1e043f7113e0ea9d913a387",
+      "sourceFiles": {
+        "LICENSE": "6ffc806a6a5d024833e3291464fe108a9720a18314fcd529327de682c5cf1e00",
+        "src/stratpy/utils.py": "28ee34159ae17391288de019cb2440ee463d20a908eb2182e83ec4e02473ae6c",
+        "src/stratpy/indicators.py": "f03decf12d469bd2c50a4b54fc310f3a336612857cca4f432535ebf56801e410",
+        "src/stratpy/backtest.py": "524f3b3f78e8820809835c85196967473700d97df6f4db6ba7ee615359378994",
+        "src/stratpy/strategies.py": "1153d96547a3a381c3749c1184299442370a80c0a1e043f7113e0ea9d913a387"
+      },
+      "fingerprint": "7d3e4fb1c188dc43c33f44b12dc1a0e42cdb370fb781b1e198df4f2125d25e46",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/quantbirrd/stratpy/blob/d83f6e8749855662b85c3e9a34bdf4f5c16d4275/src/stratpy/strategies.py\n# Modified for StockLab: BollingerBreakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 quantbirrd\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i>=19:\n            avg=sum(C[-20:])/20\n            width=2*(sum((x-avg)**2 for x in C[-20:])/19)**.5\n            if c>avg+width:\n                s.side=1\n            elif c<avg-width:\n                s.side=-1\n        return s.side\n\n\nclass StratPy_BollingerBreakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 470,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "51e48b6aa1773c949d6bb741cb50b740a7ac17ae7144ccabdbe8aaa5d0b80c80",
+          "directions": "89520cde952b8ab00dba8e46b2fe523c74e587e443e0f89ec97b2a26400f8234"
+        },
+        "cycle": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "9e01aed2de4259762cd47a784937a62a28f4a511b2ca81d6f82541b2c486d32a",
+          "directions": "4563b798e885ebe1eb84d97c11a7216d58beaf2838abf108c9aa0f6f36da9d3b"
+        },
+        "shock": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "10b0dd190750d521fe3d3aadb4fd3cb87650cc5a80e1ed735229d6481cfb2bc6",
+          "directions": "889952916d8d8d0f81c3e632ebdafe820d7f29cba6b098fd8b81ca16b728668e"
+        }
+      }
+    },
+    {
+      "id": "faa4623bf60d94dc",
+      "title": "Falsify · 固定月度持有动量",
+      "entry": "Falsify_TimeSeriesMomentum",
+      "path": "falsify/strategies/momentum.py",
+      "sourceUrl": "https://github.com/bredy00/falsify/blob/6143820fb9a3e7c44c3fd87c5d44cad68c6cf527/falsify/strategies/momentum.py",
+      "framework": "Falsify",
+      "license": "MIT",
+      "note": "原版按次开权重计算开盘间收益，默认费用为零，首个锚点不计收益。标准化研究回放按方向映射为多一股、空仓或空一股，不模拟借券和强平，次开市价、每边0.05%。原成本及收益不可直接比较，拒单可能使实际持仓持续偏离目标，不代表可投资业绩。从第254根起每21根采样昨日相对252日前的收益方向，持有到下一采样，不叠加波动率缩放。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "bredy00",
+      "sourceSha256": "9aba4d0beeb2dbc1b7e88f7f215835569803a52a4464aa04cc2765f7bf5bca8b",
+      "sourceFiles": {
+        "LICENSE": "c78ee323400a6469674f375924730b70b8384528792db0131993e79ee4032fd6",
+        "falsify/core/types.py": "5fc415ef0ba4c567efdd2703eaf436f5e1e5d9b843136fcb662901fed71f0a1e",
+        "falsify/core/conventions.py": "496ffbc44fa6d6eb42d256d3c14c166f20a047130ac6bc0ba4292126478ba7a1",
+        "falsify/strategies/base.py": "095e08dfeb0cb64de0d00dd375275809d1bb24b6b05f44742c2aaa7ba1de0b68",
+        "falsify/features.py": "f1016d42024a7ddd39039d601205b1f6f1bbeeab51bf33e6dd61f20278a1247b",
+        "falsify/costs.py": "3616b5d103643206debac92a42d5885c7fdaf8dd9c1002090fd9a96127875650",
+        "falsify/core/event.py": "f603e2add2ad0577141d29437f64fd1b49e559e73e413617fba065dc55ae7b17",
+        "falsify/core/vectorized.py": "f8a1e1f4906b355d35d5a8ee90ea473207e08146d03fedb49667f9b193572d0b",
+        "falsify/strategies/momentum.py": "9aba4d0beeb2dbc1b7e88f7f215835569803a52a4464aa04cc2765f7bf5bca8b"
+      },
+      "fingerprint": "f4f39ae5c49e19f5ca2018766b4cc82d9830bf1df2b4213826927ad1c42c28b3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/bredy00/falsify/blob/6143820fb9a3e7c44c3fd87c5d44cad68c6cf527/falsify/strategies/momentum.py\n# Modified for StockLab: TimeSeriesMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 bredy00\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i>=253 and (i-253)%21==0:\n            s.side=int(C[-2]>C[-254])-int(C[-2]<C[-254])\n        return s.side\n\n\nclass Falsify_TimeSeriesMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=w)\n",
+      "fills": 9,
+      "rejected": 0,
+      "shortBars": 315,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "e49c67c9fe7786cdce82d4d8f962a9328b6c1c2a4a05d3fe20c965e896349039",
+          "directions": "b454ee72bf7d8a7b33dc511c960158ba5f15e8f967c4c43a92263cec290a1aca"
+        },
+        "cycle": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "f412c1762789f7a3a1f333439e66bad99847eeff6c57469dbba80b2a17aec75e",
+          "directions": "05fbd05ed6a098d0606f8080d3c5a2f5ce48ca3e2e0899253bb7addf515a7fbd"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "df78f8f10b0937c05e39e1e364a1b1f6c63a273920feecadcaae7ea901d5cf09",
+          "directions": "6e79785a8f32adb318d62ea801d60fd5241c6227c80a7d337dcb247698780da0"
+        }
+      }
+    }
+  ]
+}

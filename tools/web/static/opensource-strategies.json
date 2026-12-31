@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 586,
-    "validated": 467,
+    "total": 591,
+    "validated": 472,
     "noTrades": 67,
     "excluded": 52
   },
@@ -3930,6 +3930,24 @@
       "commit": "4ee60b96dde5f6c100d57903980f69c5dbf6182e",
       "license": "MIT",
       "scope": "SoulDancer27 · SysStrat daily signals"
+    },
+    {
+      "repository": "https://github.com/xozai/quant_app",
+      "commit": "6d7296b03304d607889858bba73a549a3612cd0a",
+      "license": "MIT",
+      "scope": "xozai · QuantApp daily signals"
+    },
+    {
+      "repository": "https://github.com/quantbirrd/stratpy",
+      "commit": "d83f6e8749855662b85c3e9a34bdf4f5c16d4275",
+      "license": "MIT",
+      "scope": "quantbirrd · StratPy daily signals"
+    },
+    {
+      "repository": "https://github.com/bredy00/falsify",
+      "commit": "6143820fb9a3e7c44c3fd87c5d44cad68c6cf527",
+      "license": "MIT",
+      "scope": "bredy00 · Falsify daily signals"
     }
   ],
   "chunks": [
@@ -4080,6 +4098,10 @@
     {
       "file": "opensource-strategies-037.json",
       "sha256": "0b9415b186222f8c1278b079bef05ab706a8942ce00cd7efa0cafd529326bf3b"
+    },
+    {
+      "file": "opensource-strategies-038.json",
+      "sha256": "3d42dfcbff9b46df92df3177ac4437523076211ecad35d96ab3a542a34205634"
     }
   ]
 }
