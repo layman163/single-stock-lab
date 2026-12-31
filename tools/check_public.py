@@ -35,6 +35,7 @@ ROOT_FILES = {
     "tools/web/static/representative-stocks.js",
     "tools/web/static/representative-stocks.css",
     "docs/licenses/Apache-2.0.txt",
+    "docs/licenses/MPL-2.0.txt",
     "docs/licenses/Jesse-MIT.txt",
     "docs/licenses/Jason-Gin-MIT.txt",
     "docs/licenses/PyAlgoTrade-Notice.txt",

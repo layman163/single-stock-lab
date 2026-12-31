@@ -209,6 +209,25 @@ class Own(bt.Strategy):
         self.assertEqual(result["rejected"], 1)
         self.assertFalse(result["fills"])
 
+    def test_worker_denies_network_and_host_paths(self):
+        code = """class Probe(bt.Strategy):
+    def next(self):
+        import os, socket
+        for path in ('/workspace', '/proc/self/environ', '/etc/passwd', '/home/agent'):
+            if os.path.exists(path):
+                raise ValueError('host path visible')
+        try:
+            sock = socket.socket()
+        except PermissionError:
+            pass
+        else:
+            sock.close()
+            raise ValueError('network syscall permitted')
+        if len(self) == 1:
+            self.buy()
+"""
+        self.assertEqual(len(run_csv(code)["fills"]), 1)
+
     def test_initialization_has_no_price(self):
         with self.assertRaisesRegex(studio.StudioError, "第 3 行.*next"):
             run_csv(

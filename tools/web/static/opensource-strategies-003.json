@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "f28d4f0c466fbd46",
+      "title": "vn.py · AtrRsiStrategy",
+      "entry": "VN_AtrRsiStrategy",
+      "path": "vnpy_ctastrategy/strategies/atr_rsi_strategy.py",
+      "sourceUrl": "https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/atr_rsi_strategy.py",
+      "framework": "vn.py",
+      "license": "MIT",
+      "note": "按原始信号移植为单股日线，使用最近 100 根日线、每次一股、逐日撤单重挂。按 Backtrader 成交规则及工作台费用计算，非原框架逐笔撮合。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/atr_rsi_strategy.py\n# Daily Backtrader adaptation. Original author: 用Python的交易员\n# The MIT License (MIT)\n#\n# Copyright (c) 2015-present, Xiaoyou Chen\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nimport talib\n\nclass VN_AtrRsiStrategy(bt.Strategy):\n    def __init__(self):\n        self.pending = []\n\n    def next(self):\n        if len(self) < 100:\n            return\n        for order in self.pending:\n            if order.alive():\n                self.cancel(order)\n        self.pending = []\n        high, low, close = (np.array(line.get(size=100)) for line in\n                            (self.data.high, self.data.low, self.data.close))\n        if not self.position:\n            self.top, self.bottom = high[-1], low[-1]\n            atr = talib.ATR(high,low,close,22)\n            rsi = talib.RSI(close,5)[-1]\n            if atr[-1] > atr[-10:].mean():\n                if rsi > 66:\n                    self.pending.append(self.buy(price=close[-1]+5, exectype=bt.Order.Limit, size=1))\n                elif rsi < 34:\n                    self.pending.append(self.sell(price=close[-1]-5, exectype=bt.Order.Limit, size=1))\n        else:\n            long = self.position.size > 0\n            self.top = max(self.top, high[-1])\n            self.bottom = min(self.bottom, low[-1])\n            stop = self.top * 0.992 if long else self.bottom * 1.008\n            self.pending.append(self.close(price=stop, exectype=bt.Order.Stop))\n",
+      "fingerprint": "fb5381a2a78e0365d89a21ac6046e38104e9862d78ad36fab702614e41202c54",
+      "fills": 304,
+      "rejected": 0,
+      "shortBars": 117,
+      "bars": 1005,
+      "params": {}
+    },
+    {
+      "id": "fd9c338c1aee8b97",
+      "title": "vn.py · BollChannelStrategy",
+      "entry": "VN_BollChannelStrategy",
+      "path": "vnpy_ctastrategy/strategies/boll_channel_strategy.py",
+      "sourceUrl": "https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/boll_channel_strategy.py",
+      "framework": "vn.py",
+      "license": "MIT",
+      "note": "按原始信号移植为单股日线，使用最近 100 根日线、每次一股、逐日撤单重挂。按 Backtrader 成交规则及工作台费用计算，非原框架逐笔撮合。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/boll_channel_strategy.py\n# Daily Backtrader adaptation. Original author: 用Python的交易员\n# The MIT License (MIT)\n#\n# Copyright (c) 2015-present, Xiaoyou Chen\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nimport talib\n\nclass VN_BollChannelStrategy(bt.Strategy):\n    def __init__(self):\n        self.pending = []\n\n    def next(self):\n        if len(self) < 100:\n            return\n        for order in self.pending:\n            if order.alive():\n                self.cancel(order)\n        self.pending = []\n        high, low, close = (np.array(line.get(size=100)) for line in\n                            (self.data.high, self.data.low, self.data.close))\n        if not self.position:\n            self.top, self.bottom = high[-1], low[-1]\n            upper, _, lower = talib.BBANDS(close,18,3.4,3.4)\n            cci = talib.CCI(high,low,close,10)[-1]\n            if cci > 0:\n                self.pending.append(self.buy(price=upper[-1], exectype=bt.Order.Stop, size=1))\n            elif cci < 0:\n                self.pending.append(self.sell(price=lower[-1], exectype=bt.Order.Stop, size=1))\n        else:\n            long = self.position.size > 0\n            self.top = max(self.top, high[-1])\n            self.bottom = min(self.bottom, low[-1])\n            stop = (self.top if long else self.bottom) - (1 if long else -1) * 5.2 * talib.ATR(high, low, close, 30)[-1]\n            self.pending.append(self.close(price=stop, exectype=bt.Order.Stop))\n",
+      "fingerprint": "49d9a8a571fc554b54ed8c300d8b268c8c7490cdcec7228b4387295f16099486",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {}
+    },
+    {
+      "id": "c59fb75f5516aed0",
+      "title": "vn.py · KingKeltnerStrategy",
+      "entry": "VN_KingKeltnerStrategy",
+      "path": "vnpy_ctastrategy/strategies/king_keltner_strategy.py",
+      "sourceUrl": "https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/king_keltner_strategy.py",
+      "framework": "vn.py",
+      "license": "MIT",
+      "note": "按原始信号移植为单股日线，使用最近 100 根日线、每次一股、逐日撤单重挂。按 Backtrader 成交规则及工作台费用计算，非原框架逐笔撮合。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/vnpy/vnpy_ctastrategy/blob/da83e29f765fafd919ebb84f66c04614586d0d61/vnpy_ctastrategy/strategies/king_keltner_strategy.py\n# Daily Backtrader adaptation. Original author: 用Python的交易员\n# The MIT License (MIT)\n#\n# Copyright (c) 2015-present, Xiaoyou Chen\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nimport talib\n\nclass VN_KingKeltnerStrategy(bt.Strategy):\n    def __init__(self):\n        self.pending = []\n\n    def next(self):\n        if len(self) < 100:\n            return\n        for order in self.pending:\n            if order.alive():\n                self.cancel(order)\n        self.pending = []\n        high, low, close = (np.array(line.get(size=100)) for line in\n                            (self.data.high, self.data.low, self.data.close))\n        if not self.position:\n            self.top, self.bottom = high[-1], low[-1]\n            mid = talib.SMA(close,11)[-1]\n            width = talib.ATR(high,low,close,11)[-1] * 1.6\n            buy = self.buy(price=mid+width, exectype=bt.Order.Stop, size=1)\n            sell = self.sell(price=mid-width, exectype=bt.Order.Stop, size=1, oco=buy)\n            self.pending.extend([buy,sell])\n        else:\n            long = self.position.size > 0\n            self.top = max(self.top, high[-1])\n            self.bottom = min(self.bottom, low[-1])\n            stop = self.top * 0.992 if long else self.bottom * 1.008\n            self.pending.append(self.close(price=stop, exectype=bt.Order.Stop))\n",
+      "fingerprint": "0b784c36b265472c405f9d393909a0b4d9fa1e3703cb3cecda36c3134d956f13",
+      "fills": 474,
+      "rejected": 0,
+      "shortBars": 170,
+      "bars": 1005,
+      "params": {}
+    }
+  ]
+}
