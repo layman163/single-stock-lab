@@ -1,0 +1,498 @@
+"""Bounded local strategy evaluation, with independent books and within-engine baselines."""
+
+import hashlib
+import json
+import math
+import re
+import secrets
+import statistics
+import tempfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from threading import Event, Lock, Thread
+
+import intraday
+import bar_rules
+import technical
+import marketdata
+import strategy_params
+import studio
+from stocklab.demo import generate
+from stocklab.market import iso, read_market
+from stocklab.research import SCENARIOS
+
+HERE = Path(__file__).resolve().parent
+STATIC = HERE / "static"
+REPORTS = HERE.parents[1] / "runs" / "evaluation"
+VERSION = 1
+WEIGHTS = {"return": 25, "risk": 20, "robustness": 20, "holdout": 15, "stress": 10, "reliability": 10}
+NATIVE_NAMES = {
+    "hold": "买入持有", "w50": "50% 再平衡", "w75": "75% 再平衡",
+    "w90": "90% 再平衡", "stage": "分批投入", "core": "核心卫星",
+    "month": "月度趋势", "market": "大盘择时", "mom": "动量",
+    "vol": "目标波动率", "trendvol": "趋势控波", **intraday.PERIOD_NAMES,
+}
+
+
+class EvaluationError(ValueError):
+    pass
+
+
+def catalog():
+    stocks = json.loads((STATIC / "representative-stocks.json").read_text(encoding="utf8"))
+    oss = json.loads((STATIC / "opensource-strategies.json").read_text(encoding="utf8"))
+    native = [{"id": key, "title": NATIVE_NAMES.get(key, key), "engine": "native"}
+              for key in strategy_params.SCHEMA if key != "hold"]
+    native += [{"id": key, "title": spec["name"], "engine": "native"}
+               for key, spec in strategy_params.CLASSICS.items()]
+    entries = {row["id"]: row for row in oss["entries"]
+               if row["status"] in ("validated", "no_trades") and row.get("code")}
+    public = [{"id": key, "title": row["title"], "engine": "studio",
+               "framework": row.get("framework", ""), "status": row["status"]}
+              for key, row in entries.items()]
+    return {"stocks": stocks["stocks"], "native": native, "opensource": public,
+            "studio": studio.available(), "weights": WEIGHTS}, entries
+
+
+def windows(start, split, end, rolling):
+    result = [("full", "全区间", start, end),
+              ("research", "研究段", start, (date.fromisoformat(split) - timedelta(days=1)).isoformat()),
+              ("holdout", "留出段", split, end)]
+    if rolling:
+        # Calendar-aligned two-year windows with a one-year step, including only complete windows.
+        first, last = date.fromisoformat(start), date.fromisoformat(end)
+        def year(day, increment):
+            try:
+                return day.replace(year=day.year + increment)
+            except ValueError:
+                return day.replace(year=day.year + increment, day=28)
+        for i in range(20):
+            left = year(first, i)
+            right = year(first, i + 2) - timedelta(days=1)
+            if right > last:
+                break
+            result.append((f"roll{i+1}", f"滚动 {left.year}–{right.year}", left.isoformat(), right.isoformat()))
+    return result
+
+
+def validate(req):
+    public, sources = catalog()
+    native_ids = {x["id"]: x["title"] for x in public["native"]}
+    selected = req.get("strategies")
+    if not isinstance(selected, list) or not 1 <= len(selected) <= 200:
+        raise EvaluationError("请选择 1–200 条策略。")
+    strategies = []
+    seen = set()
+    for item in selected:
+        if not isinstance(item, dict):
+            raise EvaluationError("策略格式无效。")
+        engine, key = item.get("engine"), item.get("id")
+        if not isinstance(key, str) or not isinstance(engine, str) or (engine, key) in seen:
+            raise EvaluationError("策略不能重复。")
+        seen.add((engine, key))
+        if engine == "native" and (key in native_ids or key in strategy_params.COMBOS):
+            overrides = {"strategy_params": {key: item["params"]}} if "params" in item else {}
+            params = strategy_params.resolve(overrides, (key,))[key]
+            strategies.append(dict(engine=engine, id=key, title=params.get("name", native_ids.get(key, key)), params=params))
+        elif engine == "studio" and key in sources:
+            if not public["studio"]:
+                raise EvaluationError("当前环境没有 Python 隔离执行器。请在支持 Studio 的 Linux 环境运行。")
+            row = sources[key]
+            strategies.append(dict(engine=engine, id=key, title=row["title"], params=row.get("params") or {},
+                                   code=row["code"], entry=row["entry"], modules=row.get("modules") or {},
+                                   source=row.get("sourceUrl"), code_sha256=hashlib.sha256(row["code"].encode()).hexdigest()))
+        elif engine == "studio" and key.startswith("saved:") and len(key) <= 200:
+            if not public["studio"]:
+                raise EvaluationError("当前环境没有 Python 隔离执行器。")
+            code, entry, title = item.get("code"), item.get("entry"), item.get("title")
+            params, modules = item.get("params", {}), item.get("modules", {})
+            if (not isinstance(code, str) or not code.strip() or len(code.encode()) > 128 * 1024
+                    or not isinstance(entry, str) or not 1 <= len(entry) <= 128
+                    or not isinstance(title, str) or not 1 <= len(title) <= 120
+                    or not isinstance(params, dict) or len(params) > 64
+                    or not isinstance(modules, dict) or len(modules) > 32
+                    or not all(isinstance(v, str) for v in modules.values())
+                    or len(json.dumps([params, modules], ensure_ascii=False).encode()) > 256 * 1024):
+                raise EvaluationError("已保存 Python 策略格式或大小无效。")
+            strategies.append(dict(engine=engine, id=key, title=title, params=params, code=code,
+                                   entry=entry, modules=modules,
+                                   code_sha256=hashlib.sha256(code.encode()).hexdigest(),
+                                   modules_sha256={k: hashlib.sha256(v.encode()).hexdigest() for k, v in modules.items()}))
+        else:
+            raise EvaluationError("存在不可运行或未知的策略。")
+    source = req.get("source", "ticker")
+    symbols = req.get("symbols")
+    if source == "demo":
+        symbols = ["DEMO"]
+    elif source == "ticker":
+        if not isinstance(symbols, list) or not 1 <= len(symbols) <= 10:
+            raise EvaluationError("请选择 1–10 只股票。")
+        try:
+            symbols = [marketdata.normalize(s)[0] for s in symbols]
+        except marketdata.QuoteError as exc:
+            raise EvaluationError(str(exc)) from None
+        if len(set(symbols)) != len(symbols):
+            raise EvaluationError("股票不能重复。")
+    else:
+        raise EvaluationError("请选择真实行情或合成演示。")
+    try:
+        start, split, end = (iso(req[name]) for name in ("start", "split", "end"))
+        if not start < split < end or (date.fromisoformat(end) - date.fromisoformat(start)).days > 7305:
+            raise ValueError
+    except (ValueError, TypeError, KeyError):
+        raise EvaluationError("请输入递增的开始、留出起始、结束日期，最长 20 年。") from None
+    capital, stake = req.get("capital", 100000), req.get("stake", 1)
+    if type(capital) is not int or not 100 <= capital <= 1000000000:
+        raise EvaluationError("初始资金须为 100–10 亿整数。")
+    if type(stake) is not int or not 1 <= stake <= 1000000000:
+        raise EvaluationError("Python 默认股数须为正整数。")
+    rolling = req.get("rolling", True)
+    if type(rolling) is not bool:
+        raise EvaluationError("滚动窗口选项无效。")
+    periods = windows(start, split, end, rolling)
+    # Base + cost on both engines; lag is a native-only scenario. Limit isolated worker launches.
+    native_count = sum(s["engine"] == "native" for s in strategies)
+    studio_count = len(strategies) - native_count
+    cells = len(symbols) * len(periods)
+    if cells * native_count * 3 > 12000 or (cells * 2 + len(symbols)) * studio_count > 20000:
+        raise EvaluationError("任务过大：原生最多 12000 个情景、Python 最多 20000 次执行。请减少策略、股票或关闭滚动窗口。")
+    return dict(source=source, symbols=symbols, start=start, split=split, end=end,
+                capital=capital, stake=stake, rolling=rolling, periods=periods, strategies=strategies)
+
+
+def load_data(plan, symbol, need_reference):
+    with tempfile.TemporaryDirectory() as temp:
+        folder = Path(temp)
+        if plan["source"] == "demo":
+            generate(folder / "demo")
+            prices = (folder / "demo" / "DEMO.csv").read_text(encoding="utf8")
+            reference = (folder / "demo" / "INDEX.csv").read_text(encoding="utf8") if need_reference else None
+            quote = {"provider": "合成演示（非真实股票）", "currency": "USD", "notes": []}
+        else:
+            request = dict(ticker=symbol, start=plan["start"], end=plan["end"])
+            try:
+                body, quote, _ = marketdata.load(dict(request, rules=["market"] if need_reference else []))
+            except marketdata.QuoteError:
+                if not need_reference:
+                    raise
+                body, quote, _ = marketdata.load(request)
+                quote["notes"] = [*quote.get("notes", []), "大盘基准不可用；仅依赖它的策略会失败。"]
+            prices, reference = body["prices"], body.get("benchmark")
+        price_file = folder / "input.csv"
+        price_file.write_text(prices, encoding="utf8")
+        actual, bars = read_market(price_file)
+        if actual != symbol:
+            raise EvaluationError("行情代码与请求不一致。")
+        ref = ()
+        if reference:
+            ref_file = folder / "reference.csv"
+            ref_file.write_text(reference, encoding="utf8")
+            _, ref = read_market(ref_file)
+        provenance = {k: quote.get(k) for k in ("provider", "currency", "notes", "cached", "fetched")}
+        provenance["prices_sha256"] = hashlib.sha256(prices.encode()).hexdigest()
+        provenance["reference_sha256"] = hashlib.sha256(reference.encode()).hexdigest() if reference else None
+        return bars, ref, prices, provenance
+
+
+def curve_metrics(values, capital, fills, turnover, rejected=0, short_bars=0):
+    if not values or not all(math.isfinite(x) for x in values) or values[0] <= 0:
+        raise EvaluationError("权益曲线无效。")
+    # Never hide insolvency or nonpositive equity by skipping returns.
+    daily = [b / a - 1 for a, b in zip(values, values[1:])] if min(values) > 0 else []
+    vol = statistics.stdev(daily) * math.sqrt(252) if len(daily) > 1 else 0
+    downside = math.sqrt(statistics.mean([min(0, x)**2 for x in daily]) * 252) if daily else None
+    peak, dd = capital, 0.0
+    for value in values:
+        peak = max(peak, value)
+        dd = min(dd, value / peak - 1)
+    return dict(ret=values[-1] / capital - 1, dd=dd,
+                sharpe=statistics.mean(daily) * 252 / vol if vol else None,
+                downside=downside, volatility=vol if daily else None,
+                turnover=turnover, fills=fills, rejected=rejected, short_bars=short_bars,
+                insolvent=min(values) <= 0)
+
+
+def native_case(strategy, plan, bars, reference, scenario):
+    cfg = SCENARIOS[scenario]
+    names = ("hold", strategy["id"])
+    params = strategy_params.resolve({"strategy_params": {strategy["id"]: strategy["params"]}}, names)
+    labels = [b.day for b in bars]
+    if any(k == "market" for k, _ in strategy_params.leaves(params)):
+        ref = tuple(b for b in reference if labels[0] <= b.day <= labels[-1])
+        if not set(labels).issubset(b.day for b in ref):
+            raise EvaluationError("大盘基准缺少对应交易日。")
+    else:
+        ref = ()
+    # No entries before the minimum source history exists. Distinguish insufficient
+    # warm-up from an intentional cash position; the latter is still a valid result.
+    for name, p in strategy_params.leaves({strategy["id"]: params[strategy["id"]]}):
+        clock = bar_rules.cadence(name, p, 1)
+        if clock:
+            ready = clock.earliest_fill(name, 0, cfg.extra_delay) < len(bars)
+        elif name in intraday.PERIOD_NAMES:
+            ready = len(bars) > technical.needed(name, p) + cfg.extra_delay
+        elif name in ("month", "core", "market", "mom", "vol", "trendvol"):
+            tape = ref if name == "market" else bars
+            decision_bars = tape[:max(0, len(tape)-1-cfg.extra_delay)]
+            ends = [i for i, b in enumerate(decision_bars) if b.month_end]
+            required = p.get("samples", 0) if name != "mom" else p["steps"] + 1
+            ready = len(ends) >= required and bool(ends)
+            if name in ("vol", "trendvol"):
+                ready = ready and ends[-1] >= p["vol_window"] if ends else False
+        else:
+            ready = True
+        if not ready:
+            raise EvaluationError(f"{name} 暖机历史不足，不能将无成交视为策略表现。")
+    books, results = intraday.compare(bars, 0, bars, ref, names, plan["capital"], cfg, labels,
+                                     params=params, daily_mode=True)
+    def metrics(key):
+        return curve_metrics([p.equity / 100 for p in books[key].path], plan["capital"],
+                             results[key]["orders"], results[key]["turnover"])
+    return metrics(strategy["id"]), metrics("hold")
+
+
+def studio_case(strategy, plan, prices, bars, scenario, *, audit=False):
+    result = studio.handle(dict(action="run", code=strategy["code"], entry=strategy["entry"],
+                                modules=strategy["modules"], params=strategy["params"],
+                                cash=plan["capital"], stake=plan["stake"], fee=SCENARIOS[scenario].fee_bp / 100,
+                                source="csv", prices=prices, start=bars[0].day, end=bars[-1].day, years=0))
+    equity, baseline, fills = result["equity"], result["baseline"], result["fills"]
+    turnover = sum(abs(f[1] * f[2]) for f in fills) / max(1, statistics.mean(equity))
+    price = result["rows"][1][1]
+    units = math.floor(plan["capital"] / (price * (1 + SCENARIOS[scenario].fee_bp / 10000)))
+    baseline_turnover = units * price / max(1, statistics.mean(baseline))
+    result_metrics = curve_metrics(equity, plan["capital"], len(fills), turnover, result["rejected"], result["shortBars"])
+    if audit:
+        # Re-run on the exact normalized prefix, not a re-adjusted history.
+        # End-of-series behavior on the final prefix bar is not compared.
+        n = len(equity) * 2 // 3
+        try:
+            prefix = studio.sandbox(dict(action="run", code=strategy["code"], entry=strategy["entry"],
+                                         modules=strategy["modules"], params=strategy["params"],
+                                         cash=plan["capital"], stake=plan["stake"], fee=SCENARIOS[scenario].fee_bp / 10000,
+                                         symbol=result["symbol"], rows=result["rows"][:n]))
+            values, prefix_fills = prefix.get("equity"), prefix.get("fills")
+            same = (isinstance(values, list) and len(values) == n and
+                    all(type(x) in (int, float) and math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-5)
+                        for x, y in zip(values[:-1], equity[:n-1], strict=True)) and
+                    isinstance(prefix_fills, list) and
+                    [f for f in prefix_fills if f[0] < n-1] == [f for f in fills if f[0] < n-1])
+            result_metrics["prefix_audit"] = "consistent" if same else "mismatch"
+        except (ValueError, TypeError, IndexError, ArithmeticError, RuntimeError):
+            result_metrics["prefix_audit"] = "error"
+    return (result_metrics, curve_metrics(baseline, plan["capital"], int(units > 0), baseline_turnover))
+
+
+def clip(x):
+    return round(max(0, min(100, x)), 2)
+
+
+def median(rows, key):
+    values = [x[key] for x in rows if x.get(key) is not None]
+    return statistics.median(values) if values else None
+
+
+def summarize(rows, strategy, expected=None):
+    """Absolute benchmark-relative rubric; never rank an incomplete or no-fill batch."""
+    expected = len(rows) if expected is None else expected
+    valid = [r for r in rows if r["status"] == "ok"]
+    base = [r for r in valid if r["scenario"] == "base"]
+    full = [r for r in base if r["window"] == "full"]
+    holdout = [r for r in base if r["window"] == "holdout"]
+    # Full windows overlap the research, holdout, and rolling windows: do not
+    # count them twice for robustness. Rolling results are diagnostic, not independent samples.
+    robustness = [r for r in base if r["window"] in ("research", "holdout")]
+    rolling = [r for r in base if r["window"].startswith("roll")]
+    win_rate = lambda data: sum(r["excess"] > 1e-9 for r in data) / len(data) if data else None
+    by_key = {(r["symbol"], r["window"], r["scenario"]): r for r in valid}
+    cost_delta, delay_delta = [], []
+    for r in base:
+        if r["window"] != "full":
+            continue
+        for scenario, output in (("cost", cost_delta), ("lag", delay_delta)):
+            peer = by_key.get((r["symbol"], r["window"], scenario))
+            if peer:
+                output.append(peer["excess"] - r["excess"])
+    no_fills = sum(r["metrics"]["fills"] == 0 for r in base)
+    errors = len(rows) - len(valid)
+    not_run = expected - len(rows)
+    rejected = sum(r["metrics"]["rejected"] for r in valid)
+    insolvent = any(r["metrics"]["insolvent"] for r in valid)
+    prefix_checks = [r["metrics"].get("prefix_audit") for r in full if strategy["engine"] == "studio"]
+    prefix_failures = sum(status != "consistent" for status in prefix_checks)
+    eligible = (expected > 0 and not errors and not not_run and full and holdout and robustness and
+                len(cost_delta) == len(full) and
+                (strategy["engine"] == "studio" or len(delay_delta) == len(full)) and
+                not insolvent and not prefix_failures and all(r["baseline"]["fills"] for r in base) and any(r["metrics"]["fills"] for r in full) and
+                any(r["metrics"]["fills"] for r in holdout))
+    out = dict(engine=strategy["engine"], id=strategy["id"], title=strategy["title"],
+               expected=expected, completed=len(valid), errors=errors, not_run=not_run,
+               base_completed=len(base), no_fill=no_fills, rejected=rejected,
+               insolvent=insolvent, prefix_checks=len(prefix_checks), prefix_failures=prefix_failures,
+               eligible=bool(eligible), score=None, dimensions=None,
+               median_excess=median(full, "excess"), worst_excess=min((r["excess"] for r in full), default=None),
+               median_return=median(full, "ret"), median_dd=median(full, "dd"), worst_dd=min((r["dd"] for r in full), default=None),
+               median_sharpe=median(full, "sharpe"), median_downside=median(full, "downside"),
+               median_turnover=median(full, "turnover"), win_rate=win_rate(robustness),
+               holdout_excess=median(holdout, "excess"), holdout_win_rate=win_rate(holdout),
+               rolling_excess=median(rolling, "excess"), rolling_win_rate=win_rate(rolling),
+               cost_delta=statistics.median(cost_delta) if cost_delta else None,
+               delay_delta=statistics.median(delay_delta) if delay_delta else None)
+    if eligible:
+        dd_gain = median(full, "dd_gain")
+        # Transparent fixed anchors, in percentage-point units. Cost and delay
+        # stress compare excess over the *same stressed baseline*.
+        scores = {
+            "return": clip(50 + 100 * out["median_excess"]),
+            "risk": clip(50 + 100 * dd_gain + 10 * (out["median_sharpe"] or 0)),
+            "robustness": clip(65 * out["win_rate"] + 0.35 * clip(50 + 100 * min(r["excess"] for r in robustness))),
+            "holdout": clip(0.5 * clip(50 + 100 * out["holdout_excess"]) + 50 * out["holdout_win_rate"]),
+            "stress": clip(100 + 200 * min(0, out["cost_delta"], out["delay_delta"] or 0)),
+            "reliability": clip(100 * (1 - no_fills / len(base)) - min(30, rejected)),
+        }
+        out["dimensions"] = scores
+        out["score"] = round(sum(scores[k] * weight / 100 for k, weight in WEIGHTS.items()), 2)
+    return out
+
+
+def compute(plan, cancel, progress):
+    rows, provenance = [], {}
+    total = sum(len(plan["symbols"]) * len(plan["periods"]) * (3 if s["engine"] == "native" else 2)
+                for s in plan["strategies"])
+    needs_reference = any(s["engine"] == "native" and
+                          any(k == "market" for k, _ in strategy_params.leaves({s["id"]: s["params"]}))
+                          for s in plan["strategies"])
+    for symbol in plan["symbols"]:
+        if cancel.is_set():
+            break
+        try:
+            bars, ref, prices, provenance[symbol] = load_data(plan, symbol, needs_reference)
+            data_error = None
+        except (ValueError, OSError, ArithmeticError) as exc:
+            data_error = str(exc)[:300] or "行情读取失败。"
+        except Exception:
+            data_error = "行情读取失败，请检查数据源。"
+        for window, title, start, end in plan["periods"]:
+            tape = tuple(b for b in bars if start <= b.day <= end) if not data_error else ()
+            for strategy in plan["strategies"]:
+                scenarios = ("base", "cost", "lag") if strategy["engine"] == "native" else ("base", "cost")
+                for scenario in scenarios:
+                    if cancel.is_set():
+                        break
+                    row = dict(symbol=symbol, window=window, window_title=title, start=start, end=end,
+                               engine=strategy["engine"], id=strategy["id"], scenario=scenario)
+                    try:
+                        if data_error:
+                            raise EvaluationError(data_error)
+                        # A truncated stock history is not silently treated as the requested period.
+                        if (len(tape) < 60 or (date.fromisoformat(tape[0].day) - date.fromisoformat(start)).days > 14
+                                or (date.fromisoformat(end) - date.fromisoformat(tape[-1].day)).days > 14):
+                            raise EvaluationError("区间行情不完整或不足 60 个交易日。")
+                        row.update(actual_start=tape[0].day, actual_end=tape[-1].day, sessions=len(tape))
+                        m, b = (native_case(strategy, plan, tape, ref, scenario) if strategy["engine"] == "native"
+                                else studio_case(strategy, plan, prices, tape, scenario, audit=window == "full" and scenario == "base"))
+                        row.update(status="ok", metrics=m, baseline=b,
+                                   excess=m["ret"]-b["ret"], dd_gain=m["dd"]-b["dd"],
+                                   **{k: m[k] for k in ("ret", "dd", "sharpe", "turnover", "downside")})
+                    except (ValueError, ArithmeticError, RuntimeError, OSError) as exc:
+                        row.update(status="error", error=str(exc)[:300] or "回测失败。")
+                    except Exception:
+                        row.update(status="error", error="回测执行失败。")
+                    rows.append(row)
+                    progress(len(rows), total, symbol, strategy["title"], title, scenario)
+    summaries = [summarize([r for r in rows if r["id"] == s["id"] and r["engine"] == s["engine"]], s,
+                           expected=len(plan["symbols"])*len(plan["periods"])*(3 if s["engine"]=="native" else 2))
+                 for s in plan["strategies"]]
+    if cancel.is_set():
+        for s in summaries:
+            s.update(eligible=False, score=None, dimensions=None)
+    summaries.sort(key=lambda s: (s["engine"], s["score"] is None, -(s["score"] or 0), s["title"]))
+    return dict(schema=VERSION, plan={**plan, "strategies": [{k: v for k, v in s.items() if k not in ("code", "modules")}
+                                                          for s in plan["strategies"]]},
+                provenance=provenance, rows=rows, summaries=summaries, weights=WEIGHTS,
+                cancelled=cancel.is_set(), expected=total, completed=len(rows),
+                methodology={"version": VERSION, "capital_reset": True, "min_sessions": 60,
+                             "max_endpoint_gap_days": 14, "fee_bp": {"base": 5, "cost": 25, "lag": 5},
+                             "delay_sessions": {"base": 0, "cost": 0, "lag": 1},
+                             "engine_comparison": "within engine only",
+                             "score_anchors": {"return": "clip(50 + 100 * median_full_excess)",
+                                               "risk": "clip(50 + 100 * median_dd_gain + 10 * median_sharpe)",
+                                               "robustness": "clip(65 * win_rate + .35 * clip(50 + 100 * worst_excess)); research and holdout only",
+                                               "holdout": "clip(.5 * clip(50 + 100 * median_holdout_excess) + 50 * holdout_win_rate)",
+                                               "stress": "clip(100 + 200 * min(0, median_cost_delta, median_lag_delta))",
+                                               "reliability": "clip(100 * (1 - base_no_fill_rate) - min(30, rejected))"},
+                             "limits": ["No evidence of future profitability", "Studio prefix consistency is diagnostic, not proof of absence of lookahead",
+                                        "Rolling windows overlap and are diagnostic", "Native and Studio differ in accounting and sizing",
+                                        "Holdout is chronological, not guaranteed unseen"]})
+
+
+class Jobs:
+    """One local research job at a time; no arbitrary Python from this API."""
+    def __init__(self):
+        self.lock = Lock()
+        self.state = {"status": "idle"}
+        self.cancel = Event()
+
+    def action(self, req):
+        action = req.get("action")
+        if action == "catalog":
+            return catalog()[0]
+        if action == "history":
+            paths = [p for p in REPORTS.glob("*.json") if re.fullmatch(r"[0-9a-f]{24}", p.stem)
+                     and p.is_file() and not p.is_symlink()]
+            entries = []
+            for path in sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True)[:20]:
+                try:
+                    report = json.loads(path.read_text(encoding="utf8"))
+                    p = report["plan"]
+                    stamp = datetime.fromtimestamp(path.stat().st_mtime).strftime("%m-%d %H:%M")
+                    label = f"{stamp} | {p['start']}–{p['end']} | {len(p['symbols'])} 股 / {len(p['strategies'])} 策略"
+                    entries.append({"id": path.stem, "label": label})
+                except (OSError, ValueError, KeyError, TypeError):
+                    continue
+            return {"reports": entries}
+        if action == "load":
+            job_id = req.get("id")
+            if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{24}", job_id):
+                raise EvaluationError("报告编号无效。")
+            path = REPORTS / (job_id + ".json")
+            if not path.is_file() or path.is_symlink():
+                raise EvaluationError("未找到评判报告。")
+            return {"report": json.loads(path.read_text(encoding="utf8"))}
+        with self.lock:
+            if action == "status":
+                return dict(self.state)
+            if action == "cancel":
+                if self.state["status"] == "running":
+                    self.cancel.set()
+                return {"status": self.state["status"]}
+            if action != "start":
+                raise EvaluationError("未知评判操作。")
+            if self.state["status"] == "running":
+                raise EvaluationError("已有评判任务正在运行。")
+            plan = validate(req)
+            self.cancel = Event()
+            self.state = {"status": "running", "id": secrets.token_hex(12), "done": 0, "total": None}
+            Thread(target=self._work, args=(plan, self.state["id"], self.cancel), daemon=True).start()
+            return dict(self.state)
+
+    def _work(self, plan, job_id, cancel):
+        def progress(done, total, symbol, name, window, scenario):
+            with self.lock:
+                self.state.update(done=done, total=total, current=[symbol, name, window, scenario])
+        try:
+            report = compute(plan, cancel, progress)
+            REPORTS.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path = REPORTS / (job_id + ".json")
+            temp = REPORTS / (job_id + ".tmp")
+            temp.write_text(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2), encoding="utf8")
+            temp.replace(path)
+            with self.lock:
+                self.state.update(status="cancelled" if report["cancelled"] else "complete", report=report,
+                                  done=report["completed"], total=report["expected"])
+        except Exception:
+            with self.lock:
+                self.state.update(status="failed", error="评判任务未完成，请检查行情、环境或本地报告目录。")
+
+
+JOBS = Jobs()

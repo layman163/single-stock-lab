@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>策略评判中心 · Single Stock Lab</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/evaluation.css">
+<script defer src="/evaluation.js"></script></head>
+<body class="evaluation-page">
+<header class="topbar"><div class="wrap evaluation-nav">
+<a class="brand" href="/"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#087f72"/><path d="M9 25.5v-7m6 7V13m6 12.5V17m6 8.5V8.7" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>Single Stock Lab</a>
+<nav aria-label="主导航"><a class="nav-btn" href="/">回测工作台</a><a class="nav-btn" href="/#library">策略库</a><a class="nav-btn active" href="/evaluation" aria-current="page">策略评判</a><a class="nav-btn" href="/studio">策略编辑器</a></nav>
+</div></header>
+<main class="wrap evaluation-main">
+<section class="evaluation-heading"><div><h1>策略评判中心</h1><p>以同一股票、同一期间的买入持有为基准，比较收益、风险与稳定性。</p></div><span class="eval-badge">研究回测 · 不执行交易</span></section>
+<div class="evaluation-layout">
+<section class="panel eval-config"><h2>评判配置</h2>
+<form id="evaluationForm">
+<fieldset id="evaluationInputs">
+<label class="eval-label" for="dataSource">行情来源</label>
+<select class="eval-input" id="dataSource"><option value="ticker">真实股票日线（沿用工作台数据源）</option><option value="demo">合成演示（非真实股票）</option></select>
+<div id="stockSection"><div class="eval-section-head"><h3>典型股票库</h3><button type="button" class="eval-link" id="allStocks">全选 / 清空</button></div>
+<div class="stock-grid" id="stockList"></div>
+<label class="eval-label" for="extraSymbols">其他股票（逗号分隔，合计最多 10 只）</label><input id="extraSymbols" class="eval-input" placeholder="AAPL, SPY" autocomplete="off"></div>
+<div class="eval-section-head"><h3>验证时间</h3><button type="button" class="eval-link" id="referenceDates">2018–2023 参考期</button></div>
+<div class="eval-dates"><label>开始日<input id="startDate" type="date" class="eval-input" value="2018-01-02" required></label><label>留出起始日<input id="splitDate" type="date" class="eval-input" value="2022-01-01" required></label><label>结束日<input id="endDate" type="date" class="eval-input" value="2023-12-29" required></label></div>
+<label class="eval-check"><input type="checkbox" id="rolling" checked>增加两年滚动窗口（每年移动一次）</label>
+<p class="eval-note">研究段与留出段独立重跑，不自动调参。2018–2023 曾用于挑选股票，留出段不等于严格独立样本。</p>
+<div class="eval-section-head"><h3>候选策略</h3><span id="selectedCount" class="eval-note"></span></div>
+<div class="eval-picker-tabs" role="group" aria-label="策略来源"><button type="button" data-type="native" aria-pressed="true">原生 / 组合</button><button type="button" data-type="opensource" aria-pressed="false">开源</button><button type="button" data-type="saved" aria-pressed="false">我的 Python</button></div>
+<input class="eval-input" id="strategySearch" type="search" placeholder="搜索策略或框架" aria-label="搜索策略">
+<div class="eval-pick-tools"><button type="button" id="selectVisible" class="eval-link">选择当前列表</button><button type="button" id="clearStrategies" class="eval-link">清空所有策略</button></div>
+<div id="strategyList" class="strategy-list" aria-label="候选策略"></div>
+<label class="eval-check" id="savedParamsLabel"><input id="savedParams" type="checkbox" checked>原生策略使用工作台已保存的日线参数</label>
+<div class="eval-numbers"><label>初始资金<input id="capital" class="eval-input" type="number" min="100" max="1000000000" value="100000" required></label><label>Python 默认股数<input id="stake" class="eval-input" type="number" min="1" max="1000000000" value="1" required></label></div>
+<p class="eval-note">基础单边 0.05%，成本情景 0.25%；原生额外测试延迟一天。每个区间从现金开始，开源策略保留原始仓位逻辑。</p>
+</fieldset>
+<div class="eval-run-row"><button class="primary" id="startEvaluation" type="submit" disabled>运行评判</button><button type="button" class="eval-secondary" id="cancelEvaluation" disabled>停止</button></div>
+<p class="eval-note" id="estimate">正在读取策略库…</p>
+</form></section>
+<section class="eval-results">
+<div class="panel eval-overview"><div class="eval-section-head"><h2>评判结果</h2><button type="button" class="eval-secondary" id="exportReport" disabled>导出报告 JSON</button></div>
+<div id="progressBox" class="eval-progress" aria-live="polite"><p id="progressText">选择股票及策略后运行，结果将显示在下方。</p><progress id="progressBar" value="0" max="1" hidden></progress><p class="eval-note" id="progressDetail"></p></div>
+<div id="errorBox" class="eval-error" role="alert" hidden></div>
+<div id="reportMeta" class="eval-report-meta" hidden></div>
+<div id="historyPanel" class="eval-history"><label for="historySelect">历史报告</label><select class="eval-input" id="historySelect"><option value="">选择已保存的报告</option></select><button type="button" class="eval-secondary" id="loadHistory">查看</button></div>
+</div>
+<div id="scorePanel" class="panel eval-result-panel" hidden>
+<div class="eval-section-head"><h2>策略排名与六维评分</h2><select id="engineFilter" class="eval-input eval-filter" aria-label="筛选引擎"><option value="native">原生引擎</option><option value="studio">Python / Backtrader</option></select></div>
+<p class="eval-note">仅同引擎内排序；缺数据、失败、权益非正或留出段全部无成交的策略不参与排名。评分为研究规则，不代表未来收益。</p>
+<div class="eval-scroll"><table id="scoreTable"><thead><tr><th>策略 / 等级</th><th>总分</th><th>中位超额</th><th>最差超额</th><th>中位回撤</th><th>胜率</th><th>留出超额</th><th>滚动超额</th><th>成本冲击</th><th>延迟冲击</th><th>成交覆盖</th></tr></thead><tbody></tbody></table></div>
+<div class="dimension-legend" id="dimensionsLegend"></div>
+</div>
+<div class="panel eval-result-panel" id="matrixPanel" hidden>
+<div class="eval-section-head"><h2>股票 × 策略矩阵</h2><select id="windowFilter" class="eval-input eval-filter" aria-label="评判时间窗口"></select></div>
+<p class="eval-note">单元格为基础费率下相对买入持有的超额收益（百分点）。点击查看各压力情景和风险指标。</p>
+<div class="eval-scroll"><table id="matrixTable"><thead></thead><tbody></tbody></table></div>
+<div id="cellDetail" class="cell-details" aria-live="polite"></div>
+</div>
+<div id="methodPanel" class="panel eval-method"><details><summary>评判方法与边界</summary><p>收益 25%、风险 20%、稳健性 20%、留出验证 15%、压力 10%、运行可靠性 10%。固定评分锚点与原始结果随报告导出；全区间、研究段、留出段及重叠滚动窗口不是独立样本。</p><p>原生权益含股息，Python 编辑器按价格收益、区间内拆股复权；成本压力一致，额外延迟仅原生支持。Python 完整期截断前缀一致性检查不等于无未来函数证明；需继续审查源码和样本外数据。每笔交易均仅为模拟。</p></details></div>
+</section>
+</div></main></body></html>

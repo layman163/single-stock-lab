@@ -1647,6 +1647,7 @@ async function init(){
       $('status').title='美股历史日线权限已验证，实际数据来源见回测结果。';
       status(true);
     }
+    for(const link of all(".evaluation-link"))link.hidden=!info.evaluation;
     if(info.studio){
       studioSignals=info.studio_signals||{};
       for(const link of all('.studio-link')){

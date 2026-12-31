@@ -17,6 +17,8 @@ macOS 用户可以在仓库根目录双击 `启动网页版.command`。首次启
 
 Linux 个人环境可启用[策略编辑器](docs/strategy-editor.md)，直接粘贴 Backtrader 策略类，选择自定义指标、调整参数并对比日线回测。也可在策略库中点击「用 Python 改写」，将 13 种日线技术规则之一转为可编辑的策略。编辑器使用独立的隔离进程和 Backtrader 模拟成交。
 
+[策略评判中心](docs/strategy-evaluation.md)支持典型股票库、跨股票和时间窗口回测、成本压力测试及同引擎六维评分，提供可复核的买入持有基准和本地报告。
+
 网页支持美股、沪深 A 股和港股行情，提供 1 分钟至日线的六种周期、独立策略参数、多股监控和模拟买卖提醒。网页版共 24 个方案，支持[组合投票与加权仓位](docs/web-strategies.md)。行情可能延迟，程序不下单。安装命令、数据源、凭据管理和监控限制见[本地部署指南](docs/local-web.md)。
 
 在「K 线信号」中可以逐根对照价格与多个指标，拖动时间区间比较方向或强度的相关性。图表和统计库随项目提供。[试用合成行情](http://127.0.0.1:8765/?source=demo&view=signals&rules=ma200,macd,rsi,band,cmf)需先启动网页版。详见[色带与相关性](docs/web-strategies.md#色带与相关性)和[开源组件的分工](docs/open-source.md)。

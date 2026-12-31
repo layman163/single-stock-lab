@@ -815,21 +815,21 @@ dialog::backdrop{background:#141e31a1;backdrop-filter:blur(3px)}
 }
 
 .header-row nav a.nav-btn {display:inline-flex;align-items:center;white-space:nowrap}
-@media(max-width:1200px){.header-row:has(.studio-link:not([hidden])){gap:16px}.header-row nav:has(.studio-link:not([hidden])){gap:16px}}
-@media(max-width:1080px){.header-row:has(.studio-link:not([hidden])) #status,.header-row:has(.studio-link:not([hidden])) .vline{display:none}}
+@media(max-width:1200px){.header-row:has(:is(.studio-link,.evaluation-link):not([hidden])){gap:16px}.header-row nav:has(:is(.studio-link,.evaluation-link):not([hidden])){gap:16px}}
+@media(max-width:1080px){.header-row:has(:is(.studio-link,.evaluation-link):not([hidden])) #status,.header-row:has(:is(.studio-link,.evaluation-link):not([hidden])) .vline{display:none}}
 @media(max-width:960px){
-  .header-row:has(.studio-link:not([hidden])) .brand{font-size:17px}
+  .header-row:has(:is(.studio-link,.evaluation-link):not([hidden])) .brand{font-size:17px}
 }
 @media(max-width:840px){
-  .header-row:has(.studio-link:not([hidden])){
+  .header-row:has(:is(.studio-link,.evaluation-link):not([hidden])){
     height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;padding-top:12px;
   }
-  .header-row nav:has(.studio-link:not([hidden])){
+  .header-row nav:has(:is(.studio-link,.evaluation-link):not([hidden])){
     grid-column:1/-1;grid-row:2;height:45px;margin-top:4px;gap:14px;overflow-x:auto;overflow-y:hidden;
   }
-  .header-row:has(.studio-link:not([hidden])) .top-tools{grid-column:2;grid-row:1}
+  .header-row:has(:is(.studio-link,.evaluation-link):not([hidden])) .top-tools{grid-column:2;grid-row:1}
 }
 @media(max-width:390px){
-  .header-row:has(.studio-link:not([hidden])) .brand{font-size:15px}
-  .header-row nav:has(.studio-link:not([hidden])){gap:8px}
+  .header-row:has(:is(.studio-link,.evaluation-link):not([hidden])) .brand{font-size:15px}
+  .header-row nav:has(:is(.studio-link,.evaluation-link):not([hidden])){gap:8px}
 }

@@ -35,6 +35,7 @@ import strategy_params
 import monitor_service
 import technical
 import studio
+import evaluation
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -43,6 +44,9 @@ RUNS = PROJECT / "runs" / "web"
 ASSETS = {
     "/": ("index.html", "text/html"),
     "/studio": ("studio.html", "text/html"),
+    "/evaluation": ("evaluation.html", "text/html"),
+    "/evaluation.js": ("evaluation.js", "application/javascript"),
+    "/evaluation.css": ("evaluation.css", "text/css"),
     "/studio.js": ("studio.js", "application/javascript"),
     "/studio.css": ("studio.css", "text/css"),
     "/opensource-strategies.json": ("opensource-strategies.json", "application/json"),
@@ -382,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
         # Browser API requests and result downloads must stay local.
         if len(self.headers.get_all("Host", [])) != 1 or host not in hosts:
             return False
-        if self.command in ("GET", "HEAD") and self.path.partition("?")[0] in ("/", "/index.html", "/studio"):
+        if self.command in ("GET", "HEAD") and self.path.partition("?")[0] in ("/", "/index.html", "/studio", "/evaluation"):
             return True
         return (not origin or origin == [f"http://{host}"]) and self.headers.get(
             "Sec-Fetch-Site"
@@ -434,6 +438,7 @@ class Handler(BaseHTTPRequestHandler):
                         historical_feed=alpaca_local.verified_feed() if not hasattr(self.server, "pairing") else None,
                         studio_signals=intraday.PERIOD_NAMES,
                         studio=studio.available() and not hasattr(self.server, "pairing"),
+                        evaluation=not hasattr(self.server, "pairing"),
                         features=getattr(self.server, "features", None) is not None,
                         monitoring=getattr(self.server, "monitor", None) is not None,
                         mac_keychain=sys.platform == "darwin",
@@ -477,8 +482,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.respond({"error": "仅允许本机同源访问。"}, 403)
         path = self.path.partition("?")[0]
-        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor", "/api/observations", "/api/features", "/api/studio"):
+        if path not in ("/api/run", "/api/validate", "/api/alpaca", "/api/monitor", "/api/observations", "/api/features", "/api/studio", "/api/evaluation"):
             return self.respond({"error": "接口不存在。"}, 404)
+        if path == "/api/evaluation" and (
+            self.path != path or hasattr(self.server, "pairing")
+            or self.headers.get_all("Origin") != ["http://" + self.headers["Host"]]
+            or self.headers.get_all("X-StockLab-Evaluation") != ["1"]
+        ):
+            return self.respond({"error": "请从电脑本机策略评判中心操作。"}, 403)
         if path == "/api/studio" and (
             self.path != path
             or self.headers.get_all("Origin") != ["http://" + self.headers["Host"]]
@@ -517,8 +528,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({"error": "请提供有效的请求长度。"}, 400)
         size = int(sizes[0])
         if size > {"/api/alpaca": 4096, "/api/monitor": 65536, "/api/observations": 512,
-                   "/api/features": 1024}.get(path, MAX_BODY):
-            return self.respond({"error": "请求超过 16 MiB，请缩小 CSV 文件。"}, 413)
+                   "/api/features": 1024, "/api/evaluation": 2*1024*1024}.get(path, MAX_BODY):
+            return self.respond({"error": "评判请求超过 2 MiB，请减少自存代码数量。" if path == "/api/evaluation"
+                                 else "请求超过 16 MiB，请缩小 CSV 文件。"}, 413)
         slots = OBSERVATION_SLOTS if path in ("/api/observations","/api/features") else SLOTS
         if not slots.acquire(blocking=False):
             if path == "/api/observations":
@@ -529,6 +541,11 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(obj, dict):
                 raise Invalid("请提供有效的参数。")
             library = getattr(self.server, "features", None)
+            if path == "/api/evaluation":
+                try:
+                    return self.respond(evaluation.JOBS.action(obj))
+                except (evaluation.EvaluationError, minute_store.PeriodError) as exc:
+                    raise Invalid(str(exc)) from None
             if path == "/api/studio":
                 try:
                     return self.respond(studio.handle(obj))
