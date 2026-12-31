@@ -424,8 +424,18 @@ sell=profit>=3 or profit<=-1.5 or s.fast<s.slowema""",
 )
 
 
-def records(owner, root):
-    repo, commit, license_hash, author, license_id, framework = PROJECTS[owner]
+def records(
+    owner,
+    root,
+    *,
+    projects=PROJECTS,
+    files_by_owner=FILES,
+    rules=RULES,
+    disclosures=DISCLOSURES,
+    costs=COSTS,
+    books=BOOK,
+):
+    repo, commit, license_hash, author, license_id, framework = projects[owner]
 
     def blob(path):
         return read(root, commit, path)
@@ -436,7 +446,7 @@ def records(owner, root):
         or digest(blob("LICENSE")) != license_hash
     ):
         raise ValueError("Wrong source revision or license")
-    for name, (source_owner, path, title, note, step) in RULES.items():
+    for name, (source_owner, path, title, note, step) in rules.items():
         if source_owner != owner:
             continue
         raw = blob(path)
@@ -446,7 +456,7 @@ def records(owner, root):
             if isinstance(n, ast.ClassDef) and n.name == name[1:] + "Strategy"
         )
         lines = f"源文件第{cls.lineno}–{cls.end_lineno}行。"
-        files = {file: digest(blob(file)) for file in (*FILES[owner], path)}
+        files = {file: digest(blob(file)) for file in (*files_by_owner[owner], path)}
         key = framework + "_" + name
         row = entry(
             "https://github.com/" + owner + "/" + repo,
@@ -455,10 +465,10 @@ def records(owner, root):
             key,
             framework + " · " + title,
             license_id,
-            RISK + COSTS[owner] + lines + note + DISCLOSURES.get(name, ""),
+            RISK + costs[owner] + lines + note + disclosures.get(name, ""),
             framework,
         )
-        logic = "import numpy as np\n" + signal(name, step) + BOOK[owner]
+        logic = "import numpy as np\n" + signal(name, step) + books[owner]
         notice = indent(blob("LICENSE").decode().strip(), "# ")
         strategy = f"""class {key}(bt.Strategy):
     def __init__(self):

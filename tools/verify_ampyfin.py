@@ -213,10 +213,10 @@ def orders(rules=RULES, path=TAPES):
     return result
 
 
-def ledger(request, tape, *, allow_short=False):
+def ledger(request, tape, *, allow_short=False, initial=100000.0):
     # Reconstruct the cash account without Backtrader from original signed orders.
     bars = list(csv.DictReader(io.StringIO(request["prices"])))
-    cash = 100000.0
+    cash = initial
     position = rejected = short = 0
     fills = []
     curve = []

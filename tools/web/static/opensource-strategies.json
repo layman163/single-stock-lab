@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 817,
-    "validated": 669,
-    "noTrades": 96,
+    "total": 829,
+    "validated": 678,
+    "noTrades": 99,
     "excluded": 52
   },
   "verification": {
@@ -4044,6 +4044,12 @@
       "commit": "392bf4cd5f989095053366f5a6677041333f3494",
       "license": "MIT",
       "scope": "HarleyHu01 · single-symbol daily target weights"
+    },
+    {
+      "repository": "https://github.com/ClayDong/MingCe",
+      "commit": "72663b33c477655b760a6c71446e9dc5856c9fcc",
+      "license": "MIT",
+      "scope": "ClayDong · single-symbol daily share orders"
     }
   ],
   "chunks": [
@@ -4250,6 +4256,10 @@
     {
       "file": "opensource-strategies-051.json",
       "sha256": "85847e45ed8aed29c4526f3aea800758ec77bc01716ccc615ed0f3fc784c593e"
+    },
+    {
+      "file": "opensource-strategies-052.json",
+      "sha256": "34c43c357616e404c0d91568c5f0bd748f90229465b0d8f8aa27596cc1c46093"
     }
   ]
 }

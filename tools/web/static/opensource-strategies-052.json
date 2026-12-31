@@ -1,0 +1,605 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "761978ca936eec36",
+      "title": "MingCe · 标准分两侧回归状态",
+      "entry": "MingCe_MMeanReversion",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第340–381行。20日收盘标准分越±2切换内部方向，回到内侧±0.5撤销方向。原空头回补信号可开多，账户本身不做空。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、33/0、26/0、38/0、44/0。两档演示最低权益约10000、94407，三组10万探针最低约56078。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        340,
+        381
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "915727cab6657e69f8c09f75e59194ffeb7955995fd13f897387d42d3904495c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L340-L381\n# Author: ClayDong\n# Modified for StockLab: MMeanReversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<20:return 0\n        a=C[-20:]\n        d=np.std(a,ddof=1)\n        z=(c-np.mean(a))/d if d else 0\n        if s.side<=0 and z< -2:\n            s.side=1\n            return 1\n        if s.side>=0 and z>2:\n            s.side=-1\n            return -1\n        if s.side==1 and z> -0.5 or s.side==-1 and z<0.5:\n            prev=s.side\n            s.side=0\n            return -prev\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MMeanReversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 33,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "d81d1ed99f9a29aa110b3ad1887cce9df08f0d194cc0d015b6fe8cf1d6016685",
+          "directions": "9cb9f462450965f8cae48d0f788b51631fac6f4e0635a4ae94291102659731ca"
+        },
+        "cycle": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "3f4134cc50a297a68606c881b07d4823fede90d17d9c648b2ecc8c7d4b581179",
+          "directions": "6be9491025512f1c60a6c85ac68d1d6e4fe8b399931c057ea6aa48c28a7907ca"
+        },
+        "shock": {
+          "fills": 44,
+          "rejected": 0,
+          "sha256": "a03cf7072ced719898b45912d3fdafa9f8ed5b70e25ddecab0964f6025dd4aab",
+          "directions": "f1ea9f74fc0428c04ac82d3b629e8552c1d10f1a0e2b85ca865ebed04e3e111f"
+        }
+      }
+    },
+    {
+      "id": "e013b3f0b31e77bd",
+      "title": "MingCe · 三线首次严格排列",
+      "entry": "MingCe_MMAAlignment",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第384–415行。5、20、60日均线从非多头进入严格多头排列买，首次进入严格空头排列卖，交错时保留持仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、12/0、9/0、25/0、17/0。两档演示最低权益约10000、97377，三组10万探针最低约61266。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        384,
+        415
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "214f872b1037aa438fea785cb06a5534ef8a41a9f007e6b640e1b88ffa658f45",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L384-L415\n# Author: ClayDong\n# Modified for StockLab: MMAAlignment, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<59:return 0\n        a,b,d=[np.mean(C[-n:]) for n in (5,20,60)]\n        p=s.side\n        s.side=1 if a>b>d else -1 if a<b<d else 0\n        return s.side if p!=s.side else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MMAAlignment(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "724fab2550cefa61aaa2fe0b0b9585b831c178f5b80466da637d71e700d4038f",
+          "directions": "d0a78d068a6900197eb1f2622368aa831348693b88b65b6826952b1cd6b3799f"
+        },
+        "cycle": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "00d167336685ad9c888d9a7bd873e01e79dbc70b2caeda0c8a5885f5c0cb1d3b",
+          "directions": "1967ba9128a3cfd34c766d4801237d6f133ed35b2a53f1b5e9d4d49c19a42515"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "08cfc9665ca67632a946f1e4a4e84aea8a75fe269af67c4ec58b0f4ec392a94c",
+          "directions": "63b0425a575fe9f41bfb5e6c0d4b2051e3b7f55afbdf813dbc3f8a6ececc1be6"
+        }
+      }
+    },
+    {
+      "id": "ad39fb8e5a0f469d",
+      "title": "MingCe · 双向量门通道",
+      "entry": "MingCe_MVolumeBreakout",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第418–441行。越前20日最高价且量比前20日均量大于1.5买。下破前低仍需量比大于1.5×0.8才卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、6/0、14/0、2/0。两档演示最低权益约10000、100000，三组10万探针最低约80273。1万演示未成交，资金规模与整手限制可能阻止执行。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "ClayDong",
+      "sourceLines": [
+        418,
+        441
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "3d57675177ff43d73291dc8f6ea5acd1912c72f4085334776ca28ffe16b40dbc",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L418-L441\n# Author: ClayDong\n# Modified for StockLab: MVolumeBreakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        if i<21:return 0\n        x=v/(np.mean(s.vols[-21:-1]) or 1)\n        return 1 if c>max(H[-21:-1]) and x>1.5 else -1 if c<min(L[-21:-1]) and x>1.5*0.8 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MVolumeBreakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "de4bd692ad47acc089f3a7492472c90f03752275b013c3a8d60cce736a81a3b2",
+          "directions": "ae01e53548931eb418a16d4e15ff825765cbbf07b1993f876eec57448b863937"
+        },
+        "cycle": {
+          "fills": 14,
+          "rejected": 0,
+          "sha256": "495b14ddc17255a5f0748c4c8355cbf69570fbe2d3bd8ced905e9246264125da",
+          "directions": "3b3b030a18035f0b24bf657eaa0a9d8c6a3370cedd83ba1a120efda6d6b5c26b"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "3ebe5291100fa5f2cdc43b1fca7ccb9fa4d86d3bb3a36e6bdaa459c2ca96b7e3",
+          "directions": "2c8467dd2bce74616e9074976d224c147a4dcd6632022486e6a658d777ba8066"
+        }
+      }
+    },
+    {
+      "id": "4c7ad03bbe7341c1",
+      "title": "MingCe · 方向线交叉日强度过滤",
+      "entry": "MingCe_MTrendFollowing",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第478–519行。14日互斥方向移动均值交叉且当日14日平均方向强度大于25才行动，错过交叉不追。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、15/0、39/0、39/0。两档演示最低权益约10000、100000，三组10万探针最低约87141。1万演示未成交，资金规模与整手限制可能阻止执行。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "ClayDong",
+      "sourceLines": [
+        478,
+        519
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "c97d0f89a282006538f3425913b697eec077bc9136b5992a941c59507306dd33",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L478-L519\n# Author: ClayDong\n# Modified for StockLab: MTrendFollowing, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        a=h-H[-2] if i else 0\n        b=L[-2]-l if i else 0\n        s.vols.append(a if a>b and a>0 else 0)\n        s.slow.append(b if b>a and b>0 else 0)\n        if i==0:s.dx=[]\n        if i<13:return 0\n        x=sum(s.vols[-14:])\n        y=sum(s.slow[-14:])\n        s.dx.append(100*abs(x-y)/(x+y) if x+y else 0)\n        p=s.prev\n        s.prev=x-y\n        if i<28 or np.mean(s.dx[-14:])<=25:return 0\n        return 1 if x>y and p<=0 else -1 if x<y and p>=0 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MTrendFollowing(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "41de8cd986f9549a7097c9d84f0bc4a3a37d89a723e6bd930ad7fdf0833616cb",
+          "directions": "8a5e110c24e812c1d6365c7172a23ef838f526601beb562c9a6d7debf496eaee"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "3ff979516d4a594eeaf65d6c80cbb3e78501c3bcb1f622fa9964bbface7155d8",
+          "directions": "2531f3276328b1c90dc5acb5372da7476a2682e36889c9d8d6608bed2c4a213f"
+        },
+        "shock": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "985172adf01b8c16a64c9f50b39ecdd6295d03f425d4c851e0c38893b6a82e24",
+          "directions": "8b2d8f940256a2b9659db3e0aa916408f2c45df7ef8f1e912e4ee8637eaa8f4a"
+        }
+      }
+    },
+    {
+      "id": "112f514b91520cea",
+      "title": "MingCe · 连续实体与收盘阶梯",
+      "entry": "MingCe_MThreeSoldiers",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第561–584行。三根阳线各实体涨幅大于0.5%且收盘严格递增买，三根阴线反向递减卖。从第四根开始。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、150/0、11/0、41/0、24/0。两档演示最低权益约10000、93504，三组10万探针最低约83913。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        561,
+        584
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "89edb3ba70adf9db536b09044d40c68c8ee0d37e4a8b3cd700aeda73c40dd8e5",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L561-L584\n# Author: ClayDong\n# Modified for StockLab: MThreeSoldiers, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<3:return 0\n        r=[(C[j]-O[j])/O[j] for j in range(-3,0)]\n        return 1 if min(r)>0.005 and c>C[-2]>C[-3] else -1 if max(r)< -0.005 and c<C[-2]<C[-3] else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MThreeSoldiers(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 150,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "40cdf0cf384ba976b338d2bcd0cf574fb1067356046c9ed81a06b93501cb2b39",
+          "directions": "a255f07ed91af7f151b4a40ab049354290f238d01bc75edbdb7ea4fdb5036c0c"
+        },
+        "cycle": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "a0295adc1e3e8c9d2bc61b3fa4d1985ccab5a4dd69f38edcc828f6fbb1d5342c",
+          "directions": "4f0701c9c5622a81a0bce9a0536edd295eb4e7faec686e0ea6462e8f8930465a"
+        },
+        "shock": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "8a5617b2a8ccfe9dcc5032e5309a982d8bba7f4f9dc0c859af1a15793dd7eeef",
+          "directions": "35355e9004fdab57189b65cb9db20b88be6f6ec81df9c286059d024c95587539"
+        }
+      }
+    },
+    {
+      "id": "9cd68944af756eb3",
+      "title": "MingCe · 重复触及后破位",
+      "entry": "MingCe_MSupportResistance",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第587–619行。前20日最高价附近2%内至少两次高点且收盘上破才买，低点同样要求多次触及并下破才卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、12/0、9/0、37/0、23/0。两档演示最低权益约10000、97960，三组10万探针最低约67990。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        587,
+        619
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "f913e4b7c3a29d13563580e72b7aabb7d04b6bf6fe578db51f8d732b69a9455a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L587-L619\n# Author: ClayDong\n# Modified for StockLab: MSupportResistance, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<20:return 0\n        a=H[-21:-1]\n        b=L[-21:-1]\n        x=max(a)\n        y=min(b)\n        if c>x and C[-2]<=x and sum(abs(t-x)/(x+1e-8)<0.02 for t in a)>=2:return 1\n        if c<y and C[-2]>=y and sum(abs(t-y)/(y+1e-8)<0.02 for t in b)>=2:return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MSupportResistance(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "f8dc4d71bc0a4c1c714f87df9986e334ebd25bdb8545303094e6435fb1cfc8a0",
+          "directions": "38138969de27160853888ad75b077a54d4277fb054af4953df266777478f40e5"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "7e67f789609ead701824b23c3009213a45f3a5cf016b58a63eef99ea10cbf334",
+          "directions": "988b815739245a2d6780f09e89ea387ee014ab853808f8b29b4a15b4ffe2de84"
+        },
+        "shock": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "9eb6f6a6986c86e7adcb133604a9863e56bc755f29eec57758dda36d648d0d1b",
+          "directions": "0fe5d9385c829f78de52220fb5fd6f1ac9369f78335d35dfffd398334159c5a7"
+        }
+      }
+    },
+    {
+      "id": "d16f9205d35d468e",
+      "title": "MingCe · 动量相对扩展均值择时",
+      "entry": "MingCe_MSectorRotation",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第770–838行。原单股缺估值列时取固定PE15、PB1.5，按20日动量与历史均值合成分上升越门槛买，相对入场分下降超0.2或上升超0.3卖。没有真实板块轮动或估值数据。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、64/0、23/0、43/0、57/0。两档演示最低权益约10000、97152，三组10万探针最低约91187。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        770,
+        838
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "cab072fd6b1df65349c8a00eda662280d42ca4d2e295a2d13fc94da80f406152",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L770-L838\n# Author: ClayDong\n# Modified for StockLab: MSectorRotation, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<20:return 0\n        x=c/C[-21]-1\n        s.vols.append(x)\n        a=np.mean(s.vols)\n        p=s.prev\n        s.prev=((1-5/30)+(1-1/3))/2*0.3+min(1,max(0,((x-a)/(abs(a)+1e-8)+1)/2))*0.7\n        if i<60:return 0\n        if not s.active and s.prev>0.3 and s.prev>p:\n            s.active=True\n            s.flow=s.prev\n            return 1\n        if s.active and (s.prev<s.flow-0.2 or s.prev>s.flow+0.3):\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MSectorRotation(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 64,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "550211670247f3b64abc6dc5c710e50125239d23549ec531d66a815800db279f",
+          "directions": "5f67f9a0098c6d8056a814b73af5d7e93b7d03f995fd31419a7855a87c2b0bc7"
+        },
+        "cycle": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "1be1d072b5b8d5adee673ada1d6840037cc4c8cf78a3b6ca18d0a8555bb39adf",
+          "directions": "4a0452326ab87687ea25919f38e5a82f6f99defea3413acb77aba956debd7235"
+        },
+        "shock": {
+          "fills": 57,
+          "rejected": 0,
+          "sha256": "ec22b4b4dbf3675e01b8cc0f5ff2e86881a7db930acbf18d99014018708ce13d",
+          "directions": "98f4fd5f6e6fd5ed05b949a79eae71e5f867c5b093a0535f1fa3414dbfadcd7d"
+        }
+      }
+    },
+    {
+      "id": "7247c18b6872949e",
+      "title": "MingCe · 价量增长加速与衰减",
+      "entry": "MingCe_MProsperityInvestment",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第841–907行。30日涨幅与量比加权分上穿0.15且相对前20日放量超1.5倍买。跌破−0.05或当日及五日均分同步走弱卖，无财报。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、66/0、68/0、70/0。两档演示最低权益约10000、100000，三组10万探针最低约94206。1万演示未成交，资金规模与整手限制可能阻止执行。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "ClayDong",
+      "sourceLines": [
+        841,
+        907
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "2d3a47d01c74bbe39a41b16eb425e4ba02ff0351fc7cf92d59d5ac0e573e644b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L841-L907\n# Author: ClayDong\n# Modified for StockLab: MProsperityInvestment, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        if i<30:return 0\n        a=np.mean(s.vols[-30:])\n        x=min(1,max(-1,(c/C[-31]-1)*0.7+(v/a-1)*0.3)) if a else float('nan')\n        s.slow.append(x)\n        if i<60:return 0\n        p=s.slow[-2]\n        b=np.mean(s.vols[-21:-1])\n        if not s.active and x>0.15 and p<=0.15 and (v/b>1.5 if b else v>0):\n            s.active=True\n            return 1\n        if s.active and (x< -0.05 or p>x and np.mean(s.slow[-5:])<np.mean(s.slow[-10:-5])):\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MProsperityInvestment(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 66,
+          "rejected": 0,
+          "sha256": "e3782aac91473805578d40f0a41ab934b621ab7fe94809a04e50bb1000f741a3",
+          "directions": "1eefcca31fe5047f090fb818b7d576bb25d8e3e5be6cfb224f7b8e2743027fad"
+        },
+        "cycle": {
+          "fills": 68,
+          "rejected": 0,
+          "sha256": "d3152fb7f9ae93108a8a4349f39ca45973bf307cabeeb0b1483e2d4488fd4182",
+          "directions": "cd6c969b4facb99d3e1ccbb651daed7f042816f78291d0b65ce75f9b804e3655"
+        },
+        "shock": {
+          "fills": 70,
+          "rejected": 0,
+          "sha256": "8e284b8cf04e78174a4163c3748d9355cd08dfa1479da98d23cc991d0869ad4b",
+          "directions": "8bf7a2177b581a1c9046ea67f62c9539f1e917de7fd33a21bd5bc02f377b9dec"
+        }
+      }
+    },
+    {
+      "id": "6e5c4bf832beed0f",
+      "title": "MingCe · 分位带与持仓期限",
+      "entry": "MingCe_MBandOperation",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第910–986行。收盘不高于20日三成分位买。最短持有5根后触七成分位卖，满10根涨超5%或满60根亦卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、39/0、22/0、40/0、38/0。两档演示最低权益约10000、75001，三组10万探针最低约64693。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        910,
+        986
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "64849d17ca09720d662b084d6d090de77a270609f3e83dd247beda405c53ec2f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L910-L986\n# Author: ClayDong\n# Modified for StockLab: MBandOperation, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<20:return 0\n        a,b=np.quantile(C[-20:],[0.3,0.7])\n        if not s.active and c<=a:\n            s.active=True\n            s.until=i\n            s.prev=c\n            return 1\n        age=i-s.until\n        if s.active and age>=5 and (c>=b or age>=60 or age>=10 and c>s.prev*1.05):\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MBandOperation(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 39,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "369849926f8d9b7bdaee47c501faac698ef6e14567c4ef2039e5dd3deec34714",
+          "directions": "11f9ba4f1680347d341179ffe93294cc7269f8b6368e96b1328f1b4a42f98d52"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "a3a643737d197d4b5f766959013547c69b504cc7924193f03f9d86dc490ad23c",
+          "directions": "debf99fa2a06a3f4f02ca16fc13cec26733b794b75ea4fe5bb0744843a436d2f"
+        },
+        "shock": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "3cd197ec70ef1aba891bad5cc07ee19cd1a289555f4b5e788ab0721113611e41",
+          "directions": "22c4ffa96ffe40d5870c96094e0693a5c7ce3913ec602ef9c7e3e0f2cffcc21e"
+        }
+      }
+    },
+    {
+      "id": "3243e4e542fdc2bc",
+      "title": "MingCe · 两组指数差同步确认",
+      "entry": "MingCe_MMACDMultiTimeframe",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第1276–1336行。12/26/9柱翻正时需8/17/9柱为正，前者翻负清仓。两组都读日线，没有周线重采样。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、80/0、38/0、39/0、39/0。两档演示最低权益约10000、75424，三组10万探针最低约91856。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        1276,
+        1336
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "c6ec2e016ffe777413b837c581c3e46fb5850d7cb7259b3093cbd86ba16cc793",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L1276-L1336\n# Author: ClayDong\n# Modified for StockLab: MMACDMultiTimeframe, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if not i:s.vols=[c,c,0,c,c,0]\n        hist=[]\n        for j,f,t in ((0,12,26),(3,8,17)):\n            for k,n in ((j,f),(j+1,t)):\n                s.vols[k]=s.vols[k]*(1-2/(n+1))+c*(2/(n+1))\n            x=s.vols[j]-s.vols[j+1]\n            s.vols[j+2]=0.8*s.vols[j+2]+0.2*x\n            hist.append(x-s.vols[j+2])\n        p=s.prev\n        s.prev=hist[0]\n        if i<26:return 0\n        if not s.active and p<=0 and s.prev>0 and hist[1]>0:\n            s.active=True\n            return 1\n        if s.active and p>=0 and s.prev<0:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MMACDMultiTimeframe(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 80,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "1368275de1577d5c8e24b17337bf7bf82fe2609db9b34a2fc189545aa45c31b4",
+          "directions": "a8b4e1c7115c9515ab095750013d9ea7b616fb7262321bc314f73abf8234b0da"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "68cb1b18d80ea99518ba5d21185521a800e8027ede6e34deeca7af3d9a50ecff",
+          "directions": "45ac8bb4f827f7d1911de324695a3862fe8ba0bf90ccb21516a70f6473ff8441"
+        },
+        "shock": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "0cc00b887e8d226d09e9d6ac9c5d875ff763c2bd8c6c13ae9460f5bf1c54136a",
+          "directions": "c5ae5e1ca8d7c52be3d20ff2a7fd2b348652a5a54f747eef254ff727d314181d"
+        }
+      }
+    },
+    {
+      "id": "212347a3f975da39",
+      "title": "MingCe · 穿越日量权中枢顺势",
+      "entry": "MingCe_MVolumeWeightedAveragePrice",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第1339–1383行。收盘上穿20日量权典型价买，下穿或低于中枢超0.5%退出，不是偏离波带逆向。日线代理，不用盘口。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、54/0、23/0、39/0、65/0。两档演示最低权益约10000、98606，三组10万探针最低约93863。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        1339,
+        1383
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "cf524870d58829e4e89215e52f3cdd3e239cafcdcd80ff366d658af3429e556e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L1339-L1383\n# Author: ClayDong\n# Modified for StockLab: MVolumeWeightedAveragePrice, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.slow.append((h+l+c)/3*v)\n        if i<19:return 0\n        a=sum(s.vols[-20:])\n        p=s.prev\n        s.prev=sum(s.slow[-20:])/a if a else float('nan')\n        if not s.active and C[-2]<=p and c>s.prev:\n            s.active=True\n            return 1\n        if s.active and ((c-s.prev)/s.prev< -0.005 or C[-2]>=p and c<s.prev):\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MVolumeWeightedAveragePrice(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 54,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "3e5139431472e8576c3841a0b9bb63729c22c3dc0c55452f4ea1bad91c18845f",
+          "directions": "6a54b2c6377a5f5132e25863dd39e1cc44e3418db312067af955d96f17579faf"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "007c77d851f506161a13c7e2f8a8e7204319c4cc172dfc3da7e9cad5dd0042fc",
+          "directions": "9353c636b9ddcc41f1830c7c0da7826f35844c316338f6a972f5fb0bb4e5de6a"
+        },
+        "shock": {
+          "fills": 65,
+          "rejected": 0,
+          "sha256": "ab54ee04cf482602971ddf3a93a0849c9cb72daa92410c7f0b758c842efc7206",
+          "directions": "eafa6647ed32d51d420b24574521212b220603c4088d2324ca3364dc2e4971f9"
+        }
+      }
+    },
+    {
+      "id": "7409bfdecce15c7b",
+      "title": "MingCe · 极端J值限定双线交叉",
+      "entry": "MingCe_MKDJ",
+      "path": "engine/qlib_vnpy_platform/core/strategies.py",
+      "sourceUrl": "https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py",
+      "framework": "MingCe",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立复算原版收盘账户。初资同回放，空仓买入按现金30%向下取100股整手，卖出清仓。原滑点0.1%、佣金0.03%、卖税0.05%只影响原账户，不在平台重复扣。低资金不足一手可无成交。源文件第209–252行。九日随机值经两层递推，K上穿D且J小于20买，K下穿D且J大于80卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、10/0、8/0、24/0、3/0。两档演示最低权益约10000、88084，三组10万探针最低约77194。1万演示未成交，资金规模与整手限制可能阻止执行。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ClayDong",
+      "sourceLines": [
+        209,
+        252
+      ],
+      "sourceSha256": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f",
+      "sourceFiles": {
+        "LICENSE": "fa64cf2a20f542992e0729ee415f387298efd3fdc460d8b6ef7309f34287ea75",
+        "engine/qlib_vnpy_platform/core/backtest.py": "fe6928918385ae47fb5c93e9d47166a898e1b5db2938bd03e533ac423283dd65",
+        "engine/qlib_vnpy_platform/core/strategies.py": "b653077cabab8fdb9a9dbd0e9422f19223625b85c16e689637d37cb12fbe095f"
+      },
+      "fingerprint": "10b0b52ecc9fbe45e7e49095ee416b203879a1bcbd37de2ebb1a6b4bc8e949a6",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ClayDong/MingCe/blob/72663b33c477655b760a6c71446e9dc5856c9fcc/engine/qlib_vnpy_platform/core/strategies.py#L209-L252\n# Author: ClayDong\n# Modified for StockLab: MKDJ, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ClayDong\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<8:return 0\n        a=min(L[-9:])\n        b=max(H[-9:])\n        def smooth(x,pos):\n            if x==x:\n                s.vols[pos]=x if s.slow[pos]==0 else (s.vols[pos]*s.weights[pos]*(1-1/3)+x*(1/3))/(s.weights[pos]*(1-1/3)+1/3)\n                s.slow[pos]+=1\n                s.weights[pos]=1\n            else:s.weights[pos]*=1-1/3\n            return s.vols[pos] if s.slow[pos]>=3 else float('nan')\n        if i==8:\n            s.vols=[0,0]\n            s.slow=[0,0]\n            s.weights=[1,1]\n        k=smooth((c-a)/(b-a)*100 if b>a else float('nan'),0)\n        d=smooth(k,1)\n        p=s.prev\n        s.prev=k-d\n        j=3*k-2*d\n        return 1 if p<=0 and k>d and j<20 else -1 if p>=0 and k<d and j>80 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.C:\n            s.cash=initial\n            s.shares=0\n        s.event=s.step(day,o,h,l,c,v)\n        if s.event==1 and not s.shares:\n            price=c*(1+0.001)\n            quantity=int((s.cash*0.3)/(price*100))*100\n            cost=quantity*price\n            debit=cost+cost*0.0003\n            if quantity>0 and debit<=s.cash:\n                s.cash-=debit\n                s.shares=quantity\n                return quantity\n        elif s.event==-1 and s.shares:\n            amount=c*(1-0.001)*s.shares\n            s.cash+=amount-amount*0.0003-amount*0.0005\n            quantity=s.shares\n            s.shares=0\n            return -quantity\n        return 0\n\nclass MingCe_MKDJ(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "9e73561083f8d124d246d22e4fb5fdcf6ea518b36b2621b878100eeee20d222b",
+          "directions": "da946563161309e02a95e6c01e1e2b2cbc78073bab33a0b67912233c7f0f18d8"
+        },
+        "cycle": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "9f1ade04c6625dd45b4d4ebb8f8d7d4b068cab61a7ffef5440f097d4da361529",
+          "directions": "d8b876bf0a918930f99459c138d54348912b257a1338495521b823db6d20abd8"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "1136ed574b64f9fa53d8dd27ff9b821b0d97a1f921902301bad50199154b7436",
+          "directions": "379a689f43643a047869cec7e173ae852d9e5e1e4df8cb27a49647c54fab0c6d"
+        }
+      }
+    }
+  ]
+}
