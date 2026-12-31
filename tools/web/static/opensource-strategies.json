@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 664,
-    "validated": 536,
-    "noTrades": 76,
+    "total": 689,
+    "validated": 559,
+    "noTrades": 78,
     "excluded": 52
   },
   "verification": {
@@ -3984,6 +3984,24 @@
       "commit": "131a9e82b52dfb1f9d1ce009de819b87330de7ed",
       "license": "MIT",
       "scope": "Wenhao Xiao · Xiao daily signals"
+    },
+    {
+      "repository": "https://github.com/enesozs/Quant-Strategy-Research-Platform",
+      "commit": "eb73920f54009b55947ecd50c3912a823232fbeb",
+      "license": "MIT",
+      "scope": "Enes Taha Ozsoy · Ozsoy daily weights"
+    },
+    {
+      "repository": "https://github.com/4realinsane300/quant-strategies-playbook",
+      "commit": "eac8e05b11e05d162dc55dfb67da5ee932bef9bb",
+      "license": "MIT",
+      "scope": "ludoonchart · QSP daily weights"
+    },
+    {
+      "repository": "https://github.com/LolStar123/markets-backtesting",
+      "commit": "c2096e8ef7a4b7b5d7ae53152152a13b316a9492",
+      "license": "MIT",
+      "scope": "LolStar123 · QuantiHack daily weights"
     }
   ],
   "chunks": [
@@ -4158,6 +4176,10 @@
     {
       "file": "opensource-strategies-043.json",
       "sha256": "2784a609d9aa8276dd36a6079622f33366aa462edf6e2aa95a05725e7b5aa2bf"
+    },
+    {
+      "file": "opensource-strategies-044.json",
+      "sha256": "962364ea851c50a5daceeee6c8470be3d7fa79b1ef00d14eb153fe5b6b667b99"
     }
   ]
 }
