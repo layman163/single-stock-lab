@@ -181,3 +181,86 @@ class Deploy(unittest.TestCase):
         self.assertEqual(result["summaries"][0]["prefix_failures"], 0)
         self.assertIsNone(result["methodology"]["slippage"])
         self.assertEqual(len(result["rows"]), 6)
+
+    @unittest.skipUnless(hub.local_worker(), "isolated Studio required")
+    def test_dependency_replay_after_private_revision_changes(self):
+        src = "from stocklab.custom import Positive as entry_test\n" + CODE.replace(
+            "if not self.position:", "if not self.position and entry_test(self.data.close[0]):"
+        )
+        lib = "def Positive(price):\n    return price>0"
+        req = {
+            **LEGACY,
+            "code": src,
+            "modules": {"Positive": lib},
+            "moduleVersions": {"Positive": 7},
+        }
+        self.assertEqual(self.post({"action": "imports", "code": src})["names"], ["Positive"])
+        self.post({**req, "modules": {"Positive": lib, "Other": lib}}, expected=400)
+        old = self.post(req)
+        self.assertEqual(old["legacyDependencies"], "unknown")
+        self.assertEqual(
+            old["dependencies"], {"Positive": {"sha256": hub.digest(lib), "version": 7}}
+        )
+        with closing(hub.open_db(self.root, "a")) as db:
+            job = hub.prepare(db, {**CFG, "selection": [old]})
+        new = self.post(
+            {
+                "action": "save",
+                "from": old["uid"],
+                "base": old["hash"],
+                "title": "Demo",
+                "modules": {"Positive": "def Positive(price):\n    return False"},
+                "moduleVersions": {"Positive": 8},
+            }
+        )
+        self.assertNotEqual(old["hash"], new["hash"])
+        self.assertEqual(new["codeHash"], old["codeHash"])
+        for row, n in [(new, 0), (old, 1)]:
+            r = self.post(
+                {
+                    "action": "studio",
+                    "uid": row["uid"],
+                    "revision": row["revision"],
+                    "hash": row["hash"],
+                }
+            )
+            self.assertEqual(r["fills"], n)
+            self.assertEqual(r["dependencies"], row["dependencies"])
+        self.post({"action": "resume", "id": job})
+        for _ in range(600):
+            state = self.post({"action": "status", "id": job})
+            if state["state"] != "running":
+                break
+            time.sleep(0.1)
+        self.assertEqual(state["state"], "complete")
+        detail = self.post({"action": "detail", "id": job, "uid": old["uid"]})
+        self.assertEqual(detail["summaries"][0]["fills"], 1)
+        frozen = detail["plan"]["strategies"][0]
+        self.assertEqual(frozen["dependencies"], old["dependencies"])
+        self.assertEqual(frozen["modules_sha256"], {"Positive": hub.digest(lib)})
+        self.assertNotIn(lib, json.dumps(detail))
+        self.assertEqual(frozen["hash"], old["hash"])
+
+    def test_origin_requires_exact_content_and_entry(self):
+        original = next(
+            r
+            for r in hub.originals()[0].values()
+            if r["origin"] == "oss" and not r["modules"] and "stocklab" not in r["code"]
+        )
+        req = {
+            **LEGACY,
+            "sourceUrl": original["source"],
+            "entry": original["entry"],
+            "code": original["code"],
+        }
+        a = self.post(req)
+        self.assertEqual(a["parent"], original["uid"])
+        for k, v in [
+            ("sourceUrl", "unknown"),
+            ("code", original["code"] + "\n"),
+            ("entry", "Unknown"),
+        ]:
+            b = self.post({**req, k: v, "fork": True})
+            self.assertNotIn("parent", b)
+            self.assertNotEqual(a["uid"], b["uid"])
+            self.assertEqual(a["title"], b["title"])

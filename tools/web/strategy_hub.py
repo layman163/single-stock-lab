@@ -143,6 +143,30 @@ def lookup(db, uid, rev=None):
     return row
 
 
+def custom_names(code):
+    require(local_worker(), "需要可用的本地 Studio 隔离环境。")
+    return studio.handle({"action": "inspect", "code": code})["custom"]
+
+
+def freeze_dependencies(row, req, code):
+    modules = req.get("modules", row["modules"])
+    previous = row.get("dependencies", {})
+    versions = req.get("moduleVersions", {k: v["version"] for k, v in previous.items()})
+    require(isinstance(modules, dict) and isinstance(versions, dict))
+    if modules or "stocklab" in code:
+        names = custom_names(code)
+        require(set(names) == set(modules), "引用和快照不一致，请重新解析所需指标。")
+    require(not versions.keys() - modules.keys())
+    for v in versions.values():
+        require(v is None or (type(v) is int and 0 < v <= 2**53 - 1))
+    row.update(
+        modules=modules,
+        dependencies={
+            k: {"version": versions.get(k), "sha256": digest(v)} for k, v in modules.items()
+        },
+    )
+
+
 def save(db, req):
     # Compare and append within a single transaction, including first imports.
     with db:
@@ -191,7 +215,7 @@ def save(db, req):
         else:
             code = req.get("code", row.get("code"))
             entry = label(req.get("entry", row.get("entry")), 128)
-            modules = row["modules"]
+            modules = req.get("modules", row["modules"])
             require(
                 isinstance(code, str)
                 and code.strip()
@@ -204,6 +228,27 @@ def save(db, req):
                 and all(k.isidentifier() and isinstance(v, str) for k, v in modules.items())
             )
             require(len(pack([params, modules]).encode()) <= 262144)
+            freeze_dependencies(row, req, code)
+            if not source:
+                row.update(
+                    legacyDependencies="unknown",
+                    snapshotOrigin=label(req.get("snapshotOrigin", "unknown"), 512),
+                )
+                for original in originals()[0].values():
+                    if (
+                        original["origin"] == "oss"
+                        and req.get("sourceUrl") == original["source"]
+                        and entry == original["entry"]
+                        and code == original["code"]
+                        and modules == original["modules"]
+                    ):
+                        row.update(
+                            source=original["source"],
+                            license=original["license"],
+                            parent=original["uid"],
+                            parentHash=original["hash"],
+                        )
+                        break
             row.update(status="unverified", params=params, entry=entry, code=code)
         body = pack(version(row))
         require(len(body.encode()) <= 512 * 1024)
@@ -245,6 +290,8 @@ def plan_for(row, config):
         revision=row["revision"],
         hash=row["hash"],
         codeHash=row["codeHash"],
+        dependencies=row.get("dependencies", {}),
+        legacyDependencies=row.get("legacyDependencies"),
     )
     return plan
 
@@ -346,6 +393,34 @@ def dispatch(root, subject, req):
     if not subject:
         raise PermissionError
     with closing(open_db(root, subject)) as db:
+        if action == "imports":
+            return {"names": custom_names(req.get("code"))}
+        if action == "studio":
+            require(local_worker(), "需要本地 Studio 隔离环境。")
+            row = lookup(db, req.get("uid"), req.get("revision"))
+            require(row["engine"] == "studio" and row["hash"] == req.get("hash"))
+            outcome = studio.handle(
+                {
+                    "action": "run",
+                    "entry": row["entry"],
+                    "code": row["code"],
+                    "modules": row["modules"],
+                    "params": row["params"],
+                    "source": "demo",
+                    "years": 0,
+                    "cash": 100000,
+                    "stake": 1,
+                    "fee": 0.05,
+                }
+            )
+            return {
+                "hash": row["hash"],
+                "dependencies": row.get("dependencies", {}),
+                "fills": len(outcome["fills"]),
+                "bars": len(outcome["rows"]),
+                "rejected": outcome["rejected"],
+                "endEquity": outcome["equity"][-1],
+            }
         if action == "library":
             rows = [
                 metadata(json.loads(r[0]))

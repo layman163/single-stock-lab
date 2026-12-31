@@ -14,7 +14,7 @@ class HubOnly(server.Handler):
         if self.command == "POST":
             if path != "/api/hub":
                 return False
-        elif path not in ("/strategies", "/hub.js", "/hub.css"):
+        elif path not in ("/strategies", "/dependencies.js", "/hub.js", "/hub.css"):
             return False
         return (
             self.headers.get_all("Host") == [self.server.hub_origin[8:]]

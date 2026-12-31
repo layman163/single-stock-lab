@@ -100,11 +100,9 @@ function populate(data){
   types.opensource=data.opensource;
   try{
     const library=JSON.parse(localStorage.getItem("stocklab.studio.v1")||"[]");
-    const modules=Object.create(null);
-    for(const row of library)if(row.kind==="indicator"&&row.versions?.[0]?.code)modules[row.name]=row.versions[0].code;
     types.saved=library.filter(row=>row.kind==="strategy"&&row.versions?.[0]?.entry).map(row=>{
       const v=row.versions[0];
-      return {engine:"studio",id:"saved:"+row.id,title:row.name,code:v.code,entry:v.entry,params:v.params||{},modules,framework:"本地保存版本 "+v.version};
+      return {engine:"studio",id:"saved:"+row.id,title:row.name,code:v.code,entry:v.entry,params:v.params||{},frozen:v.frozen,framework:"本地保存版本 "+v.version};
     });
   }catch{/* Browser storage may be unavailable. */}
   if(new URLSearchParams(location.search).get("source")==="opensource"){
@@ -120,15 +118,24 @@ function busy(value){
   running=value;$("evaluationInputs").disabled=value;$("cancelEvaluation").disabled=!value;
   drawStrategies();estimate();
 }
-function makePlan(){
+async function makePlan(){
   const strategies=[...selected.values()].map(row=>{
-    if(row.engine==="studio"&&row.id.startsWith("saved:"))return row;
+    if(row.engine==="studio"&&row.id.startsWith("saved:"))return {...row};
     if(row.engine==="native"){
       const params=($("savedParams").checked?stored(row.id):null)||row.params;
       return {engine:row.engine,id:row.id,...(params?{params}:{})};
     }
     return {engine:row.engine,id:row.id};
   });
+  const saved=strategies.filter(r=>r.engine==="studio"&&r.id.startsWith("saved:"));
+  if(saved.length){
+    const library=JSON.parse(localStorage.getItem("stocklab.studio.v1")||"[]");
+    for(const row of saved){
+      const names=await StockLabDependencies.inspect(row.code);
+      row.modules=StockLabDependencies.resolve(names,library,row.frozen).modules;
+      delete row.frozen;
+    }
+  }
   return {action:"start",source:$("dataSource").value,symbols:symbols(),start:$("startDate").value,split:$("splitDate").value,
     end:$("endDate").value,rolling:$("rolling").checked,capital:Number($("capital").value),stake:Number($("stake").value),strategies};
 }
@@ -228,7 +235,7 @@ function details(symbol,title,rows){
 }
 $("evaluationForm").addEventListener("submit",async e=>{
   e.preventDefault();error("");busy(true);$("progressText").textContent="正在提交评判任务…";
-  try{await api(makePlan());poll();}catch(e){busy(false);error(e.message);$("progressText").textContent="未能启动评判";}
+  try{await api(await makePlan());poll();}catch(e){busy(false);error(e.message);$("progressText").textContent="未能启动评判";}
 });
 $("cancelEvaluation").addEventListener("click",async()=>{try{await api({action:"cancel"});$("progressDetail").textContent="正在等当前情景结束后停止…";}catch(e){error(e.message);}});
 $("dataSource").addEventListener("change",()=>{

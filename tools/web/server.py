@@ -47,6 +47,7 @@ ASSETS = {
     "/": ("index.html", "text/html"),
     "/studio": ("studio.html", "text/html"),
     "/strategies": ("hub.html", "text/html"),
+    "/dependencies.js": ("dependencies.js","application/javascript"),
     "/hub.js": ("hub.js", "application/javascript"),
     "/hub.css": ("hub.css", "text/css"),
     "/evaluation": ("evaluation.html", "text/html"),

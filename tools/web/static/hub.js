@@ -171,7 +171,42 @@ async function openRow(uid, revision) {
   }
   const controls = [title, tags, params, entry, code].filter(Boolean);
   controls.forEach((e) => (e.readOnly = !editable));
-  async function save(fork) {
+  if (r.engine === "studio") {
+    if (r.legacyDependencies === "unknown")
+      area.append(
+        node("p", "原历史依赖未知 · 本次快照来源 " + r.snapshotOrigin),
+      );
+    area.append(node("pre", JSON.stringify(r.dependencies || {}, null, 2)));
+    const output = node("p");
+    area.append(
+      button("Studio 回放已保存版本", async () => {
+        const result = await api("studio", {
+          uid,
+          revision: r.revision,
+          hash: r.hash,
+        });
+        output.textContent =
+          "Studio 完成 · " +
+          result.bars +
+          " 根 · " +
+          result.fills +
+          " 笔成交 · 期末权益 " +
+          fmt(result.endEquity) +
+          " · " +
+          result.hash;
+      }),
+      output,
+    );
+    if (editable)
+      area.append(
+        button("从浏览器更新依赖并另存新版本", () => save(false, true)),
+      );
+  }
+  async function save(fork, refresh = false) {
+    const body = code?.value;
+    if (body) noSecrets(body + params.value);
+    const deps = refresh ? await snapshot(body, localRecords()) : {};
+    if (!deps) return;
     const data = await api("save", {
       from: uid,
       base: r.hash,
@@ -183,7 +218,8 @@ async function openRow(uid, revision) {
         .filter(Boolean),
       params: JSON.parse(params.value),
       entry: entry?.value,
-      code: code?.value,
+      code: body,
+      ...deps,
     });
     chosen.delete(uid);
     await sync();
@@ -224,19 +260,153 @@ async function openRow(uid, revision) {
       ),
     );
 }
-function migrate() {
-  const lib = JSON.parse(localStorage.getItem("stocklab.studio.v1") || "[]");
+function noSecrets(value) {
+  if (
+    /-----BEGIN [A-Z ]*PRIVATE KEY|(?:api[_-]?key|password|access[_-]?token|secret)\s*["']?\s*[:=]\s*["'][^"']+["']/i.test(
+      value,
+    )
+  )
+    throw Error("检测到疑似凭证，请先移除。");
+}
+function localRecords() {
+  const records = JSON.parse(
+    localStorage.getItem("stocklab.studio.v1") || "[]",
+  );
+  if (!Array.isArray(records)) throw Error("浏览器库格式异常");
+  return records;
+}
+function exportRecords(lib) {
+  const records = lib
+    .filter((x) => ["indicator", "strategy"].includes(x.kind))
+    .map((x) => ({
+      kind: x.kind,
+      id: x.id,
+      name: x.name,
+      versions: x.versions.map((v) => ({
+        version: v.version,
+        code: v.code,
+        params: v.params,
+        entry: v.entry,
+        sourceUrl: v.sourceUrl,
+        frozen: v.frozen,
+      })),
+    }));
+  for (const record of records)
+    for (const v of record.versions) {
+      noSecrets(v.code);
+      for (const mod of Object.values(v.frozen?.modules || {})) noSecrets(mod);
+    }
+  const text = JSON.stringify({
+    schema: "stocklab-transfer-1",
+    origin: location.origin,
+    records,
+  });
+  noSecrets(text);
+  if (
+    !confirm(
+      "下载含所有策略和指标源码的私有文件？仅保存在可信设备，切勿公开分享。",
+    )
+  )
+    return;
+  const a = node("a");
+  a.download = "stocklab-private-transfer.json";
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function snapshot(code, lib, frozen) {
+  const { names } = await api("imports", { code });
+  const { modules, versions } = StockLabDependencies.resolve(
+    names,
+    lib,
+    frozen,
+  );
+  const review = [];
+  for (const [name, source] of Object.entries(modules)) {
+    noSecrets(source);
+    const hash = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)),
+      ),
+      (b) => b.toString(16).padStart(2, "0"),
+    ).join("");
+    review.push(name + " · v" + (versions[name] ?? "未知") + " · " + hash);
+  }
+  if (
+    review.length &&
+    !confirm(
+      "原历史依赖未知。仅上传当前解析出的指标并冻结以下版本？\n" +
+        review.join("\n"),
+    )
+  )
+    return null;
+  return { modules, moduleVersions: versions };
+}
+function migrate(lib = localRecords(), origin = location.origin) {
+  if (
+    lib.some(
+      (x) =>
+        !x ||
+        typeof x.name !== "string" ||
+        !Array.isArray(x.versions) ||
+        x.versions.some(
+          (v) =>
+            !v ||
+            typeof v.code !== "string" ||
+            (x.kind === "strategy" &&
+              (typeof x.id !== "string" || typeof v.entry !== "string")),
+        ),
+    )
+  )
+    throw Error("请核对浏览器库或迁移文件格式。");
+  const strategies = lib.filter((x) => x.kind === "strategy"),
+    indicators = lib.filter((x) => x.kind === "indicator");
   const area = dialog(
     "迁移浏览器策略",
-    "选择单个版本并检查代码。原副本和设置保留。不会上传账户配置、CSV 或其他指标文件。依赖外部指标的策略请先合并源码。",
+    "当前浏览器 " +
+      location.origin +
+      " · 来源 " +
+      origin +
+      " · " +
+      strategies.length +
+      " 条策略 / " +
+      indicators.length +
+      " 个指标。只能读取当前域名、端口和浏览器配置。其他来源请主动导出再导入。原件保留，历史依赖未知，按迁移时的指标版本冻结。",
   );
-  for (const item of lib.filter((x) => x.kind === "strategy")) {
+  const uploader = node("input");
+  uploader.type = "file";
+  uploader.accept = ".json";
+  uploader.setAttribute("aria-label", "选择迁移文件");
+  uploader.onchange = safe(async () => {
+    const file = uploader.files[0];
+    if (!file) return;
+    if (file.size > 16 * 1024 * 1024) throw Error("迁移文件上限为 16 MiB。");
+    const bundle = JSON.parse(await file.text());
+    if (
+      bundle.schema !== "stocklab-transfer-1" ||
+      !Array.isArray(bundle.records) ||
+      typeof bundle.origin !== "string"
+    )
+      throw Error("迁移文件格式不正确。");
+    migrate(bundle.records, bundle.origin);
+  });
+  area.append(
+    button("导出本浏览器私有文件", () => exportRecords(localRecords())),
+    uploader,
+  );
+  if (!strategies.length)
+    area.append(
+      node("p", "此来源未发现策略，其他设备或浏览器可能仍有历史记录。"),
+    );
+  for (const item of strategies)
     for (const v of item.versions) {
       area.append(
         button(item.name + " · v" + v.version, () => {
           const preview = dialog(
             item.name + " · v" + v.version,
-            "仅将所示代码、参数、名称与入口发送到当前个人库。请先移除密钥。",
+            "来源 " +
+              origin +
+              "。确认后先向隔离工作进程发送策略正文解析依赖。只上传实际引用的指标，不迁移账户、CSV 或回测设置。",
           );
           const code = field(preview, "待导入代码", v.code, 12);
           preview.append(
@@ -250,29 +420,32 @@ function migrate() {
             ),
           );
           async function upload(fork) {
-            if (
-              /from\s+stocklab\.custom|import\s+stocklab\.custom/.test(
-                code.value,
-              )
-            )
-              throw Error("请先合并自定义指标，避免上传无关模块。");
-            if (
-              /-----BEGIN [A-Z ]*PRIVATE KEY|(?:api[_-]?key|password|access[_-]?token|secret)\s*["']?\s*[:=]\s*["'][^"']+["']/i.test(
-                code.value + JSON.stringify(v.params || {}),
-              )
-            )
-              throw Error("检测到疑似凭证，请先移除后再导入。");
-            if (!confirm("已确认无密钥，上传这个版本并保留浏览器原件？"))
+            const body = code.value;
+            noSecrets(body + JSON.stringify(v.params || {}));
+            if (!confirm("已确认无密钥，解析并上传此版本？浏览器原件保留。"))
               return;
+            const deps = await snapshot(
+              body,
+              lib,
+              body === v.code ? v.frozen : null,
+            );
+            if (!deps) return;
             const data = await api("save", {
               confirmed: true,
               legacy: String(item.id),
               title: item.name,
               entry: v.entry,
               params: v.params || {},
-              code: code.value,
+              code: body,
               tags: ["浏览器 v" + v.version],
               fork,
+              ...deps,
+              snapshotOrigin: origin,
+              sourceUrl:
+                typeof v.sourceUrl === "string" &&
+                v.sourceUrl.startsWith("https://github.com/")
+                  ? v.sourceUrl
+                  : undefined,
             });
             await sync();
             await openRow(data.uid);
@@ -284,9 +457,6 @@ function migrate() {
         }),
       );
     }
-  }
-  if (!area.children.length)
-    area.append(node("p", "本浏览器没有可迁移的策略。"));
 }
 async function historyList() {
   const data = await api("history");

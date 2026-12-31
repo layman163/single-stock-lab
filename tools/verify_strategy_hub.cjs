@@ -8,7 +8,7 @@ const key = crypto.randomBytes(32).toString("hex"),
     process.env.PYTHON || "python",
     [
       "-c",
-      'import server,tempfile\nwith tempfile.TemporaryDirectory() as d,server.ThreadingHTTPServer(("127.0.0.1",0),server.Handler) as h:\n h.hub_root=d;print(h.server_port,flush=True);h.serve_forever()\n',
+      'import server,tempfile\nwith tempfile.TemporaryDirectory() as d,server.ThreadingHTTPServer(("127.0.0.1",0),server.Handler) as h:\n h.hub_root=d;server.evaluation.REPORTS=server.Path(d)/"reports";print(h.server_port,flush=True);h.serve_forever()\n',
     ],
     {
       env: {
@@ -22,7 +22,12 @@ const key = crypto.randomBytes(32).toString("hex"),
     },
   );
 s.stderr.pipe(process.stderr);
+let started = false;
+s.once("exit", () => {
+  if (!started) process.exitCode = 1;
+});
 s.stdout.once("data", async (port) => {
+  started = true;
   let b;
   try {
     b = await chromium.launch({
@@ -31,7 +36,7 @@ s.stdout.once("data", async (port) => {
     });
     const url = "http://127.0.0.1:" + String(port).trim() + "/strategies";
     async function connect() {
-      const p = await b.newPage();
+      const p = await (await b.newContext()).newPage();
       p.setDefaultTimeout(12000);
       p.on("pageerror", (x) => console.log("pageerror", x.message));
       await p.goto(url);
@@ -62,6 +67,11 @@ s.stdout.once("data", async (port) => {
     await a.waitForSelector("text=同步测试");
     console.log("sync and stale write OK");
     await p.click("#dismiss");
+    const uploaded = [];
+    p.on("request", (r) => {
+      if (r.url().endsWith("/api/hub") && r.postDataJSON()?.action === "save")
+        uploaded.push(r.postDataJSON());
+    });
     await p.evaluate(() =>
       localStorage.setItem(
         "stocklab.studio.v1",
@@ -74,27 +84,122 @@ s.stdout.once("data", async (port) => {
               {
                 entry: "Buy",
                 version: 1,
-                code: "import backtrader as bt\nclass Buy(bt.Strategy):\n    def next(self):\n        if not self.position:\n            self.buy()",
+                code: "import backtrader as bt\nfrom stocklab.custom import Positive as signal\nclass Buy(bt.Strategy):\n    def next(self):\n        if not self.position and signal(self.data.close[0]):\n            self.buy()",
               },
             ],
           },
+          {
+            kind: "indicator",
+            id: "indicator:Positive",
+            name: "Positive",
+            versions: [
+              { version: 7, code: "def Positive(price):\n    return price>0" },
+            ],
+          },
+          ...Array.from({ length: 32 }, (_, i) => ({
+            kind: "indicator",
+            name: "Unused" + i,
+            versions: [
+              { version: 1, code: "def Unused" + i + "():\n    return 5" },
+            ],
+          })),
         ]),
       ),
     );
+    assert(
+      await p.evaluate(() => {
+        const lib = JSON.parse(localStorage.getItem("stocklab.studio.v1"));
+        const first = StockLabDependencies.resolve(["Positive"], lib);
+        lib[2].versions[0].code = "unrelated";
+        const same = StockLabDependencies.resolve(["Positive"], lib);
+        lib[1].versions[0].code = "changed";
+        const prior = StockLabDependencies.resolve(["Positive"], lib, first);
+        return (
+          JSON.stringify(first) === JSON.stringify(same) &&
+          JSON.stringify(prior) === JSON.stringify(first)
+        );
+      }),
+    );
+    const legacy = await p.context().newPage();
+    legacy.setDefaultTimeout(30000);
+    await legacy.goto(new URL("/studio#saved=abc", url).href);
+    await legacy.selectOption("#source", "demo");
+    const runReply = legacy.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/studio") &&
+        r.request().postDataJSON().action === "run",
+    );
+    await legacy.click("#run");
+    const replay = await runReply;
+    assert.deepEqual(Object.keys(replay.request().postDataJSON().modules), [
+      "Positive",
+    ]);
+    assert.equal((await replay.json()).fills.length, 1);
+    await legacy.goto(new URL("/evaluation", url).href);
+    await legacy.waitForSelector("#strategyList input");
+    await legacy.selectOption("#dataSource", "demo");
+    await legacy.uncheck("#rolling");
+    await legacy.click("#clearStrategies");
+    await legacy.click('button[data-type="saved"]');
+    await legacy.click("#selectVisible");
+    const batch = legacy.waitForRequest(
+      (r) =>
+        r.url().endsWith("/api/evaluation") &&
+        r.postDataJSON().action === "start",
+    );
+    await legacy.click("#startEvaluation");
+    const selected = (await batch).postDataJSON().strategies;
+    assert.equal(selected.length, 1);
+    assert.deepEqual(Object.keys(selected[0].modules), ["Positive"]);
+    await legacy.waitForSelector("text=评判已完成", { timeout: 60000 });
+    await legacy.close();
+    console.log(
+      "legacy Studio and V1 both sent exactly one imported dependency",
+    );
     await p.click("#migrate");
-    await p.click("#fields button");
+    assert(
+      (await p.locator("#info").innerText()).includes("1 条策略 / 33 个指标"),
+    );
+    assert(
+      (await p.locator("#info").innerText()).includes(new URL(url).origin),
+    );
+    p.once("dialog", (d) => d.accept());
+    const download = p.waitForEvent("download");
+    await p.getByText("导出本浏览器私有文件").click();
+    const file = await (await download).path();
+    await a.click("#migrate");
+    assert((await a.locator("#fields").innerText()).includes("其他设备"));
+    await a.locator('input[type="file"]').setInputFiles(file);
+    await a.waitForSelector("text=旧策略 · v1");
+    assert(
+      (await a.locator("#info").innerText()).includes("1 条策略 / 33 个指标"),
+    );
+    await a.click("#dismiss");
+    console.log("explicit transfer into empty second profile OK");
+    await p.getByText("旧策略 · v1").click();
     p.once("dialog", (d) => d.dismiss());
     await p.getByText("确认导入").click();
     await p.waitForTimeout(200);
     assert(await p.locator("#editor").isVisible());
-    p.once("dialog", (d) => d.accept());
+    assert.equal(uploaded.length, 0);
+    p.on("dialog", (d) => d.accept());
     await p.getByText("确认导入").click();
     await p.waitForSelector("text=保存新版本");
     await p.click("#dismiss");
     assert(
       await p.evaluate(() => !!localStorage.getItem("stocklab.studio.v1")),
     );
-    console.log("migration OK");
+    assert.deepEqual(Object.keys(uploaded[0].modules), ["Positive"]);
+    assert.equal(uploaded[0].moduleVersions.Positive, 7);
+    await a.click("#sync");
+    await a.fill("#query", "旧策略");
+    await a.click(".item button");
+    await a.waitForSelector("text=原历史依赖未知");
+    await a.getByText("Studio 回放已保存版本").click();
+    await a.waitForSelector("text=Studio 完成");
+    assert((await a.locator("#fields").innerText()).includes("1 笔成交"));
+    await a.click("#dismiss");
+    console.log("1/33 migration, independent authenticated Studio OK");
     await p.fill("#query", "");
     await p.selectOption("#source", "private");
     await p.click("#all");
@@ -103,6 +208,15 @@ s.stdout.once("data", async (port) => {
     await p.waitForFunction(() =>
       document.querySelector("#progress").textContent.includes("已暂停"),
     );
+    await p.evaluate(() => {
+      const lib = JSON.parse(localStorage.getItem("stocklab.studio.v1"));
+      lib[1].versions[0] = {
+        version: 8,
+        code: "def Positive(price):\n    return False",
+      };
+      lib[2].versions[0].code = "unrelated edit";
+      localStorage.setItem("stocklab.studio.v1", JSON.stringify(lib));
+    });
     await p.click("#resume");
     await p.waitForFunction(
       () => document.querySelector("#progress").textContent.includes("已完成"),
@@ -115,6 +229,8 @@ s.stdout.once("data", async (port) => {
       console.log(k, "result OK");
       await p.click("#scores button");
       await p.waitForSelector("text=导出单策略报告");
+      if (k === "studio")
+        assert((await p.locator("#fields").innerText()).includes("成交 1"));
       await p.click("#dismiss");
     }
     console.log("UI OK");
