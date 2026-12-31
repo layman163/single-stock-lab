@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import import_ampyfin
+import import_bt_cohort as cohort
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -71,7 +72,7 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
-    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS):
+    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS):
         parser.add_argument(owner, type=Path)
     parser.add_argument("ampyfin", type=Path)
     a = parser.parse_args()
@@ -80,6 +81,7 @@ if __name__ == "__main__":
         audit(root, importer, rows)
         for root, importer in (
             *((getattr(a, owner), daily_bt.importer(owner)) for owner in daily_bt.PROJECTS),
+            *((getattr(a, owner), cohort.importer(owner)) for owner in cohort.PROJECTS),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),

@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 508,
-    "validated": 396,
+    "total": 526,
+    "validated": 414,
     "noTrades": 60,
     "excluded": 52
   },
@@ -3780,6 +3780,30 @@
       "commit": "fe424b4ca9b1389631f0288f966654c2a743b632",
       "license": "MIT",
       "scope": "IvanVenkov712 · reviewed daily Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/leejh3224/bitrush",
+      "commit": "f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9",
+      "license": "MIT",
+      "scope": "leejh3224 · reviewed daily Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/primitvd/financial_benchmarking_simulation_strategies",
+      "commit": "7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2",
+      "license": "MIT",
+      "scope": "primitvd · reviewed daily Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/WasabiWang/dsl-quant-trading-hybrid",
+      "commit": "aaa18e6e98790ce7b85278d1c69037138c07c46e",
+      "license": "MIT",
+      "scope": "WasabiWang · reviewed daily Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/jerdaw/finbot",
+      "commit": "4dfde2287a01574971f17367e7763a26c605719e",
+      "license": "MIT",
+      "scope": "jerdaw · reviewed daily Backtrader classes and original sizing"
     }
   ],
   "chunks": [
@@ -3886,6 +3910,10 @@
     {
       "file": "opensource-strategies-026.json",
       "sha256": "6af6a1fe8bd442bf800703ce72bca4741b833388218983fc3a4afa52f3e3b7e5"
+    },
+    {
+      "file": "opensource-strategies-027.json",
+      "sha256": "ec282fd68d06ae0133a13a903c8a649f8a80dbba7f373ee2294795d27e5d14a5"
     }
   ]
 }

@@ -35,6 +35,13 @@ def reference():
         def start(self):
             self.tape = []
 
+        def notify_order(self, order):
+            if order.status == order.Completed and (
+                len(order.executed.exbits) != 1
+                or order.executed.exbits[0].price != self.data.open[0]
+            ):
+                raise ValueError("Unexpected market execution price")
+
         def next(self):
             pending = list(self.strategy.broker.submitted)
             if len(pending) > 1 or any(o.exectype != bt.Order.Market for o in pending):
@@ -49,12 +56,20 @@ def reference():
             converters={k: float for k in ("Open", "High", "Low", "Close", "Volume")},
         )
         engine = bt.Cerebro(stdstats=False, preload=False, runonce=False)
+        if job.get("fractional"):
+            engine.broker = bt.brokers.BackBroker(slip_perc=0.02)
+            if engine.broker.p.slip_open:
+                raise ValueError("Opening slippage incompatible")
         engine.adddata(bt.feeds.PandasData(dataname=bars))
         engine.broker.setcash(100000)
         engine.broker.setcommission(commission=0.0005)
         if job["percent"]:
             engine.addsizer(bt.sizers.PercentSizer, percents=95)
-        engine.addstrategy(cls)
+        if job.get("fractional"):
+            engine.broker.addcommissioninfo(module.CommInfoFractional(commission=0.0005))
+        if job.get("all_in"):
+            engine.addsizer(bt.sizers.AllInSizer)
+        engine.addstrategy(cls, **job.get("params", {}))
         engine.addanalyzer(Audit, _name="audit")
         result[mode] = engine.run()[0].analyzers.audit.tape
     print(json.dumps(result, allow_nan=False))
@@ -90,12 +105,10 @@ def encode(data):
     )
 
 
-def verify(data, proofs=None):
-    rows = {
-        r["id"]: r
-        for r in oss_catalog.load()["entries"]
-        if r["framework"] in {v[0] for v in PROJECTS.values()}
-    }
+def verify(data, proofs=None, *, frameworks=None, short_frameworks=()):
+    if frameworks is None:
+        frameworks = {v[0] for v in PROJECTS.values()}
+    rows = {r["id"]: r for r in oss_catalog.load()["entries"] if r["framework"] in frameworks}
     if set(data) != set(rows) or not rows:
         raise ValueError("Source set differs")
     for k, row in rows.items():
@@ -106,7 +119,7 @@ def verify(data, proofs=None):
             if len(tape) != 768:
                 raise ValueError("Incomplete tape")
             req = market(m, 768)
-            expected = ledger(req, tape)
+            expected = ledger(req, tape, allow_short=row["framework"] in short_frameworks)
             check = row["prefixChecks"][m]
             fills = expected["fills"]
             if (

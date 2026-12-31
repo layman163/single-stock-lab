@@ -175,11 +175,11 @@ def orders(rules=RULES, path=TAPES):
     return result
 
 
-def ledger(request, tape):
+def ledger(request, tape, *, allow_short=False):
     # Reconstruct the cash account without Backtrader from original signed orders.
     bars = list(csv.DictReader(io.StringIO(request["prices"])))
     cash = 100000.0
-    position = rejected = 0
+    position = rejected = short = 0
     fills = []
     curve = []
     for i, bar in enumerate(bars):
@@ -190,20 +190,21 @@ def ledger(request, tape):
             if quantity > 0 and cash < quantity * max(price, float(bars[i - 1]["Close"])) * 1.0005:
                 rejected += 1
             else:
-                if position + quantity < 0:
+                if not allow_short and position + quantity < 0:
                     raise ValueError("Uncovered sell")
                 cash -= quantity * price + fee
                 position += quantity
                 fills.append([i, quantity, price, fee, "Market"])
+        short += int(position < 0)
         curve.append(cash + position * float(bar["Close"]))
-    return {"fills": fills, "equity": curve, "rejected": rejected}
+    return {"fills": fills, "equity": curve, "rejected": rejected, "shortBars": short}
 
 
 def compare(expected, actual):
     if (
         expected["rejected"] != actual["rejected"]
         or actual.get("cancelled", 0)
-        or actual.get("shortBars", 0)
+        or actual.get("shortBars", 0) != expected.get("shortBars", 0)
     ):
         raise ValueError("Rejected, cancelled or short positions differ")
     for f, g in zip(expected["fills"], actual["fills"], strict=True):

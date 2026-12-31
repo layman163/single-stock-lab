@@ -1,0 +1,888 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "bdf4b9877162f588",
+      "title": "Bitrush · 阿隆振荡值达到70开多，低于零退出",
+      "entry": "Bitrush_Aroon",
+      "path": "backtest/strategies/Aroon.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/Aroon.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "阿隆振荡值达到70开多，低于零退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "1c76c3071d2854ec33f5989603f5b4000f11a8df764e5e7f41905684ff95e0ae",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "50e7c824107e320b23389f8ab46abe8a6862d6ab1436540c485574c3c92273d5",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/Aroon.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Bitrush_Aroon(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.aroon = bt.indicators.AroonOscillator(self.data)\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.position\n        if not position and self.aroon >= 70:\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and self.aroon < 0:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "368ae6c088cf835ea7866501abbd131c7bc452a004600ec9537bf144c7f7a177",
+          "directions": "a0a8e725f4a297df2952cd83fa4387f2f8e7841f09c79024d268707bc5026700"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "b48b29909dbc14da052a3321b7dace326a16d75e6b7248ad5f4a66b36dc287de",
+          "directions": "1abd1c198d8803fc32b8f6612c207e5bee01368ee79272bef403984dba2c06a0"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "78744832d15cd59da00586570d0fe7fbc446c9057e0375418988cad6ad767080",
+          "directions": "ccc7fef208a0f8b296fa52b4a115367fbbed59e19b419d10511144998874f54a"
+        }
+      }
+    },
+    {
+      "id": "2f06b90fd085e765",
+      "title": "Bitrush · 七日CCI达到100开多，跌破60退出",
+      "entry": "Bitrush_Cci",
+      "path": "backtest/strategies/Cci.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/Cci.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "七日CCI达到100开多，跌破60退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "7063c03f22495958f21d555656577bc3a319c03762169f2bfb528fc85169041f",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "dee2ac62a806687305db4f2226154e700b980bed3cbaa8e29e03958b7f08a6d1",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/Cci.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Bitrush_Cci(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.cci = bt.indicators.CommodityChannelIndex(self.data, period=7)\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.getposition()\n        if not position and self.cci >= 100:\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and self.cci < 60:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 90,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 48,
+          "rejected": 0,
+          "sha256": "7962a4f750c281494b2b9b8d7cb6e4971d06bd37e2497f579ebaaea753f6d65f",
+          "directions": "590828614930e8d97def276ba9b1c9294b386d3054b85de980a00a3391750167"
+        },
+        "cycle": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "58c265abb4b687f5188233b1154f15a7fffeb5205c0d97cce906d0bb0ba4922d",
+          "directions": "3f5bf97f1d22dc6b81d19e7509db39f175cfa477a78e19da4a80bc9e204044a9"
+        },
+        "shock": {
+          "fills": 68,
+          "rejected": 0,
+          "sha256": "b2fe9f16acc7b372140f27696f012f63fd33b759892b4e88c3575f7db8050c1c",
+          "directions": "6d4533849dc1b139e485ec979195d3bdeb845c056281660db8472921fba276da"
+        }
+      }
+    },
+    {
+      "id": "fff10cc0bdfe04e5",
+      "title": "Bitrush · 上穿前四日最高开多，下穿前两日最低退出",
+      "entry": "Bitrush_DcBreakout",
+      "path": "backtest/strategies/DcBreakout.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/DcBreakout.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "上穿前四日最高开多，下穿前两日最低退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "9948abd2a775d9aac08f3aabe9835caeb495aca92a774e6f20c4a71c5e5c280b",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/indicators/DonchianChannel.py": "0774de70a2463ab79cbf74050005baff76bebb872844018f4715946400351f4d",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "6837aed8bb31b8e72675fde5dea378ea42452eacc9cb52e78786ea651f2a9700",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/DcBreakout.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader as bt\n\n\nclass DonchianChannels(bt.Indicator):\n    '''\n    Params Note:\n      - `lookback` (default: -1)\n        If `-1`, the bars to consider will start 1 bar in the past and the\n        current high/low may break through the channel.\n        If `0`, the current prices will be considered for the Donchian\n        Channel. This means that the price will **NEVER** break through the\n        upper/lower channel bands.\n    '''\n\n    alias = ('DCH', 'DonchianChannel',)\n\n    lines = ('dcm', 'dch', 'dcl',)  # dc middle, dc high, dc low\n    params = dict(\n        low_period=20,\n        high_period=55,\n        lookback=-1,  # consider current bar or not\n    )\n\n    plotinfo = dict(subplot=False)  # plot along with data\n    plotlines = dict(\n        dcl=dict(_samecolor=True),  # use same color as prev line (dch)\n        dcm=dict(ls='--'),  # dashed line\n        dch=dict(_samecolor=True),  # use same color as prev line (dcm)\n    )\n\n    def __init__(self):\n        hi, lo = self.data.high, self.data.low\n        if self.p.lookback:  # move backwards as needed\n            hi, lo = hi(self.p.lookback), lo(self.p.lookback)\n\n        self.l.dcl = bt.ind.Lowest(lo, period=self.p.low_period)\n        self.l.dch = bt.ind.Highest(hi, period=self.p.high_period)\n        self.l.dcm = (self.l.dch + self.l.dcl) / 2.0  # avg of the above\n\n\nclass Bitrush_DcBreakout(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000), ('low_period', 2), ('high_period', 4))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.dc = DonchianChannels(self.data, low_period=self.p.low_period, high_period=self.p.high_period)\n        self.high_crossup = bt.indicators.CrossUp(self.data.close, self.dc.dch)\n        self.low_crossdown = bt.indicators.CrossDown(self.data.close, self.dc.dcl)\n\n    def next(self):\n        position = self.getposition()\n        cash = self.broker.get_cash()\n        new_high = self.high_crossup[0] == 1\n        new_low = self.low_crossdown[0] == 1\n        if not position and new_high:\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and new_low:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 148,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000,
+        "low_period": 2,
+        "high_period": 4
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 51,
+          "rejected": 0,
+          "sha256": "99c9c36d51711c33520e1c553f8baca6b440a4731f0e36bf6738821774cd7af3",
+          "directions": "95d61a16c78b8b8407e24b4ef618f47f1101c90aaf6706d2a2f8104e91388a83"
+        },
+        "cycle": {
+          "fills": 48,
+          "rejected": 0,
+          "sha256": "6863657e5882a921898d41ff7be8c509548a64c6f02082e3722095e97328674e",
+          "directions": "ffdfe942249471b302905c8c7b2983b6938065122522ee3d48076dacef97b36a"
+        },
+        "shock": {
+          "fills": 71,
+          "rejected": 0,
+          "sha256": "f6ace5f91472f755489fa2827911b19ade8a1a7ce439735898667c129e51f76d",
+          "directions": "415d04873439528b462913cc0fb3758b1fb5a2ca673b6f71f7e507de5fb677b8"
+        }
+      }
+    },
+    {
+      "id": "4528e06412da7446",
+      "title": "Bitrush · 带符号成交量快慢EMA差穿越信号线",
+      "entry": "Bitrush_Kvo",
+      "path": "backtest/strategies/KVO.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/KVO.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "带符号成交量快慢EMA差穿越信号线。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "a4da92538938c9495b53d03da2738ed82befc8bf275e470e6b153a3b651dd416",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/indicators/KlingerVolumeOscillator.py": "edd9cafe8e56d4d8c6a3e07a9c0193d813c8cd786d6b914bfd3f5fd72d9f8f7e",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "cb1ac0eb94b74f231d5a3217eb51638e4965387c539dc288dcb5e0862cf37acb",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/KVO.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader as bt\n\n\nclass KlingerVolumeOscillator(bt.Indicator):\n    lines = (\"sig\", \"kvo\")\n\n    # 34, 55, 13\n    params = ((\"kvoFast\", 34), (\"kvoSlow\", 55), (\"sigPeriod\", 13))\n\n    def __init__(self):\n        self.plotinfo.plotyhlines = [0]\n        self.addminperiod(self.p.kvoSlow)\n\n        self.data.hlc3 = (self.data.high + self.data.low + self.data.close) / 3\n        # This works - Note indexing should be () rather than []\n        # See: https://www.backtrader.com/docu/concepts.html#lines-delayed-indexing\n        self.data.sv = bt.If(\n            (self.data.hlc3(0) - self.data.hlc3(-1)) / self.data.hlc3(-1) >= 0,\n            self.data.volume,\n            -self.data.volume,\n        )\n        self.lines.kvo = bt.indicators.EMA(\n            self.data.sv, period=self.p.kvoFast\n        ) - bt.indicators.EMA(self.data.sv, period=self.p.kvoSlow)\n        self.lines.sig = bt.indicators.EMA(self.lines.kvo, period=self.p.sigPeriod)\n\n\nclass Bitrush_Kvo(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.kvo = KlingerVolumeOscillator(self.data)\n        self.crossover = bt.indicators.CrossOver(self.kvo.kvo, self.kvo.sig)\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.position\n        if not position and self.crossover > 0:\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and self.crossover < 0:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 140,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 70,
+          "rejected": 0,
+          "sha256": "6afadf05c41fb09b0ac8d74bde9a7146fc3b7d58ba72b567e7f79f0f1edf536b",
+          "directions": "c85157db824fc6c4c79a85f33e829b376917c7ede8c414014978acf5c41ea285"
+        },
+        "cycle": {
+          "fills": 66,
+          "rejected": 0,
+          "sha256": "7d03da28fda6d7cb5bb3e3618c2fd058b27805dff6cfdb2aefd653ad1cdadf5d",
+          "directions": "8ccbbd4c64f9bf79549506cdc2b8288caa68817a04a3bc9055ebf2069422b7a1"
+        },
+        "shock": {
+          "fills": 104,
+          "rejected": 0,
+          "sha256": "4a2ca154d86493775ca7bc92e1310cb4301638bfbbb233af93427c81928b6f19",
+          "directions": "b0022e9fd4a9b134d2dfb934cc22344c90e13bdeadb74fa6fff9f9de529439b8"
+        }
+      }
+    },
+    {
+      "id": "2efffe40dfeb1cc0",
+      "title": "Bitrush · 收盘达到45日均线加两倍ATR买入，跌至下轨或最高收盘减三倍ATR退出",
+      "entry": "Bitrush_KcBreakout",
+      "path": "backtest/strategies/KcBreakout.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/KcBreakout.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "收盘达到45日均线加两倍ATR买入，跌至下轨或最高收盘减三倍ATR退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "8bb4b70eda86b5e9b0113c9c0bb2c50e8ccf1c641e862858e4ebabdf1b88b224",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "90ca92d0037e8706d295b1243c0076c3a03e1d8157e445e8798a88133ba3db9f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/KcBreakout.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Bitrush_KcBreakout(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000), ('period', 45), ('n', 2))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.p.period)\n        self.atr = bt.indicators.AverageTrueRange(self.data, period=self.p.period)\n        self.high = bt.indicators.Highest(self.data, period=self.p.period)\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.getposition()\n        close = self.data.close\n        ma = self.ma\n        atr = self.p.n * self.atr\n        high = self.high\n        if not position and close >= ma + atr:\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and close <= ma - atr or close <= high - 3 * self.atr:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 54,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000,
+        "period": 45,
+        "n": 2
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "144f18f351229cdaa5bd550785496c8e3c6a095ce8843bc5c878b1ff65b5a55b",
+          "directions": "e33323807407a2a7710bfe4ec17b9b64e75b554d78804c287b128ac268184d72"
+        },
+        "cycle": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "bc031354dc9be2e126b2eb8d86df95fb1c82b27bafe6fb472ad36f6bc2456e80",
+          "directions": "2acf37dae3330d4e55ec2a115405ce9dc160e18433b8c0e21bcb1785c0cefd39"
+        },
+        "shock": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "152e8924c4d34e1825281bcabf9281eca35d849fb009549abd919c73f4dec0ca",
+          "directions": "17f135abd3f37e552e42b5d219d8877efaf371e70069ed3e0e8fab2703bf2667"
+        }
+      }
+    },
+    {
+      "id": "5d12f2f1e5abd4bd",
+      "title": "Bitrush · 价格强弱、连续涨跌强弱与原尺度价格排名的均值达到60开多，不高于30退出",
+      "entry": "Bitrush_CRSI",
+      "path": "backtest/strategies/RSI.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RSI.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "价格强弱、连续涨跌强弱与原尺度价格排名的均值达到60开多，不高于30退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "9b9c8a6235a27d5f62d8384d17c8cc038f7916cce91e3131f899e42f40f100d0",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/indicators/ConnorsRSI.py": "002ddc579c9ffc8d331c22672f0da63e7b4444bc5b811c4e4e2cdb47bcbf3090",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "b2e79fa351a0093eacff142c9e9f4e7b6b93804375a723d3842ff8a1ae9f1970",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RSI.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader as bt\n\n\nclass Streak(bt.ind.PeriodN):\n    '''\n    Keeps a counter of the current upwards/downwards/neutral streak\n    '''\n    lines = ('streak',)\n    params = dict(period=2)  # need prev/cur days (2) for comparisons\n\n    curstreak = 0\n\n    def next(self):\n        d0, d1 = self.data[0], self.data[-1]\n\n        if d0 > d1:\n            self.l.streak[0] = self.curstreak = max(1, self.curstreak + 1)\n        elif d0 < d1:\n            self.l.streak[0] = self.curstreak = min(-1, self.curstreak - 1)\n        else:\n            self.l.streak[0] = self.curstreak = 0\n\n\nclass ConnorsRSI(bt.Indicator):\n    '''\n    Calculates the ConnorsRSI as:\n        - (RSI(per_rsi) + RSI(Streak, per_streak) + PctRank(per_rank)) / 3\n    '''\n    lines = ('crsi',)\n    params = dict(prsi=3, pstreak=2, prank=100)\n\n    def __init__(self):\n        rsi = bt.ind.RSI_Safe(self.data, period=self.p.prsi)\n\n        streak = Streak(self.data)\n        rsi_streak = bt.ind.RSI_Safe(streak, period=self.p.pstreak)\n\n        prank = bt.ind.PercentRank(self.data, period=self.p.prank)\n\n        self.l.crsi = (rsi + rsi_streak + prank) / 3.0\n\n\nclass Bitrush_CRSI(bt.Strategy):\n    params = (('ratio', 0.2),)\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.rsi = ConnorsRSI(self.data)\n\n    def next(self):\n        position = self.getposition()\n        rsi = self.rsi[0]\n        if not position and rsi >= 60:\n            self.order_target_percent(target=self.p.ratio)\n        if position and rsi <= 30:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 106,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "703586994a48f1530a805dfc7cef0c6495f5c71d8c28ea6c2456bfef0215e340",
+          "directions": "c3495f7b7cb4a53c9cd4db3e543a642d6ea194be112f048fe5a937947bbbc8bd"
+        },
+        "cycle": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "12a27f921b0ccdbfa6979969d3807f34293e62b2c012b88720f44176078ac2c5",
+          "directions": "44215a2291b249af9988eb7c945e815a489f969ad308111faa0e9d5a28c3c1d2"
+        },
+        "shock": {
+          "fills": 30,
+          "rejected": 0,
+          "sha256": "781510776d2d5807a9e771395aff15ca814f3544f01535b6bc900d261006ead4",
+          "directions": "6188a2fdafb2a99aa22ec9d09cb8809fc34c92b0e2cbf9f75a215cdea23e0483"
+        }
+      }
+    },
+    {
+      "id": "1cc2a83732ce08d6",
+      "title": "Bitrush · 随机强弱双向穿越0.7开多，下穿0.3退出",
+      "entry": "Bitrush_SRSI",
+      "path": "backtest/strategies/RSI.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RSI.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "随机强弱双向穿越0.7开多，下穿0.3退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "9b9c8a6235a27d5f62d8384d17c8cc038f7916cce91e3131f899e42f40f100d0",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/indicators/StochRSI.py": "10db34976e19e7528a38a68db47c39756b7f7b2a41ea9fc8cedd19f023b7345e",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "9904f541551a9357f748e3f9cd8190236af40213620c96513ad2a0352f722072",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RSI.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader as bt\n\n\nclass StochRSI(bt.Indicator):\n    lines = ('stochrsi',)\n    params = dict(\n        period=14,  # to apply to RSI\n        pperiod=None,  # if passed apply to HighestN/LowestN, else \"period\"\n    )\n\n    def __init__(self):\n        rsi = bt.ind.RSI_Safe(self.data, period=self.p.period)\n\n        pperiod = self.p.pperiod or self.p.period\n        maxrsi = bt.ind.Highest(rsi, period=pperiod)\n        minrsi = bt.ind.Lowest(rsi, period=pperiod)\n\n        self.l.stochrsi = (rsi - minrsi) / (maxrsi - minrsi)\n\n\nclass Bitrush_SRSI(bt.Strategy):\n    params = (('ratio', 0.95),)\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.rsi = StochRSI(self.data, period=30)\n        self.crossover = bt.indicators.CrossOver(self.rsi, bt.LineNum(0.7))\n        self.crossdown = bt.indicators.CrossDown(self.rsi, bt.LineNum(0.3))\n\n    def next(self):\n        position = self.getposition()\n        if not position and self.crossover[0]:\n            self.order_target_percent(target=self.p.ratio)\n        if position and self.crossdown[0]:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.95
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "bc1875d6328006a101c41b23a866bc828c0ec02faf35199c3d169c5c53fd75c6",
+          "directions": "bc36171c904443a2534ce2c08a90e232bcb7949cb7e2e09c4b549ae8914f85a3"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "bae5af7f9fb1ac11b71a8c6375a69edc6d158b7ff6a4edfedbf63c3bef581e73",
+          "directions": "750ba25513e7f7c52b03f91b3730a633e3f78f4d21e5c377f20e273e79235825"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "338761f1a9128c09410e22809cf2855de184a52b14c25d7992cc57a5de5f7c97",
+          "directions": "c48321d62b4516f0dca29a9cb35d6f52bbe78abb30e72b32e23e4b3307a7c66c"
+        }
+      }
+    },
+    {
+      "id": "bcbd401c5f9f6317",
+      "title": "Bitrush · EMA200上方两日RSI低于5买，EMA200下方RSI高于95卖",
+      "entry": "Bitrush_Rsi2",
+      "path": "backtest/strategies/Rsi2.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/Rsi2.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "EMA200上方两日RSI低于5买，EMA200下方RSI高于95卖。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "7a1b2f00646f9c5577f4725f5c6ead62351d8af7086e987da80fbd11c231122a",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "db7bb249c01aa345ff95663f65691da3a1b46f3342406c9cf933fa7f51a8693b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/Rsi2.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Bitrush_Rsi2(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.long_ema = bt.indicators.EMA(self.data.close, period=200)\n        self.short_ema = bt.indicators.EMA(self.data.close, period=5)\n        self.rsi = bt.indicators.RSI_Safe(self.data.close, period=2)\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.getposition()\n        close = self.data.close[0]\n        long_ema = self.long_ema[0]\n        short_ema = self.short_ema[0]\n        rsi = self.rsi[0]\n        if not position and rsi < 5 and (close > long_ema):\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and rsi > 95 and (close < long_ema):\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 9,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "6c1eb0f6c14919d43b30a715ab242f9d2b65743c8eade5a55595b2c42ca32d85",
+          "directions": "5633bf6bc8277cd2a515147cb51795ed95e19302c6edace830db11739cde6682"
+        },
+        "cycle": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "abfdf3262542c98b58ed41f90f2fadd6a67f6cfc98960ee57191fa3efacec5ed",
+          "directions": "db5fc911239bd8bd2fdb453756eb53998b8de9868ac3f90f89aa5ddd03072a4e"
+        },
+        "shock": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "6c8e4496125bd87e8d735e8b8e311674fe11eba837805f3443b7e0b693436e41",
+          "directions": "da72caef12ec65756f84149899f7a45569b541f28124e6980818e697f520bdac"
+        }
+      }
+    },
+    {
+      "id": "63328eaaef0b6cc6",
+      "title": "Bitrush · 七日随机强弱至少0.7且上穿布林上轨买，不高于0.3退出",
+      "entry": "Bitrush_RsiBollingerBands",
+      "path": "backtest/strategies/RsiBollingerBands.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RsiBollingerBands.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "七日随机强弱至少0.7且上穿布林上轨买，不高于0.3退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "4b838f26c32bca8e7b00d62717755ff2224d8783681d21a79209a7b57bb9168d",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/indicators/StochRSI.py": "10db34976e19e7528a38a68db47c39756b7f7b2a41ea9fc8cedd19f023b7345e",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "9a478ecbe0a4cdf2821b1f733b63e1a754a71b06ae03e2d548b3796e83b87c2a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RsiBollingerBands.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader as bt\n\n\nclass StochRSI(bt.Indicator):\n    lines = ('stochrsi',)\n    params = dict(\n        period=14,  # to apply to RSI\n        pperiod=None,  # if passed apply to HighestN/LowestN, else \"period\"\n    )\n\n    def __init__(self):\n        rsi = bt.ind.RSI_Safe(self.data, period=self.p.period)\n\n        pperiod = self.p.pperiod or self.p.period\n        maxrsi = bt.ind.Highest(rsi, period=pperiod)\n        minrsi = bt.ind.Lowest(rsi, period=pperiod)\n\n        self.l.stochrsi = (rsi - minrsi) / (maxrsi - minrsi)\n\n\nclass Bitrush_RsiBollingerBands(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000), ('period', 7))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.bb = bt.indicators.BollingerBands(self.data, period=self.p.period)\n        self.rsi = StochRSI(self.data, period=self.p.period)\n        self.bb_crossup = bt.indicators.CrossUp(self.data.close, self.bb.top)\n        self.bb_crossdown = bt.indicators.CrossDown(self.data.close, self.bb.bot)\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.getposition()\n        if not position and self.rsi >= 0.7 and (self.bb_crossup == 1):\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and self.rsi <= 0.3:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 56,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000,
+        "period": 7
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "9b8343ea0aa5505598e176bc0a289e88a70305f1593528e9190fb06f9f3d76db",
+          "directions": "0cbb1db2a462e18e06d3d1d204773f7e127107f87ad693ea37d70e5d254cf250"
+        },
+        "cycle": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "508d1736cc04e993671224ea5f5b1f9c61588b0ba8d58f471464d017ad8d67db",
+          "directions": "b978c8ff0ad6a4b1daa46ee9a2eae3ec8a2e28889df56149ecb608c892516fa4"
+        },
+        "shock": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "16dda6e84e81482030d4616d6ff103db93dea56fd48076e9fb0edd9a8a5336ec",
+          "directions": "3735dbdad1ea16aed0d2bde0eff8cf98e5ce7112425869b5eb5e4fd3fc3bd96a"
+        }
+      }
+    },
+    {
+      "id": "576e238f1dbf8ae5",
+      "title": "Bitrush · 空仓随机强弱至少0.8或MACD上穿零轴调仓，强弱不高于0.3持仓退出或下穿零轴退出",
+      "entry": "Bitrush_RsiMacd",
+      "path": "backtest/strategies/RsiMacd.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RsiMacd.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "空仓随机强弱至少0.8或MACD上穿零轴调仓，强弱不高于0.3持仓退出或下穿零轴退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "f37948de5346154b1b7498cddf299cae1a65cb23db03772c1e37b8e184e22986",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/indicators/StochRSI.py": "10db34976e19e7528a38a68db47c39756b7f7b2a41ea9fc8cedd19f023b7345e",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "13b89781f068377a68134d63488f50de26b24bcafdc89e8cabf19336318e31b8",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/RsiMacd.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader as bt\n\n\nclass StochRSI(bt.Indicator):\n    lines = ('stochrsi',)\n    params = dict(\n        period=14,  # to apply to RSI\n        pperiod=None,  # if passed apply to HighestN/LowestN, else \"period\"\n    )\n\n    def __init__(self):\n        rsi = bt.ind.RSI_Safe(self.data, period=self.p.period)\n\n        pperiod = self.p.pperiod or self.p.period\n        maxrsi = bt.ind.Highest(rsi, period=pperiod)\n        minrsi = bt.ind.Lowest(rsi, period=pperiod)\n\n        self.l.stochrsi = (rsi - minrsi) / (maxrsi - minrsi)\n\n\nclass Bitrush_RsiMacd(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.macd = bt.indicators.MACD(self.data)\n        self.rsi = StochRSI(self.data, period=14)\n        self.macd_crossup = bt.indicators.CrossUp(self.macd, bt.LineNum(0.0))\n        self.macd_crossdown = bt.indicators.CrossDown(self.macd, bt.LineNum(0.0))\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.getposition()\n        if not position and self.rsi[0] >= 0.8 or self.macd_crossup[0]:\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and self.rsi[0] <= 0.3 or self.macd_crossdown[0]:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 76,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 51,
+          "rejected": 0,
+          "sha256": "6359400d2a397f39ce9e16b68c82ba70e36fcebbe7398bead1ca797e9e42ff45",
+          "directions": "ade41e982d1c018dc8bb078c31ee1ea20ff523a5ebf6875832ee226d1097ff78"
+        },
+        "cycle": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "387fd6a0706e6cab43d7d2373a7029ff5e6d3c3781caac9ac66d3769fff99d25",
+          "directions": "dde204c38fe32facb648b90ba88bcb49796e562863aa8ee7287a7f9653eb4f1b"
+        },
+        "shock": {
+          "fills": 56,
+          "rejected": 0,
+          "sha256": "bc3a0bdefe02176c4f407501a539be9d9a983e3915820a1e2aa555942b166f30",
+          "directions": "51600d15c37fee747d2aff4705cc1963e6bc2cd7302c6b5f5de36992138dc32f"
+        }
+      }
+    },
+    {
+      "id": "533ab4c2a55f4ff5",
+      "title": "Bitrush · 终极振荡值达到60开多，不高于30退出",
+      "entry": "Bitrush_UltimateOscillator",
+      "path": "backtest/strategies/UltimateOscillator.py",
+      "sourceUrl": "https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/UltimateOscillator.py",
+      "framework": "Bitrush",
+      "license": "MIT",
+      "note": "终极振荡值达到60开多，不高于30退出。保留原权益比例和小数股，目标差额不足5000无委托，部分规则另有严格现金门槛。低资金可能无成交。原示例配置2%滑点但未开启开盘滑点，次日开盘市价单不触发；原0.5%佣金改按工作台费率。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "이준형(Gompro)",
+      "sourceSha256": "9231c36dea98b64768a6a5b07c888d9864e9e741f18d5a967814ffb19b985670",
+      "sourceFiles": {
+        "LICENSE": "08fb255f33cc297355d7f997450aeb95c791ee323570fae050aa2706d5905840",
+        "backtest/commission.py": "c49b7156af9b66f48ff329537d9409115ada0abad1a7e37effcc7b09027f1184",
+        "backtest/run.py": "4e03b249173826b25c5798f35c963fb8bd0efe289352d9eb0f1b8cd853f5d924"
+      },
+      "fingerprint": "144da668a14d279ab1c9b32199e20179a9237b606db242569559b06872936c55",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/leejh3224/bitrush/blob/f24dd1d04ed6b6bfe9501eb7b10248db0c3a3ff9/backtest/strategies/UltimateOscillator.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2021 이준형(Gompro)\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Bitrush_UltimateOscillator(bt.Strategy):\n    params = (('ratio', 0.2), ('min_trade', 5000))\n\n    def __init__(self) -> None:\n        super().__init__()\n        self.ult_osc = bt.talib.ULTOSC(self.data.high, self.data.low, self.data.close)\n\n    def next(self):\n        cash = self.broker.get_cash()\n        position = self.getposition()\n        ult_osc = self.ult_osc[0]\n        if not position and ult_osc >= 60:\n            if cash * self.p.ratio > self.p.min_trade:\n                self.order_target_percent(target=self.p.ratio)\n        elif position and ult_osc <= 30:\n            self.close()\n\n    def order_target_percent(self, target):\n        if not target and self.position:\n            return self.close()\n        held = self.broker.getvalue(datas=[self.data])\n        delta = target * self.broker.getvalue() - held\n        price = self.data.close[0]\n        if abs(delta) >= 5000:\n            if delta > 0:\n                return self.buy(size=delta / price, price=price)\n            return self.sell(size=-delta / price, price=price)\n",
+      "fills": 22,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ratio": 0.2,
+        "min_trade": 5000
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "732b01c3ef9b6304df1694a02665d7c133c49fb8fe5bb3951c361c58203dd2ce",
+          "directions": "0b01c6510c08cdc38b4e0708743283b7a5f83c26ece14f405e05cca1f7a7e366"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "d01fb70fab14611646729d14dc3ddbb15593e4367b47385f11f449833b316b1c",
+          "directions": "0af59399dd68f72909e83600ad5bdd34e4e0f4ce65e596e240b6fd4a31e1c497"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "a1fbdc58786c0bd76c40af40186286fc956053af120334249860e499f801d970",
+          "directions": "cb2008b1ad3017da2ab26c138ac50369ea448a31f07063d75c0008cf528ebd5e"
+        }
+      }
+    },
+    {
+      "id": "a87ad565e810b4dc",
+      "title": "Benchmarking · 低于下轨逐日买一股，高于上轨逐日卖一股",
+      "entry": "Benchmarking_tryBollingerReversal",
+      "path": "BollingerReversal.py",
+      "sourceUrl": "https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/BollingerReversal.py",
+      "framework": "Benchmarking",
+      "license": "MIT",
+      "note": "低于下轨逐日买一股，高于上轨逐日卖一股。按原单独策略默认每笔一股，不限制净持仓，可出现空头。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "David",
+      "sourceSha256": "abb2d2c3278e389f131b3415d33c39112dc76f559e020137200a032cb297ae2a",
+      "sourceFiles": {
+        "LICENSE": "e5f4bfdbaa06633c08616a2e4a361c620ac11b8b815af39a15c9269d404c9b31"
+      },
+      "fingerprint": "f753904ee1c66d65b72815216972ac5ae462d045b91c781c7dd9c3b2b46363ad",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/BollingerReversal.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2026 David\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Benchmarking_tryBollingerReversal(bt.Strategy):\n    params = (('period', 20), ('num_stddev', 2.0))\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self, params=None):\n        if params is not None:\n            for name, val in params.items():\n                setattr(self.params, name, val)\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.addminperiod(self.params.period + 1)\n        self.bb = bt.indicators.BollingerBands(self.data.close, period=self.params.period)\n\n    def next(self):\n        if self.order:\n            return\n        if self.dataclose[0] < self.bb.lines.bot[0]:\n            self.order = self.buy()\n            self.log(f'BUY SIGNAL, Close: {self.dataclose[0]:.2f}, Lower Band: {self.bb.lines.bot[0]:.2f}')\n        elif self.dataclose[0] > self.bb.lines.top[0]:\n            self.order = self.sell()\n            self.log(f'SELL SIGNAL, Close: {self.dataclose[0]:.2f}, Upper Band: {self.bb.lines.top[0]:.2f}')\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.log(f'BUY EXECUTED, Price: {order.executed.price:.2f}, Cost: {order.executed.value:.2f}, Comm: {order.executed.comm:.2f}')\n            elif order.issell():\n                self.log(f'SELL EXECUTED, Price: {order.executed.price:.2f}, Cost: {order.executed.value:.2f}, Comm: {order.executed.comm:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log(f'OPERATION PROFIT, GROSS {trade.pnl:.2f}, NET {trade.pnlcomm:.2f}')\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 95,
+      "rejected": 0,
+      "shortBars": 896,
+      "bars": 1005,
+      "params": {
+        "period": 20,
+        "num_stddev": 2.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 122,
+          "rejected": 0,
+          "sha256": "64fc6cb5ddf285fbc621177bdfe3cfa899ff516b841620e8e963dd28cebe1aae",
+          "directions": "1a7a77cd55a6c62fe2d1fe46c5156c306c5ba665d7add5b301f1d1a9803a2a1a"
+        },
+        "cycle": {
+          "fills": 142,
+          "rejected": 0,
+          "sha256": "aca975d34a8af069ae147b7724511e796de754048918e12bdfb68b0088359eea",
+          "directions": "5efb2ce30ab600c7f6f7d6842d0b10c4d7fcdb5cee7a0ccf7a677f81cd1d3795"
+        },
+        "shock": {
+          "fills": 119,
+          "rejected": 0,
+          "sha256": "00d4fb7a9f66cbdd9df1af460395460f66fbd1525454eec21148e7d0a79aba42",
+          "directions": "d3e10086c6dd60774a20f88d4fea64d1ff4042afa2f2aef74ab11c72679e4071"
+        }
+      }
+    },
+    {
+      "id": "560d1140bb3a796b",
+      "title": "Benchmarking · 上穿前20日高点买一股，下穿前20日低点卖一股",
+      "entry": "Benchmarking_tryDonchianChannel",
+      "path": "DonchianChannel.py",
+      "sourceUrl": "https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/DonchianChannel.py",
+      "framework": "Benchmarking",
+      "license": "MIT",
+      "note": "上穿前20日高点买一股，下穿前20日低点卖一股。按原单独策略默认每笔一股，不限制净持仓，可出现空头。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "David",
+      "sourceSha256": "208f491220ae848547733653ee85fd865a21cadd8a1e7bef0fa7d3ff59e1395e",
+      "sourceFiles": {
+        "LICENSE": "e5f4bfdbaa06633c08616a2e4a361c620ac11b8b815af39a15c9269d404c9b31"
+      },
+      "fingerprint": "9a132f23aedb4f4e16bc618a1273afc617f0fa6633f6f453dacbb198fb1cacb7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/DonchianChannel.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2026 David\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Benchmarking_tryDonchianChannel(bt.Strategy):\n    params = (('period', 20),)\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self, params=None):\n        if params is not None:\n            for name, val in params.items():\n                setattr(self.params, name, val)\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.buyprice = None\n        self.buycomm = None\n        self.addminperiod(self.params.period + 1)\n        self.highest_high = bt.ind.Highest(self.data.high(-1), period=self.params.period, plot=False)\n        self.lowest_low = bt.ind.Lowest(self.data.low(-1), period=self.params.period, plot=False)\n        self.buy_signal = bt.ind.CrossOver(self.data.close, self.highest_high)\n        self.sell_signal = bt.ind.CrossDown(self.data.close, self.lowest_low)\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.log('BUY EXECUTED, Price: %.2f, Cost: %.2f, Comm: %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n            elif order.issell():\n                self.log('SELL EXECUTED, Price: %.2f, Cost: %.2f, Comm: %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log('OPERATION PROFIT, GROSS %.2f, NET %.2f' % (trade.pnl, trade.pnlcomm))\n\n    def next(self):\n        if self.order:\n            return\n        if self.buy_signal[0] == 1:\n            self.order = self.buy()\n        elif self.sell_signal[0] == 1:\n            self.order = self.sell()\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 71,
+      "rejected": 0,
+      "shortBars": 326,
+      "bars": 1005,
+      "params": {
+        "period": 20
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 110,
+          "rejected": 0,
+          "sha256": "27da4b2300106aeb08c7a0a8b309af5b5dcc3734ff8d2ec270258576a70c0317",
+          "directions": "e6022e6a839a8effcf1160a268a4e865ed63080fcb8a3830e2a821c831ec346f"
+        },
+        "cycle": {
+          "fills": 87,
+          "rejected": 0,
+          "sha256": "5ff3325a1eb5a2401fa1ed36d146b15a702fac55d57cddb9a1c251a9ada5c718",
+          "directions": "b755562a22d79bcc9146adb6ddca8242e6e14f8219802833c216e017f6d8a854"
+        },
+        "shock": {
+          "fills": 72,
+          "rejected": 0,
+          "sha256": "7d4c36b7de3c5d10f6829475f4d49008c95141f8ce71a0382b745e284a58c18b",
+          "directions": "44fb58302fece2e790530ae467555d1564a8ad4710a9c580aafb814a67c0d538"
+        }
+      }
+    },
+    {
+      "id": "10dd3834dba962c4",
+      "title": "Benchmarking · 前后抛物转向值相对当日收盘切换时单股买卖",
+      "entry": "Benchmarking_tryPSAR",
+      "path": "PSAR.py",
+      "sourceUrl": "https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/PSAR.py",
+      "framework": "Benchmarking",
+      "license": "MIT",
+      "note": "前后抛物转向值相对当日收盘切换时单股买卖。按原单独策略默认每笔一股，不限制净持仓，可出现空头。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "David",
+      "sourceSha256": "c769995e6d0479fe15c28acf9f4da0d7cac6f101adf6f07599992f7d404693f5",
+      "sourceFiles": {
+        "LICENSE": "e5f4bfdbaa06633c08616a2e4a361c620ac11b8b815af39a15c9269d404c9b31"
+      },
+      "fingerprint": "9f8710e7ba4d55901d3889243ebcf529007eaf43f53576f606c8cba1a42c1a8c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/PSAR.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2026 David\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Benchmarking_tryPSAR(bt.Strategy):\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self, params=None):\n        if params != None:\n            for name, val in params.items():\n                setattr(self.params, name, val)\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.buyprice = None\n        self.buycomm = None\n        self.psar = bt.indicators.PSAR(self.datas[0])\n        self.is_previous_psar_below_price = False\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.log('BUY EXECUTED, Price: %.2f, Cost: %.2f, Comm: %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n            elif order.issell():\n                self.log('SELL EXECUTED, Price: %.2f, Cost: %.2f, Comm: %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log('OPERATION PROFIT, GROSS %.2f, NET %.2f' % (trade.pnl, trade.pnlcomm))\n\n    def next(self):\n        if self.psar[-1] < self.dataclose:\n            self.is_previous_psar_below_price = True\n        elif self.psar[-1] > self.dataclose:\n            self.is_previous_psar_below_price = False\n        if not self.is_previous_psar_below_price and self.psar[0] < self.dataclose:\n            self.buy()\n        if self.is_previous_psar_below_price and self.psar[0] > self.dataclose:\n            self.sell()\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 69,
+      "rejected": 0,
+      "shortBars": 831,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "afcd31edabe7d1b54124081ad896d222872ff53f40f8d91e0f59e5e657a54572",
+          "directions": "77edc8a58bbf2c7bcd061c0dd1d68598bbbbaf6e0c29c90e9fb1d7996fda95af"
+        },
+        "cycle": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "728f2b088a562a2ac9b13dbc200bf99673c12c91e9c4e03875e58147d9f33e8c",
+          "directions": "e0b467abb88b050a94761d4bef959af8ccc79d941151693b138a23f2ae054561"
+        },
+        "shock": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "b5fd762baf4a5efdb1f56364b799a66946857013eeda9b316a85ef98add1a001",
+          "directions": "9a21c468cae0950442aa7eb046fd658222bc3d0105c6b2fd2664a2b8b2d6294a"
+        }
+      }
+    },
+    {
+      "id": "63b915356d970d7a",
+      "title": "Benchmarking · 递推ATR通道方向翻转时单股买卖，初始方向向上",
+      "entry": "Benchmarking_trySuperTrend",
+      "path": "SuperTrend.py",
+      "sourceUrl": "https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/SuperTrend.py",
+      "framework": "Benchmarking",
+      "license": "MIT",
+      "note": "递推ATR通道方向翻转时单股买卖，初始方向向上。按原单独策略默认每笔一股，不限制净持仓，可出现空头。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "David",
+      "sourceSha256": "a231cf94e5195e7e729f3a01ab46e29bc3886187ef4da21d5af3a7708dfaafb0",
+      "sourceFiles": {
+        "LICENSE": "e5f4bfdbaa06633c08616a2e4a361c620ac11b8b815af39a15c9269d404c9b31"
+      },
+      "fingerprint": "d15229b370234fb88312819796883bb3584a19d0dbfd4a09306e0510d370590f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/primitvd/financial_benchmarking_simulation_strategies/blob/7c0b6c483d6fcb5fd2733bb2eea4e503816fbea2/SuperTrend.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2026 David\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Benchmarking_trySuperTrend(bt.Strategy):\n    params = (('period', 10), ('multiplier', 3.0))\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self, params=None):\n        if params is not None:\n            for name, val in params.items():\n                setattr(self.params, name, val)\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.buyprice = None\n        self.buycomm = None\n        self.atr = bt.indicators.ATR(self.data, period=self.params.period)\n        self.final_ub = None\n        self.final_lb = None\n        self.trend = 1\n        self.buy_signal = False\n        self.sell_signal = False\n        self.lines.final_ub = self.data.close * 0\n        self.lines.final_lb = self.data.close * 0\n\n    def next(self):\n        if len(self) <= self.params.period:\n            return\n        basic_ub = (self.data.high[0] + self.data.low[0]) / 2 + self.params.multiplier * self.atr[0]\n        basic_lb = (self.data.high[0] + self.data.low[0]) / 2 - self.params.multiplier * self.atr[0]\n        if self.final_ub is None or self.final_lb is None:\n            self.final_ub = basic_ub\n            self.final_lb = basic_lb\n        else:\n            if self.dataclose[-1] > self.final_ub:\n                self.final_ub = basic_ub\n            else:\n                self.final_ub = min(basic_ub, self.final_ub)\n            if self.dataclose[-1] < self.final_lb:\n                self.final_lb = basic_lb\n            else:\n                self.final_lb = max(basic_lb, self.final_lb)\n        self.lines.final_ub[0] = self.final_ub\n        self.lines.final_lb[0] = self.final_lb\n        if self.trend == -1:\n            if self.dataclose[0] > self.final_ub:\n                self.trend = 1\n                self.buy_signal = True\n                self.sell_signal = False\n        elif self.dataclose[0] < self.final_lb:\n            self.trend = -1\n            self.buy_signal = False\n            self.sell_signal = True\n        if not self.order:\n            if self.buy_signal:\n                self.order = self.buy()\n                self.log(f'BUY EXECUTED, Price: {self.dataclose[0]:.2f}')\n                self.buy_signal = False\n            elif self.sell_signal:\n                self.order = self.sell()\n                self.log(f'SELL EXECUTED, Price: {self.dataclose[0]:.2f}')\n                self.sell_signal = False\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.log('BUY EXECUTED, Price: %.2f, Cost: %.2f, Comm: %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n            elif order.issell():\n                self.log('SELL EXECUTED, Price: %.2f, Cost: %.2f, Comm: %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log('OPERATION PROFIT, GROSS %.2f, NET %.2f' % (trade.pnl, trade.pnlcomm))\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 39,
+      "rejected": 0,
+      "shortBars": 527,
+      "bars": 1005,
+      "params": {
+        "period": 10,
+        "multiplier": 3.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "dfdd7d559126781cf472aff12a968f560db82e9d4d2ed3eff33c4fb4a1fdfd70",
+          "directions": "e92950eacc1bac78f6c6b10532c13b806c66560bb490615eda6382b4494653a3"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "7c351eddfe2f8599647a4c5ff6c4f617a64f12793775b755ba5c8b7a50bdfd0b",
+          "directions": "320b40a64d05e0da05bc890b266eac2537d4d0fcff319fba9cdccf4c23da6bb6"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "347f1ecb18025c83e9f0160448eabf361e694cca998def9383a76a2bc2a22bd0",
+          "directions": "cd3562c16a26defd1d257ccc7ea0797ac3a4cdfe462e2da8c517349e2168bb2e"
+        }
+      }
+    },
+    {
+      "id": "bcba9bd9f4a892ab",
+      "title": "Wasabi · 下轨外首买100股，较上次成交跌逾3%补100股，收盘高于平均买价5%清仓",
+      "entry": "Wasabi_GridHighWinRateStrategy",
+      "path": "strategies/grid_strategy.py",
+      "sourceUrl": "https://github.com/WasabiWang/dsl-quant-trading-hybrid/blob/aaa18e6e98790ce7b85278d1c69037138c07c46e/strategies/grid_strategy.py",
+      "framework": "Wasabi",
+      "license": "MIT",
+      "note": "下轨外首买100股，较上次成交跌逾3%补100股，收盘高于平均买价5%清仓。仅使用独立Backtrader类，不运行另设滑点的DSL资金池。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "WasabiWang",
+      "sourceSha256": "4cf165dbfe171d26b8b9468791bb7e6f1eb9e3b10a99ee46b9d6b72816b5b78f",
+      "sourceFiles": {
+        "LICENSE": "ea82686d3609fb40d503c29f0e05ef97a3c5d30fd9b0f0f9b5a6a535bb74670d"
+      },
+      "fingerprint": "c31b0866dee9f5569c7d97274f63252aae23f3c8baa4969cab32478f0609dc88",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/WasabiWang/dsl-quant-trading-hybrid/blob/aaa18e6e98790ce7b85278d1c69037138c07c46e/strategies/grid_strategy.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2026 WasabiWang\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Wasabi_GridHighWinRateStrategy(bt.Strategy):\n    params = (('grid_size', 0.03), ('take_profit', 0.05), ('bb_period', 20))\n\n    def __init__(self):\n        self.bb = bt.indicators.BollingerBands(self.data.close, period=self.p.bb_period, devfactor=2.0)\n        self.buy_prices = []\n\n    def notify_order(self, order):\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.buy_prices.append(order.executed.price)\n            elif order.issell():\n                self.buy_prices = []\n\n    def next(self):\n        if not self.position:\n            if self.data.close[0] < self.bb.lines.bot[0]:\n                self.buy(size=100)\n        else:\n            current_avg = sum(self.buy_prices) / len(self.buy_prices)\n            if self.data.close[0] < self.buy_prices[-1] * (1 - self.p.grid_size):\n                self.buy(size=100)\n            if self.data.close[0] > current_avg * (1 + self.p.take_profit):\n                self.sell(size=len(self.buy_prices) * 100)\n",
+      "fills": 51,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "grid_size": 0.03,
+        "take_profit": 0.05,
+        "bb_period": 20
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 567,
+          "sha256": "e59058fa3f20b957927f78bd01d2abf6d8cabc28080f698cfbaa0774d24f5e0a",
+          "directions": "3cfbcc3d288e00b8f6c1f7bc0082371a425098e607673fccec8e06686f3ec3f0"
+        },
+        "cycle": {
+          "fills": 88,
+          "rejected": 0,
+          "sha256": "8341963fb2fd92d3618fdf69bc301e1240131efc947e009ca438bc7864d34f03",
+          "directions": "4bb09a1959d68cf5413d8c52b74acdffed810499128bd729370e7ca106a00c75"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "d6909681d9fe34d58fe1b82ac3eed747e9e2d7b9d1b9c4648398740f03afc915",
+          "directions": "6c6c96b91a818f0eb21b537b34183ff94a59bd2c0e0c6ad984bb5f2cab2af1e7"
+        }
+      }
+    },
+    {
+      "id": "3ac59be4795053ec",
+      "title": "Wasabi · EMA200过滤、正值上升的MACD主线与上轨突破，跌破趋势线或收盘回撤超两倍ATR退出",
+      "entry": "Wasabi_ResonanceStrategy",
+      "path": "strategies/high_win_rate_strategy.py",
+      "sourceUrl": "https://github.com/WasabiWang/dsl-quant-trading-hybrid/blob/aaa18e6e98790ce7b85278d1c69037138c07c46e/strategies/high_win_rate_strategy.py",
+      "framework": "Wasabi",
+      "license": "MIT",
+      "note": "EMA200过滤、正值上升的MACD主线与上轨突破，跌破趋势线或收盘回撤超两倍ATR退出。仅使用独立Backtrader类，不运行另设滑点的DSL资金池。现金2%除以两倍ATR取整，最少100股。止损仅在收盘判断。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "WasabiWang",
+      "sourceSha256": "15987a45b87bf5b5fe6f9b2e2a7984d48354ce0d320e18139be177589e28908a",
+      "sourceFiles": {
+        "LICENSE": "ea82686d3609fb40d503c29f0e05ef97a3c5d30fd9b0f0f9b5a6a535bb74670d"
+      },
+      "fingerprint": "d2a0a754f547b1bbf4c5177e07b4dad0b5c27993ea7fef2e00db6216300d176d",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/WasabiWang/dsl-quant-trading-hybrid/blob/aaa18e6e98790ce7b85278d1c69037138c07c46e/strategies/high_win_rate_strategy.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2026 WasabiWang\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Wasabi_ResonanceStrategy(bt.Strategy):\n    params = (('trend_period', 200), ('macd_fast', 12), ('macd_slow', 26), ('macd_signal', 9), ('bb_period', 20), ('bb_dev', 2.0), ('risk_per_trade', 0.02))\n\n    def __init__(self):\n        self.ma_trend = bt.indicators.ExponentialMovingAverage(self.data.close, period=self.p.trend_period)\n        self.macd = bt.indicators.MACDHisto(self.data.close, period_me1=self.p.macd_fast, period_me2=self.p.macd_slow, period_signal=self.p.macd_signal)\n        self.bb = bt.indicators.BollingerBands(self.data.close, period=self.p.bb_period, devfactor=self.p.bb_dev)\n        self.atr = bt.indicators.ATR(self.data, period=14)\n        self.order = None\n        self.entry_price = 0.0\n        self.highest_price = 0.0\n\n    def notify_order(self, order):\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.entry_price = order.executed.price\n                self.highest_price = self.entry_price\n                None\n            else:\n                None\n        self.order = None\n\n    def next(self):\n        if self.order:\n            return\n        if self.data.close[0] < self.ma_trend[0]:\n            if self.position:\n                self.order = self.close()\n            return\n        is_resonance = self.macd[0] > 0 and self.macd[0] > self.macd[-1] and (self.data.close[0] > self.bb.lines.top[0])\n        if not self.position:\n            if is_resonance:\n                stop_distance = self.atr[0] * 2\n                position_size = int(self.broker.getcash() * self.p.risk_per_trade / stop_distance)\n                self.order = self.buy(size=max(100, position_size))\n        else:\n            self.highest_price = max(self.highest_price, self.data.close[0])\n            if self.data.close[0] < self.highest_price - self.atr[0] * 2:\n                self.order = self.close()\n",
+      "fills": 22,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "trend_period": 200,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "bb_period": 20,
+        "bb_dev": 2.0,
+        "risk_per_trade": 0.02
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "885deae8f1e7f034f46a9e8d3443bf3aa0f7f005a3bb71c0f2d7e9d6ee4083c7",
+          "directions": "eeb5c27240aacc9d01b9def3b4fe7f708a3ce9a2693503ac0461d3bc83dd1677"
+        },
+        "cycle": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "384580e320dcf96ef226634180d46bd9b4b682645ecb960d91c5a97270b628ce",
+          "directions": "32b2f5e5143501449a7d2a59ecf90b260a4417eae4d52eef8631d1d30baa2158"
+        },
+        "shock": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "b029442a20c037e15b7585c594fcffc2244cc9b9a829111f081cafbb9497212e",
+          "directions": "9ef5a1543a2709864314c47b85aa79077db5943ebc905db5c957e19c077aa5a7"
+        }
+      }
+    },
+    {
+      "id": "08118ccab4fbc31b",
+      "title": "Finbot · 慢中快三均线严格空头排列按现金买整股，否则计数超过63时卖持仓的5%取整",
+      "entry": "Finbot_DipBuySMA",
+      "path": "finbot/services/backtesting/strategies/dip_buy_sma.py",
+      "sourceUrl": "https://github.com/jerdaw/finbot/blob/4dfde2287a01574971f17367e7763a26c605719e/finbot/services/backtesting/strategies/dip_buy_sma.py",
+      "framework": "Finbot",
+      "license": "MIT",
+      "note": "慢中快三均线严格空头排列按现金买整股，否则计数超过63时卖持仓的5%取整。使用面板周期20、50、200，不附加出入金；费用或跳空可拒单。日线收盘判断，下一开盘市价，按工作台费率比较，不复刻原收益。 合成回测中出现 39 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Jeremy Dawson",
+      "sourceSha256": "dd29660c5abe964a0761786526f3fad8dcaf9ce1840e17a0db9612bb9b4d5980",
+      "sourceFiles": {
+        "LICENSE": "1f93024acb67a32938d9f05939de6ce0b2a07a04e05a74c8b94e04b811bcd6fd",
+        "finbot/dashboard/pages/2_backtesting.py": "9ea3e6731c2704e45b3a4f9c1bdd0e0037c538fa55fc2c083cdef66443f3bdca",
+        "finbot/services/backtesting/backtest_runner.py": "ff2aec62ff3ecfc26ef1fb838ef0ab4c5f46fd8529df247fe0042fda724d703d",
+        "finbot/services/backtesting/strategies/research_wrapper.py": "71cc1f246e5e3b24a5d906ff8956e090dca61cddddc50cd37de64dc79bae805d"
+      },
+      "fingerprint": "8e2c186f0cc63570143ae42136ce8043b690012d5379497f1fadfe49e1c616f1",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/jerdaw/finbot/blob/4dfde2287a01574971f17367e7763a26c605719e/finbot/services/backtesting/strategies/dip_buy_sma.py\n# Modified for isolated StockLab execution: bind default sizing, omit UI and logs.\n# MIT License\n\n# Copyright (c) 2024 Jeremy Dawson\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\n\nclass Finbot_DipBuySMA(bt.Strategy):\n    params = {'fast_ma': 20, 'med_ma': 50, 'slow_ma': 200}\n    'Dip-buying strategy using SMA ordering as a buy trigger.\\n\\n    Buys aggressively when the SMA ordering indicates a dip\\n    (slow > med > fast), deploying all available cash. When no dip is\\n    detected, periodically sells 5% of the position every quarter\\n    (~63 trading days) to lock in profits.\\n\\n    Args:\\n        fast_ma: Period for the fast simple moving average.\\n        med_ma: Period for the medium simple moving average.\\n        slow_ma: Period for the slow simple moving average.\\n\\n    Data feeds:\\n        datas[0]: The equity to trade on dip signals.\\n    '\n\n    def __init__(self) -> None:\n        fast_ma = self.p.fast_ma\n        med_ma = self.p.med_ma\n        slow_ma = self.p.slow_ma\n        'Initialize the SMA dip-buy strategy.\\n\\n        Args:\\n            fast_ma: Period for the fast simple moving average.\\n            med_ma: Period for the medium simple moving average.\\n            slow_ma: Period for the slow simple moving average.\\n        '\n        self.fast_ma = fast_ma\n        self.med_ma = med_ma\n        self.slow_ma = slow_ma\n        self.d_since_last_sale = 0\n        self.dataclose = self.datas[0].close\n        self.order: Any = None\n        self.fast_sma = bt.indicators.SimpleMovingAverage(self.datas[0], period=self.fast_ma)\n        self.med_sma = bt.indicators.SimpleMovingAverage(self.datas[0], period=self.med_ma)\n        self.slow_sma = bt.indicators.SimpleMovingAverage(self.datas[0], period=self.slow_ma)\n\n    def notify_order(self, order: bt.Order) -> None:\n        \"\"\"Reset pending order flag when an order completes.\"\"\"\n        self.order = None\n\n    def next(self) -> None:\n        \"\"\"Execute dip-buy logic on each bar.\n\n        When slow > med > fast SMA, buys with all available cash.\n        Otherwise, sells 5% of holdings every ~63 bars to take profits.\n        \"\"\"\n        if self.order:\n            return\n        f_sma, m_sma, s_sma = (self.fast_sma[0], self.med_sma[0], self.slow_sma[0])\n        if s_sma > m_sma > f_sma:\n            cash = self.broker.get_cash()\n            close = self.datas[0][0]\n            n_to_buy = round(cash // close)\n            if n_to_buy:\n                self.buy(data=self.datas[0], size=n_to_buy)\n        elif self.d_since_last_sale > round(252 / 4):\n            n_equities = self.getposition(data=self.datas[0]).size\n            n_to_sell = round(n_equities * 0.05)\n            if n_to_sell:\n                self.sell(data=self.datas[0], size=n_to_sell)\n                self.d_since_last_sale = 0\n        self.d_since_last_sale += 1\n",
+      "fills": 14,
+      "rejected": 39,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast_ma": 20,
+        "med_ma": 50,
+        "slow_ma": 200
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 2,
+          "sha256": "bf407ae8a43c386d738438dfaf4fdb5351b9eef2b8fe4701fc9f9217bfe621be",
+          "directions": "aa4d4d7ae46ba2ed25e48996588dcfb4972bf5d4185d4fce0947dc8d605580d8"
+        },
+        "cycle": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "c659e9c380bbf76ec7b5ab0ac0bff5cfa580935e5e4e82a7700daf390ace8e88",
+          "directions": "01acc8f88f3abfa5a69cc13123a4258a8e28ae3a2ed6d7d0fa274ded3c787249"
+        },
+        "shock": {
+          "fills": 13,
+          "rejected": 2,
+          "sha256": "2cd6db9e7135127fd8d69e19cb24f6c1603643b4133b766b6884af4c6efdd41d",
+          "directions": "2702ef162db970a035e86d1d8325d468f2e0b43a845a7775e817b66c05d9f369"
+        }
+      }
+    }
+  ]
+}
