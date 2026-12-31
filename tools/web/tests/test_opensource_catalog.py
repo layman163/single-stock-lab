@@ -47,7 +47,8 @@ class CatalogTests(unittest.TestCase):
                 matches = [s for s in DATA["sources"] if
                            r["sourceUrl"] == s["repository"] + "/blob/" + s["commit"] + "/" + r["path"]]
                 self.assertEqual(len(matches), 1)
-                self.assertRegex(matches[0]["commit"], r"^[0-9a-f]{40}$")
+                width = 64 if r["framework"] == "KevyQuant" else 40
+                self.assertRegex(matches[0]["commit"], rf"^[0-9a-f]{{{width}}}$")
                 if r["status"] == "excluded":
                     self.assertNotIn("code", r)
                     continue
@@ -162,7 +163,7 @@ assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://githu
 
     @unittest.skipUnless(studio.available(), "requires the original safe studio runtime")
     def test_representative_strategies_run_in_actual_sandbox(self):
-        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu", "Pine", "ta4j", "vn.py", "Gekko", "quantstrat", "ai_quant_trade", "py-trade-signal", "trading-utils", "Gekko-Strategies", "Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket", "quant-100", "minibt", "AmpyFin", "solo-quant", "Hypothiq", "Bitrush", "Benchmarking", "Wasabi", "Finbot"):
+        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu", "Pine", "ta4j", "vn.py", "Gekko", "quantstrat", "ai_quant_trade", "py-trade-signal", "trading-utils", "Gekko-Strategies", "Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket", "quant-100", "minibt", "AmpyFin", "solo-quant", "Hypothiq", "Bitrush", "Benchmarking", "Wasabi", "Finbot", "AlgoT", "ThirdCandle", "FiboRange", "RanMACD", "KevyQuant", "MSB"):
             row = next(r for r in DATA["entries"] if r["framework"] == framework
                        and r["status"] == "validated")
             with self.subTest(framework=framework, entry=row["entry"]):

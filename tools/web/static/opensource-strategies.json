@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 526,
-    "validated": 414,
-    "noTrades": 60,
+    "total": 539,
+    "validated": 425,
+    "noTrades": 62,
     "excluded": 52
   },
   "verification": {
@@ -3804,6 +3804,42 @@
       "commit": "4dfde2287a01574971f17367e7763a26c605719e",
       "license": "MIT",
       "scope": "jerdaw · reviewed daily Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/krunlp/AlgoT",
+      "commit": "47996da9ca8bccfc530bfa0ebaaf42227a91e238",
+      "license": "MIT",
+      "scope": "krunlp · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/QU3B1M/python-backtesting",
+      "commit": "6eec21c8b73d1b5b3f0dc5a002a2fab1a3d3352f",
+      "license": "MIT",
+      "scope": "QU3B1M · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/ohmura39/BackTrader",
+      "commit": "5225a577946485a96b02a570c08c770496dd73e0",
+      "license": "MIT",
+      "scope": "ohmura39 · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/ran803/MACD_EMA-analysis-easy-",
+      "commit": "d01999a88b63ecd9e89f68d2fd738086f8b7b3a0",
+      "license": "MIT",
+      "scope": "ran803 · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/KevyQuant/RsiMacdLongTerm",
+      "commit": "5a0c537424069116cfc6d1d2f1a37b35296dc53f259837ce5a2c43ba03c2cbf9",
+      "license": "MIT",
+      "scope": "KevyQuant · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/xiaxiaxiamagic/msb",
+      "commit": "083bdebfeafddee194161819cc7e32296663fbca",
+      "license": "MIT",
+      "scope": "xiaxiaxiamagic · independent Backtrader classes and original sizing"
     }
   ],
   "chunks": [
@@ -3914,6 +3950,10 @@
     {
       "file": "opensource-strategies-027.json",
       "sha256": "ec282fd68d06ae0133a13a903c8a649f8a80dbba7f373ee2294795d27e5d14a5"
+    },
+    {
+      "file": "opensource-strategies-028.json",
+      "sha256": "7f95b699d83fb67e82b5e16c1122f4fb34a0afd46022e13e296d2d82f75726e9"
     }
   ]
 }
