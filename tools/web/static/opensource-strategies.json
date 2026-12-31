@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 392,
-    "validated": 295,
-    "noTrades": 45,
+    "total": 406,
+    "validated": 306,
+    "noTrades": 48,
     "excluded": 52
   },
   "verification": {
@@ -3732,6 +3732,24 @@
       "commit": "653ec5df3a57b751716856a5f9c2c19e6cfa53c3",
       "license": "MIT",
       "scope": "Fibonacci Trendlines advice only"
+    },
+    {
+      "repository": "https://github.com/faryhuo/backtrader",
+      "commit": "57d7d8a08edc2732bc1ca92b5908a709194ac292",
+      "license": "MIT",
+      "scope": "Fary Huo · reviewed daily single-stock rules"
+    },
+    {
+      "repository": "https://github.com/wshobson/maverick-mcp",
+      "commit": "a6e17ace7cbbe30c3663623e47f6e710dc0425d3",
+      "license": "MIT",
+      "scope": "Seth Hobson · reviewed daily single-stock rules"
+    },
+    {
+      "repository": "https://github.com/Solano96/AI-Strategies-StockMarket",
+      "commit": "092d4c2add39d5c34c628391d88b157fb04c61bb",
+      "license": "MIT",
+      "scope": "Francisco Solano · reviewed daily single-stock rules"
     }
   ],
   "chunks": [
@@ -3818,6 +3836,10 @@
     {
       "file": "opensource-strategies-021.json",
       "sha256": "b0583a19efba3d461e243270efcd3273a0b580458555b5bc02efd086a844fb30"
+    },
+    {
+      "file": "opensource-strategies-022.json",
+      "sha256": "05573decc4c598c6bc9d75420348815077cea84d1f4ae478ee697e0527a733ca"
     }
   ]
 }

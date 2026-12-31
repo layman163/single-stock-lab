@@ -55,9 +55,20 @@ def check(conn, host):
         }
         if len(selected) != 4:
             raise ValueError("Unexpected scaling source set")
+    # Several independently reviewed signal functions may share one upstream file.
+    field = "sourceUrl"
+    if "--users" in sys.argv:
+        field = "id"
+        selected = {
+            r[field]
+            for r in catalog["entries"]
+            if r["framework"] in ("Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket")
+        }
+        if len(selected) != 14:
+            raise ValueError("Unexpected user rule set")
     remaining = selected.copy()
     for row in catalog["entries"]:
-        path = row["sourceUrl"]
+        path = row[field]
         if path not in selected:
             continue
         remaining.remove(path)

@@ -1,5 +1,7 @@
 # 开源策略目录
 
+[第十三批的用户交易规则与独立账本](oss-round13.md) 记录三份 MIT 来源、逐项成交和拒单。
+
 [第十二批的分批建仓、独立订单和 Gekko 信号](oss-round12.md) 记录两种资金档的实际成交。
 
 [第十一批的单股订单、方向信号与资金限制](oss-round11.md) 涵盖 ai_quant_trade 与 py-trade-signal。

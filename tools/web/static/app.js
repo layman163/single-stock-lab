@@ -958,7 +958,7 @@ function drawOpenSourceRows(q){
     const row=document.createElement('a');row.className='strategy-row python-row';
     const canRun=usable&&Boolean(studioSignals)&&!editor.watch;
     if(canRun)row.href=studioLink({opensource:item.id});
-    else if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies|vnpy\/vnpy_ctastrategy|ta4j\/ta4j|fmzquant\/strategies|trading-developer\/tradingview-pine-scripts|askmike\/gekko|braverock\/quantstrat|charliedream1\/ai_quant_trade|bbeale\/py-trade-signal|namuan\/trading-utils|crypto49er\/Gekko-Strategies)\/blob\/[a-f0-9]{40}\//.test(item.sourceUrl)){
+    else if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu|theonetrade\/pynecore-strategies|vnpy\/vnpy_ctastrategy|ta4j\/ta4j|fmzquant\/strategies|trading-developer\/tradingview-pine-scripts|askmike\/gekko|braverock\/quantstrat|charliedream1\/ai_quant_trade|bbeale\/py-trade-signal|namuan\/trading-utils|crypto49er\/Gekko-Strategies|faryhuo\/backtrader|wshobson\/maverick-mcp|Solano96\/AI-Strategies-StockMarket)\/blob\/[a-f0-9]{40}\//.test(item.sourceUrl)){
       row.href=item.sourceUrl;row.target='_blank';row.rel='noopener noreferrer';
     }
     const fields=add(row,'library-fields',''),name=add(fields,'choice-name','');

@@ -1,0 +1,672 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "b78d527b807ae4fa",
+      "title": "Fary Huo · 均线上方入场与收盘跟踪退出",
+      "entry": "Huo_AtrTrailingStop",
+      "path": "backend/resources/strategy/templates/atr_trailing_stop.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/atr_trailing_stop.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "收盘高于 SMA50 买入，收盘减两倍 ATR14 的跟踪线只升不降。原规则按收盘跌破退出，不是盘中止损。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "6c82f497de8699d03b21699bfb8a76a81fc9abf416d058b4d3f7c1a4f8d78973",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "6627839da6ec7862377e447c755e0cdfcf56398b20f29a8fa30afcd2f9c0fe72",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/atr_trailing_stop.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_AtrTrailingStop(bt.Strategy):\n    \"\"\"\n    ATR Trailing Stop Strategy\n    \n    Parameters:\n        atr_period: ATR calculation period (default: 14)\n        atr_multiplier: Stop distance in ATR units (default: 2.0)\n        ma_period: Trend filter period (default: 50)\n    \"\"\"\n    params = (('atr_period', 14), ('atr_multiplier', 2.0), ('ma_period', 50))\n\n    def __init__(self):\n        self.indicators = {}\n        self.trailing_stops = {}\n        for d in self.datas:\n            ticker = 'single'\n            self.indicators[d] = {'atr': bt.indicators.ATR(d, period=self.p.atr_period), 'ma': bt.indicators.SMA(d.close, period=self.p.ma_period)}\n            self.trailing_stops[ticker] = None\n\n    def next(self):\n        for d in self.datas:\n            ticker = 'single'\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            trailing_stop = self.trailing_stops.get(ticker)\n            if not pos.size:\n                if d.close[0] > ind['ma'][0]:\n                    self.buy(data=d)\n                    self.trailing_stops[ticker] = d.close[0] - ind['atr'][0] * self.p.atr_multiplier\n            else:\n                new_stop = d.close[0] - ind['atr'][0] * self.p.atr_multiplier\n                if trailing_stop is None or new_stop > trailing_stop:\n                    self.trailing_stops[ticker] = new_stop\n                    trailing_stop = new_stop\n                if d.close[0] < trailing_stop:\n                    self.close(data=d)\n                    self.trailing_stops[ticker] = None\n",
+      "fills": 60,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "atr_period": 14,
+        "atr_multiplier": 2.0,
+        "ma_period": 50
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "80b13984ccd82c532d5972f7f14c08a626d77b3c608fec0d734c1abfefda37e4",
+          "directions": "8b45f3a3c37608c5172834b06b4790d6018a0b90cd2c37b87bf4a55f145c0dcf"
+        },
+        "cycle": {
+          "fills": 55,
+          "rejected": 0,
+          "sha256": "9160dbce66967a388335014ffca083db2915dc69fcf37f6e835e7edea8bbe27f",
+          "directions": "caf3ba587d4b408b94e8fa6692547abf571f4ddb10c025d64fc9f45971f35b39"
+        },
+        "shock": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "4df1a2743a0238e80978ed96fad2c23333126883d0fe81b911a3aa1c7a2f8e75",
+          "directions": "a86f19a22d11332a98d840078858b53c290c16e421da0ad79305266a9a231aea"
+        }
+      }
+    },
+    {
+      "id": "7486247b8fdd95ff",
+      "title": "Fary Huo · 高低价非对称通道",
+      "entry": "Huo_DonchianBreakout",
+      "path": "backend/resources/strategy/templates/donchian_breakout.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/donchian_breakout.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "收盘突破前 20 根最高价买入，低于前 10 根最低价退出。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "f318ead86aa23712cbb1652be355db27e985f90595c1c77343dbe93b50dd9932",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "11a2f1e31dac256259ed6d2c60688d26c59e503685774add3951884e40224121",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/donchian_breakout.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_DonchianBreakout(bt.Strategy):\n    \"\"\"\n    Donchian Channel Breakout Strategy\n    \n    Parameters:\n        entry_period: Period for entry channel (default: 20)\n        exit_period: Period for exit channel (default: 10)\n    \"\"\"\n    params = (('entry_period', 20), ('exit_period', 10))\n\n    def __init__(self):\n        self.indicators = {}\n        for d in self.datas:\n            self.indicators[d] = {'upper_entry': bt.indicators.Highest(d.high, period=self.p.entry_period), 'lower_entry': bt.indicators.Lowest(d.low, period=self.p.entry_period), 'upper_exit': bt.indicators.Highest(d.high, period=self.p.exit_period), 'lower_exit': bt.indicators.Lowest(d.low, period=self.p.exit_period)}\n\n    def next(self):\n        if len(self) <= max(self.p.entry_period, self.p.exit_period):\n            return\n        for d in self.datas:\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            if not pos.size:\n                if d.close[0] > ind['upper_entry'][-1]:\n                    self.buy(data=d)\n            elif d.close[0] < ind['lower_exit'][-1]:\n                self.close(data=d)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "entry_period": 20,
+        "exit_period": 10
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "6a243e48b5e3f156a9c0d7cf0f97aacf4b8eebce2fc722c8eafbdbc952c7c454",
+          "directions": "cdd6a4c1545b9a0c2c665ed61918d6fbeac34f3c28ec58700314de17859c51f8"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "8edd5ea750337b407af5afea772cc47691e93d42e399c84d354a0829acbe9095",
+          "directions": "fa63b9b1df402c16634d64a73a58091e99e8c35d41d0654a2b6a9e57d81d40b1"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "068746516a2eeb8c26336caaeb1ede561cab096295934c3838812f7a962a6c4d",
+          "directions": "be6f1fb4e928352c3fdd3919394dad0693d81db8bc6f26e44b3383442c763438"
+        }
+      }
+    },
+    {
+      "id": "a2d63dfb7e73fa77",
+      "title": "Fary Huo · 逐格记账的固定价格网格",
+      "entry": "Huo_GridTrading",
+      "path": "backend/resources/strategy/templates/grid_trading.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/grid_trading.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "原 90 至 110 共十格，每格 11 股，越过多格逐笔申报。原策略按申报记录状态，拒单后可能与实际持仓不一致。区间外可能无交易。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Fary Huo",
+      "sourceSha256": "13dfdaeee705ad56760078c48491be24a07ea665511815755afd4bf509a83637",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "dbd5d8970de968481f54349e9d7452c7c128acc03d402b05f0cde02800073a78",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/grid_trading.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_GridTrading(bt.Strategy):\n    \"\"\"\n    Grid Trading Strategy\n    \n    Parameters:\n        grid_count: Number of grid levels (default: 10)\n        upper_price: Upper price boundary (default: 110)\n        lower_price: Lower price boundary (default: 90)\n        total_investment: Total investment amount (default: 10000)\n    \"\"\"\n    params = (('grid_count', 10), ('upper_price', 110.0), ('lower_price', 90.0), ('total_investment', 10000.0))\n\n    def __init__(self):\n        self.grid_size = (self.p.upper_price - self.p.lower_price) / self.p.grid_count\n        self.position_per_grid = self.p.total_investment / self.p.grid_count / self.p.lower_price\n        self.grid_positions = {}\n        for d in self.datas:\n            ticker = 'single'\n            self.grid_positions[ticker] = {}\n\n    def get_grid_level(self, price):\n        \"\"\"Calculate which grid level a price falls into.\"\"\"\n        if price < self.p.lower_price:\n            return 0\n        if price > self.p.upper_price:\n            return self.p.grid_count\n        return int((price - self.p.lower_price) / self.grid_size)\n\n    def next(self):\n        for d in self.datas:\n            ticker = 'single'\n            pos = self.getposition(d)\n            grids = self.grid_positions.get(ticker, {})\n            current_price = d.close[0]\n            prev_price = d.close[-1] if len(d) > 1 else current_price\n            current_level = self.get_grid_level(current_price)\n            prev_level = self.get_grid_level(prev_price)\n            if current_level < prev_level:\n                for level in range(current_level, prev_level):\n                    if level not in grids or not grids[level]:\n                        size = int(self.position_per_grid)\n                        if size > 0:\n                            self.buy(data=d, size=size)\n                            grids[level] = True\n            elif current_level > prev_level:\n                for level in range(prev_level, current_level):\n                    if level in grids and grids[level]:\n                        size = int(self.position_per_grid)\n                        if size > 0 and pos.size >= size:\n                            self.sell(data=d, size=size)\n                            grids[level] = False\n            self.grid_positions[ticker] = grids\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "grid_count": 10,
+        "upper_price": 110.0,
+        "lower_price": 90.0,
+        "total_investment": 10000.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 80,
+          "rejected": 0,
+          "sha256": "de35e4542b169578de877d91c4b7d1577f73013aaa030b16ea1b2c4f7efe98bd",
+          "directions": "c5cd2293d925d8f14ed3a55d3aa6ccbb58b5b010d8f2295577df5ef25422107f"
+        },
+        "cycle": {
+          "fills": 118,
+          "rejected": 0,
+          "sha256": "d83a491ad31e435f2b5b79ef61aca617c5d2cdd4e4615807d6bfdb6c18832aeb",
+          "directions": "7546f3084c27bff9d820090ad14f53fa09bccb50ded950f8db7a39bff298acf0"
+        },
+        "shock": {
+          "fills": 55,
+          "rejected": 0,
+          "sha256": "7021b1a29558cf747e1ab6c6f565c339a2c00c0fbbe1612a8dc4339ab46db5e5",
+          "directions": "de4a79cd8b66428e20891de5751ec1841e6ad2dc83153c6f4e4315007c16e1e9"
+        }
+      }
+    },
+    {
+      "id": "2c49fa8bfc3362bb",
+      "title": "Fary Huo · 触及下轨后回到指数均线",
+      "entry": "Huo_KeltnerChannel",
+      "path": "backend/resources/strategy/templates/keltner_channel.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/keltner_channel.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "EMA20 减两倍 ATR10 触发买入，回到中线或上轨退出。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "8b75c76a78a24b76daae88a80aa7236bb0393df7a5e6e6a39b7bed73a3d14507",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "a35e830a83b9e973a401b17c8aaaba05953e25071c4fc7a95948cc8136a034cd",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/keltner_channel.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_KeltnerChannel(bt.Strategy):\n    \"\"\"\n    Keltner Channel Mean Reversion Strategy\n    \n    Parameters:\n        ema_period: EMA period for middle band (default: 20)\n        atr_period: ATR period for volatility (default: 10)\n        atr_multiplier: ATR multiplier for bands (default: 2.0)\n    \"\"\"\n    params = (('ema_period', 20), ('atr_period', 10), ('atr_multiplier', 2.0))\n\n    def __init__(self):\n        self.indicators = {}\n        for d in self.datas:\n            ema = bt.indicators.EMA(d.close, period=self.p.ema_period)\n            atr = bt.indicators.ATR(d, period=self.p.atr_period)\n            self.indicators[d] = {'ema': ema, 'atr': atr, 'upper': ema + atr * self.p.atr_multiplier, 'lower': ema - atr * self.p.atr_multiplier}\n\n    def next(self):\n        for d in self.datas:\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            if not pos.size:\n                if d.close[0] <= ind['lower'][0]:\n                    self.buy(data=d)\n            elif d.close[0] >= ind['upper'][0]:\n                self.close(data=d)\n            elif d.close[0] >= ind['ema'][0]:\n                self.close(data=d)\n",
+      "fills": 27,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "ema_period": 20,
+        "atr_period": 10,
+        "atr_multiplier": 2.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "db32b1f5f7e587cc3fe29c9dc53f282464552abc35a3cc085ff1f254161970e7",
+          "directions": "91f04c5cde05ed1664ab3459e09da77ce9085af7f1d141e8c601188a569724e4"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "60be3203c266a2a5b9c7c7f14dc04b2cb8d722d53cd2a799f9a1975c8bf62da9",
+          "directions": "a0bec6d96a836355722dc8c19c0dd7d41a464d1c6ef3cde44ef73fc775bc06a0"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "965330a76428f940b198d028114eb81a78ca854d62d6203724300ecb750595c3",
+          "directions": "3ad43754a5b2af6f167f1a39638862597e0a728caf98de74291c724013c8679e"
+        }
+      }
+    },
+    {
+      "id": "7c55423b784d5f66",
+      "title": "Fary Huo · 五日新低与强弱背离",
+      "entry": "Huo_RsiDivergence",
+      "path": "backend/resources/strategy/templates/rsi_divergence.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/rsi_divergence.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "低价创新低、RSI14 大于前五根最小值且低于 30 买入。原退出分支包含 RSI 高于 70。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "01760f428c1ef323e57cb0c0847fd759cc421a15a2ebab2a571f8fdf68796dab",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "597428f66783f41dc3b19dc2fef2bb5c9487a3dea3440c59d62d9be4903c1b7a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/rsi_divergence.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_RsiDivergence(bt.Strategy):\n    \"\"\"\n    RSI Divergence Strategy\n    \n    Parameters:\n        rsi_period: RSI calculation period (default: 14)\n        rsi_oversold: Oversold threshold (default: 30)\n        rsi_overbought: Overbought threshold (default: 70)\n        lookback: Bars to look back for divergence (default: 5)\n    \"\"\"\n    params = (('rsi_period', 14), ('rsi_oversold', 30), ('rsi_overbought', 70), ('lookback', 5))\n\n    def __init__(self):\n        self.indicators = {}\n        for d in self.datas:\n            self.indicators[d] = {'rsi': bt.indicators.RSI(d.close, period=self.p.rsi_period)}\n\n    def find_bullish_divergence(self, d, rsi):\n        \"\"\"Check for bullish divergence: price lower low, RSI higher low.\"\"\"\n        if len(d) < self.p.lookback + 1:\n            return False\n        price_lower = d.low[0] < min([d.low[-i] for i in range(1, self.p.lookback + 1)])\n        rsi_higher = rsi[0] > min([rsi[-i] for i in range(1, self.p.lookback + 1)])\n        return price_lower and rsi_higher and (rsi[0] < self.p.rsi_oversold)\n\n    def find_bearish_divergence(self, d, rsi):\n        \"\"\"Check for bearish divergence: price higher high, RSI lower high.\"\"\"\n        if len(d) < self.p.lookback + 1:\n            return False\n        price_higher = d.high[0] > max([d.high[-i] for i in range(1, self.p.lookback + 1)])\n        rsi_lower = rsi[0] < max([rsi[-i] for i in range(1, self.p.lookback + 1)])\n        return price_higher and rsi_lower and (rsi[0] > self.p.rsi_overbought)\n\n    def next(self):\n        if len(self) <= self.p.rsi_period + self.p.lookback:\n            return\n        for d in self.datas:\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            rsi = ind['rsi']\n            if not pos.size:\n                if self.find_bullish_divergence(d, rsi):\n                    self.buy(data=d)\n            elif self.find_bearish_divergence(d, rsi) or rsi[0] > self.p.rsi_overbought:\n                self.close(data=d)\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rsi_period": 14,
+        "rsi_oversold": 30,
+        "rsi_overbought": 70,
+        "lookback": 5
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "88b4de263b432a0bab39bc640aa387154c4011a01e7fc9e88db1f0bbdebbd36b",
+          "directions": "a07a90f89230424674a08e5c6c5ce22b8d19183c30fc0e6063648b75fdb743be"
+        },
+        "cycle": {
+          "fills": 14,
+          "rejected": 0,
+          "sha256": "c852c3a8dea40c175e9f59bcf8c61d5d4e976d896c85d0509bb4dba6daecc867",
+          "directions": "e80897e63f50039e5338bdc18f34e0496c4ad920dcf45e0d0663ab05c151579c"
+        },
+        "shock": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "fac2d9188799123edb89230a028959340ccea4517bf92c4a2bc86f8e8e169358",
+          "directions": "333adca53fecaac5ebef89763a2b5ad6f227b43fde1441fb5b45b548be6990de"
+        }
+      }
+    },
+    {
+      "id": "f92f4071bc52807f",
+      "title": "Fary Huo · 低位慢速随机金叉与高位死叉",
+      "entry": "Huo_StochasticStrategy",
+      "path": "backend/resources/strategy/templates/stochastic_strategy.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/stochastic_strategy.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "慢速 K 严格上穿 D 且 K 低于 30 买入，严格下穿且 K 高于 70 退出。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "ee7018dfdb075aac0aa27459adcc1eea35e48ef2ed3585767cefe64973ac344c",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "1372e437948c15e2280d8a22e4527f9723c3165e2be677467c3757cca7dfc4e4",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/stochastic_strategy.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_StochasticStrategy(bt.Strategy):\n    \"\"\"\n    Stochastic Oscillator Strategy\n    \n    Parameters:\n        period_k: %K period (default: 14)\n        period_d: %D smoothing period (default: 3)\n        oversold: Oversold level (default: 20)\n        overbought: Overbought level (default: 80)\n    \"\"\"\n    params = (('period_k', 14), ('period_d', 3), ('oversold', 20), ('overbought', 80))\n\n    def __init__(self):\n        self.indicators = {}\n        for d in self.datas:\n            self.indicators[d] = {'stoch': bt.indicators.Stochastic(d, period=self.p.period_k, period_dfast=self.p.period_d)}\n\n    def next(self):\n        if len(self) <= self.p.period_k + self.p.period_d + 1:\n            return\n        for d in self.datas:\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            stoch = ind['stoch']\n            if not pos.size:\n                if stoch.percK[-1] < stoch.percD[-1] and stoch.percK[0] > stoch.percD[0] and (stoch.percK[0] < self.p.oversold + 10):\n                    self.buy(data=d)\n            elif stoch.percK[-1] > stoch.percD[-1] and stoch.percK[0] < stoch.percD[0] and (stoch.percK[0] > self.p.overbought - 10):\n                self.close(data=d)\n",
+      "fills": 15,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period_k": 14,
+        "period_d": 3,
+        "oversold": 20,
+        "overbought": 80
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "c713a00d567dd159d6fc89dc2a0dda04e14dd804e51eebd5a8b28076ab23dc5f",
+          "directions": "4a6c129fc7737892a77cab2f02c405ca540e5361e959671221ef57821d4ff880"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "538dced71932b9b70b939a0a5be044f35cab3d1fda99df017f5b02b6bdfd6526",
+          "directions": "e60e292c00df16e26b06909d776b954ba0eda0aadfe8be32f72e2b8b553b66fe"
+        },
+        "shock": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "671e84baac9345e6d25ec39f6cebb0074675ecb64dc48dd379d48752bda184ec",
+          "directions": "ac8b404bd484d9a35a1f7553160e51679ce408e1ed9dcdcdf32e138d62309bd9"
+        }
+      }
+    },
+    {
+      "id": "f9aaa29ec64ec39e",
+      "title": "Fary Huo · 三线顺排与短线先退",
+      "entry": "Huo_TripleMa",
+      "path": "backend/resources/strategy/templates/triple_ma.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/triple_ma.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "10、20、50 根简单均线严格多头排列买入，快线低于中线退出。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "3265f3c4b4500fe49a358c06c0d7d1080168ddb7af36b4031684203d7f5a24a3",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "7f21aba30710c7a6e66ec6d02d36c471e3234a12320cbbd41df14ff0669d76c5",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/triple_ma.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_TripleMa(bt.Strategy):\n    \"\"\"\n    Triple Moving Average Strategy\n    \n    Parameters:\n        fast_period: Fast MA period (default: 10)\n        medium_period: Medium MA period (default: 20)\n        slow_period: Slow MA period (default: 50)\n    \"\"\"\n    params = (('fast_period', 10), ('medium_period', 20), ('slow_period', 50))\n\n    def __init__(self):\n        self.indicators = {}\n        for d in self.datas:\n            self.indicators[d] = {'fast_ma': bt.indicators.SMA(d.close, period=self.p.fast_period), 'medium_ma': bt.indicators.SMA(d.close, period=self.p.medium_period), 'slow_ma': bt.indicators.SMA(d.close, period=self.p.slow_period)}\n\n    def next(self):\n        for d in self.datas:\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            if not pos.size:\n                if ind['fast_ma'][0] > ind['medium_ma'][0] > ind['slow_ma'][0]:\n                    self.buy(data=d)\n            elif ind['fast_ma'][0] < ind['medium_ma'][0]:\n                self.close(data=d)\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast_period": 10,
+        "medium_period": 20,
+        "slow_period": 50
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "d151282d514775619b4fa180d59555e9f470494d9d189f50af79259e234226c0",
+          "directions": "89ee55120b5a857352c067234c770b15bf01efccce3abe427170968c08d01397"
+        },
+        "cycle": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "013756864f07a996d970063838e4454de42dd254aef5217518ca2eee4e97a8f2",
+          "directions": "7081566a83e486ff2e31d23ebaa5ec7a423003dfd24cb47b83f51b96976cd26f"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "fb14a4cec163653144913d5c9ee2f2a83c5a85d41fb1237ee6886749730dea45",
+          "directions": "b9e6628267cde4422f83534fcc997c50ac22a5eed36c4d65ba6accd59079b743"
+        }
+      }
+    },
+    {
+      "id": "0184f8862ebe47ee",
+      "title": "Fary Huo · 风险预算与通道跟踪",
+      "entry": "Huo_TurtleTrading",
+      "path": "backend/resources/strategy/templates/turtle_trading.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/turtle_trading.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "突破前 20 日高点后以权益 2% 除以两倍 ATR20 向下取整。收盘跌破已有跟踪线或前十日低点退出。只在收盘检查。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "de1a773b37c00215dd1ab33beb45c7bdce442e52e3962c99e082f6f6d38ea067",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "118511cbf971863d3ea5640bf5073728b9c94f2fbfff474ba19b81a6961dcde2",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/turtle_trading.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_TurtleTrading(bt.Strategy):\n    \"\"\"\n    Turtle Trading Strategy\n    \n    Parameters:\n        entry_period: Entry breakout period - buy on N-day high (default: 20)\n        exit_period: Exit breakout period - sell on N-day low (default: 10)\n        atr_period: ATR period for volatility and position sizing (default: 20)\n        risk_factor: Risk per trade as fraction of portfolio (default: 0.02)\n    \"\"\"\n    params = (('entry_period', 20), ('exit_period', 10), ('atr_period', 20), ('risk_factor', 0.02))\n\n    def __init__(self):\n        self.indicators = {}\n        self.entry_prices = {}\n        self.stop_prices = {}\n        for d in self.datas:\n            ticker = 'single'\n            self.indicators[d] = {'entry_high': bt.indicators.Highest(d.high, period=self.p.entry_period), 'entry_low': bt.indicators.Lowest(d.low, period=self.p.entry_period), 'exit_high': bt.indicators.Highest(d.high, period=self.p.exit_period), 'exit_low': bt.indicators.Lowest(d.low, period=self.p.exit_period), 'atr': bt.indicators.ATR(d, period=self.p.atr_period)}\n            self.entry_prices[ticker] = None\n            self.stop_prices[ticker] = None\n\n    def next(self):\n        if len(self) <= max(self.p.entry_period, self.p.exit_period):\n            return\n        for d in self.datas:\n            ticker = 'single'\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            entry_price = self.entry_prices.get(ticker)\n            stop_price = self.stop_prices.get(ticker)\n            if not pos.size:\n                if d.close[0] > ind['entry_high'][-1]:\n                    atr_value = ind['atr'][0]\n                    if atr_value > 0:\n                        risk_amount = self.broker.getvalue() * self.p.risk_factor\n                        stop_distance = 2 * atr_value\n                        size = int(risk_amount / stop_distance)\n                        if size > 0:\n                            self.buy(data=d, size=size)\n                            self.entry_prices[ticker] = d.close[0]\n                            self.stop_prices[ticker] = d.close[0] - stop_distance\n            elif stop_price and d.close[0] < stop_price:\n                self.close(data=d)\n                self.entry_prices[ticker] = None\n                self.stop_prices[ticker] = None\n            elif d.close[0] < ind['exit_low'][-1]:\n                self.close(data=d)\n                self.entry_prices[ticker] = None\n                self.stop_prices[ticker] = None\n            elif entry_price:\n                new_stop = d.close[0] - 2 * ind['atr'][0]\n                if stop_price is None or new_stop > stop_price:\n                    self.stop_prices[ticker] = new_stop\n",
+      "fills": 48,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "entry_period": 20,
+        "exit_period": 10,
+        "atr_period": 20,
+        "risk_factor": 0.02
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "bcd89d8df2cc61d761f765115f5c037e2d98f80ff2d3386e5fc9c1a3797564c2",
+          "directions": "b629fc5f2bdd2402216a785fc9615872582d7f25b8430079befadcceaf83bfe1"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "1552d3c356ebe80ed361ebcf989146b265f0f4cccea93a243962ba47bde44a62",
+          "directions": "592d94899e46db21c80c8a0602f75dec5dbfc8c504614ce5be63e5f8d10f8430"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "94d64df4bd9ed027ade667390154d1055019e5f12b1b8d83b685d3da8d50e0fd",
+          "directions": "ebaf1fae495c8730f94463a5cb6f2db268874a6b7e4d7151c679dd247a014e36"
+        }
+      }
+    },
+    {
+      "id": "662abb95856b1ce3",
+      "title": "Fary Huo · 成交量与高低价通道",
+      "entry": "Huo_VolumeBreakout",
+      "path": "backend/resources/strategy/templates/volume_breakout.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/volume_breakout.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "收盘突破前 20 日高点且成交量大于含当日均量 1.5 倍买入，跌破前 20 日低点退出。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Fary Huo",
+      "sourceSha256": "65b9b0bd67d12cc45640f513debb229f6073278207640bac6183c3fa3a561d8b",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "9e66c4ea694596b59568c074e84540a166224ce8ddf0f3fcbeedea62ab7ce788",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/volume_breakout.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_VolumeBreakout(bt.Strategy):\n    \"\"\"\n    Volume Breakout Strategy\n    \n    Parameters:\n        price_period: Price channel period (default: 20)\n        volume_period: Volume average period (default: 20)\n        volume_multiplier: Required volume vs average (default: 1.5)\n    \"\"\"\n    params = (('price_period', 20), ('volume_period', 20), ('volume_multiplier', 1.5))\n\n    def __init__(self):\n        self.indicators = {}\n        for d in self.datas:\n            self.indicators[d] = {'highest': bt.indicators.Highest(d.high, period=self.p.price_period), 'lowest': bt.indicators.Lowest(d.low, period=self.p.price_period), 'volume_avg': bt.indicators.SMA(d.volume, period=self.p.volume_period)}\n\n    def next(self):\n        if len(self) <= self.p.price_period:\n            return\n        for d in self.datas:\n            ind = self.indicators[d]\n            pos = self.getposition(d)\n            if not pos.size:\n                is_high_volume = d.volume[0] > ind['volume_avg'][0] * self.p.volume_multiplier\n                if d.close[0] > ind['highest'][-1] and is_high_volume:\n                    self.buy(data=d)\n            elif d.close[0] < ind['lowest'][-1]:\n                self.close(data=d)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "price_period": 20,
+        "volume_period": 20,
+        "volume_multiplier": 1.5
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "d957ff09ec2b4c3849f055e2d3c3d0d6fc77cf8e5aad558236dd5192512f5ce5",
+          "directions": "aa52cdbf736db7e68fc938c2ed6f08842eba4f126a066e76d03b7f0db1c58169"
+        },
+        "cycle": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "ce2e6aef6f9d6a6bb5a2e57fa099873b65f4b92c048aa45e22e29651e6a7f7f0",
+          "directions": "7a54d1486d47f0f2ad8ce44535c5ff3c43d5bc4a98b367ad5ffb9b68769d9dc2"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "240f263ea1b22b4c422e0afb564e7860d4110990c038bcdde8f5f4e67f38d9df",
+          "directions": "3480ede3c9fbd7f1bbce845f670b03808a32aa3e18c8f77a13199a7bab2608b5"
+        }
+      }
+    },
+    {
+      "id": "7eba38e0b8820cd1",
+      "title": "Fary Huo · 标准分数回到中线",
+      "entry": "Huo_ZscoreReversion",
+      "path": "backend/resources/strategy/templates/zscore_reversion.py",
+      "sourceUrl": "https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/zscore_reversion.py",
+      "framework": "Fary Huo",
+      "license": "MIT",
+      "note": "20 根总体标准差标准化后低于负二买入，大于零退出，零标准差按零处理。 保留原单数据分支，历史不足不交易。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Fary Huo",
+      "sourceSha256": "db3b700d9ae98f80c6747c1cf95802f4ade3a2bfeca249256a7ea07d718d5a6a",
+      "sourceFiles": {
+        "LICENSE": "c85f1a33478cef9d7a9d12ccae9ddf08d53f4a1cb10c1df38b65a5e9e7677370"
+      },
+      "fingerprint": "eec0579100430e42f48d8cdbc99dcd4e035fae0399af7f16060546e6918f51e3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/faryhuo/backtrader/blob/57d7d8a08edc2732bc1ca92b5908a709194ac292/backend/resources/strategy/templates/zscore_reversion.py\n# Author: Fary Huo. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2025 Fary Huo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Huo_ZscoreReversion(bt.Strategy):\n    \"\"\"\n    Z-Score Mean Reversion Strategy\n    \n    Parameters:\n        lookback: Period for mean and std calculation (default: 20)\n        entry_zscore: Z-Score threshold for entry (default: -2.0)\n        exit_zscore: Z-Score threshold for exit (default: 0.0)\n    \"\"\"\n    params = (('lookback', 20), ('entry_zscore', -2.0), ('exit_zscore', 0.0))\n\n    def __init__(self):\n        self.indicators = {}\n        for d in self.datas:\n            self.indicators[d] = {'mean': bt.indicators.SMA(d.close, period=self.p.lookback), 'std': bt.indicators.StdDev(d.close, period=self.p.lookback)}\n\n    def get_zscore(self, d):\n        \"\"\"Calculate current Z-Score for a specific data feed.\"\"\"\n        ind = self.indicators[d]\n        if ind['std'][0] == 0:\n            return 0\n        return (d.close[0] - ind['mean'][0]) / ind['std'][0]\n\n    def next(self):\n        for d in self.datas:\n            pos = self.getposition(d)\n            zscore = self.get_zscore(d)\n            if not pos.size:\n                if zscore < self.p.entry_zscore:\n                    self.buy(data=d)\n            elif zscore > self.p.exit_zscore:\n                self.close(data=d)\n",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "lookback": 20,
+        "entry_zscore": -2.0,
+        "exit_zscore": 0.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "d00abd58a741afc6bc62b7fd54a62ab832c33fccb34f573910b0d156308bba98",
+          "directions": "0b1817c84211c4cd9d43e0af2ab0bf54ced1551269a09707311fc7e7a8445f5d"
+        },
+        "cycle": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "6f73a5baf0b0b8cb7542f49b27c4ec029ec2bd3f65dc2cc2ae3db0d9a74c1d88",
+          "directions": "ac94127f4be80b81f3248e2665872dea37081e13bb49ee82bdaef8b7812a184d"
+        },
+        "shock": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "6f765f3e3998076a073961875f546bb333acf8b4d210ad2fb56b653279a49e04",
+          "directions": "40fe4d16055d275d7e03c0cc8f8910b463e66ad43d92bba9c5f70761efcab667"
+        }
+      }
+    },
+    {
+      "id": "6459f21978af7bde",
+      "title": "maverick-mcp · 双向收益率门限",
+      "entry": "Maverick_Momentum",
+      "path": "maverick/backtesting/strategies/signals.py",
+      "sourceUrl": "https://github.com/wshobson/maverick-mcp/blob/a6e17ace7cbbe30c3663623e47f6e710dc0425d3/maverick/backtesting/strategies/signals.py",
+      "framework": "maverick-mcp",
+      "license": "MIT",
+      "note": "20 日收益大于 5% 买入，低于负 5% 退出。 仅移植 _momentum_signals 默认买卖条件，平台以一股做多与清仓执行。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Seth Hobson",
+      "sourceSha256": "c6f9caa3f178ea28c9cb318ab0baad00aec92545e55ad0c49f375bd4da5d9f8a",
+      "sourceFiles": {
+        "LICENSE": "28d0000d8857280206c926237c256ae8fe190e121415f1f17991586b7fb7d9e7",
+        "maverick/backtesting/strategies/templates.py": "f59d419f0be2c65aa874b847ede7147cc554e13f6f62f8b1da0ab51b709622a3",
+        "pyproject.toml": "c38ab6bd2b05430b1bde160f694f80b010f86c983fc031010cbbd133d821f4a0"
+      },
+      "fingerprint": "05d953b4612fe4954d45d537ae579bd63ca73cce08990f7d21dd799391a4f497",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/wshobson/maverick-mcp/blob/a6e17ace7cbbe30c3663623e47f6e710dc0425d3/maverick/backtesting/strategies/signals.py\n# Author: Seth Hobson. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2024\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Maverick_Momentum(bt.Strategy):\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        if len(self)<=20:\n            return\n        change=c/d.close[-20]-1\n        enter=change>.05\n        leave=change<-.05\n        if enter and not self.position:\n            self.buy(size=1)\n        elif leave and self.position:\n            self.close()\n",
+      "fills": 20,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "267455de7694f37d5a1b9863a75b82a51475cce2e4f0999e239ccecb01a92320",
+          "directions": "1b3e845605cae6e272a101458ea00ef7cb8847d1cd99db24c99cdda81a30ca67"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "6d95e8feea5a4ea619098b96dc8b51ccb0a16d62b2489880047539cbfa648b9a",
+          "directions": "cbaf5887d4de3fecb13a95fc71ccf41e44ccffbd139b5fb052986efc7a0f17ce"
+        },
+        "shock": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "3f4767015cc631dfb566f09b16a159e35158782bffa6a544af0d3e4455937889",
+          "directions": "de581970d27c3c9b118c13dc4bdf912b57a463be20d867c21f2592b0a23170ee"
+        }
+      }
+    },
+    {
+      "id": "2edf82b4849f2568",
+      "title": "maverick-mcp · 量能加速与缩量退出",
+      "entry": "Maverick_VolumeMomentum",
+      "path": "maverick/backtesting/strategies/signals.py",
+      "sourceUrl": "https://github.com/wshobson/maverick-mcp/blob/a6e17ace7cbbe30c3663623e47f6e710dc0425d3/maverick/backtesting/strategies/signals.py",
+      "framework": "maverick-mcp",
+      "license": "MIT",
+      "note": "20 日收益大于 5% 且成交量超过 20 日均量 1.5 倍买入。跌幅超过 5% 或量低于均量八成退出。 仅移植 _volume_momentum_signals 默认买卖条件，平台以一股做多与清仓执行。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Seth Hobson",
+      "sourceSha256": "c6f9caa3f178ea28c9cb318ab0baad00aec92545e55ad0c49f375bd4da5d9f8a",
+      "sourceFiles": {
+        "LICENSE": "28d0000d8857280206c926237c256ae8fe190e121415f1f17991586b7fb7d9e7",
+        "maverick/backtesting/strategies/templates.py": "f59d419f0be2c65aa874b847ede7147cc554e13f6f62f8b1da0ab51b709622a3",
+        "pyproject.toml": "c38ab6bd2b05430b1bde160f694f80b010f86c983fc031010cbbd133d821f4a0"
+      },
+      "fingerprint": "9f326a74a9880eebd7f83bebd5c3b5d30e64b541b0c780e6b453a70629da191f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/wshobson/maverick-mcp/blob/a6e17ace7cbbe30c3663623e47f6e710dc0425d3/maverick/backtesting/strategies/signals.py\n# Author: Seth Hobson. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2024\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Maverick_VolumeMomentum(bt.Strategy):\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        if len(self)<=20:\n            return\n        change=c/d.close[-20]-1\n        avg=sum(d.volume.get(size=20))/20\n        enter=change>.05 and d.volume[0]>1.5*avg\n        leave=change<-.05 or d.volume[0]<.8*avg\n        if enter and not self.position:\n            self.buy(size=1)\n        elif leave and self.position:\n            self.close()\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 36,
+          "rejected": 0,
+          "sha256": "7c42755d54548a691f7c3e54b306aa52099eb4d82cb0e6534797196d49f2be42",
+          "directions": "92ed152fecabeeb4e04398a65bb8371d14f8e2708562f37047c71291ef498d7f"
+        },
+        "cycle": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "0104aab7fc8b2be461692990ea5531c71e6d0ed3d77a4ca4cb20ae2c3f75c102",
+          "directions": "370b7bdd4b53ef3b89a800f8990e5ac7a85367e12b01b994bdca4d036676bf96"
+        },
+        "shock": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "8fd81f96b63e4bd68205f13047759c520520fdfc9b176cf05d29ce2b73b7b6d0",
+          "directions": "4f82e5bba50c2295801ef74038d147a1749f9fe6d5c40340e7200e626d175ca6"
+        }
+      }
+    },
+    {
+      "id": "b9e3422f8ac87557",
+      "title": "maverick-mcp · 非对称相对偏离",
+      "entry": "Maverick_MeanReversion",
+      "path": "maverick/backtesting/strategies/signals.py",
+      "sourceUrl": "https://github.com/wshobson/maverick-mcp/blob/a6e17ace7cbbe30c3663623e47f6e710dc0425d3/maverick/backtesting/strategies/signals.py",
+      "framework": "maverick-mcp",
+      "license": "MIT",
+      "note": "低于 SMA20 超过 2% 买入，高于均线超过 1% 退出。 仅移植 _mean_reversion_signals 默认买卖条件，平台以一股做多与清仓执行。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Seth Hobson",
+      "sourceSha256": "c6f9caa3f178ea28c9cb318ab0baad00aec92545e55ad0c49f375bd4da5d9f8a",
+      "sourceFiles": {
+        "LICENSE": "28d0000d8857280206c926237c256ae8fe190e121415f1f17991586b7fb7d9e7",
+        "maverick/backtesting/strategies/templates.py": "f59d419f0be2c65aa874b847ede7147cc554e13f6f62f8b1da0ab51b709622a3",
+        "pyproject.toml": "c38ab6bd2b05430b1bde160f694f80b010f86c983fc031010cbbd133d821f4a0"
+      },
+      "fingerprint": "8700575fe4f9c6ed7561fe60983cbde98c22effb6931e5580795d25f2c99cbee",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/wshobson/maverick-mcp/blob/a6e17ace7cbbe30c3663623e47f6e710dc0425d3/maverick/backtesting/strategies/signals.py\n# Author: Seth Hobson. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2024\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Maverick_MeanReversion(bt.Strategy):\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        if len(self)<20:\n            return\n        avg=sum(d.close.get(size=20))/20\n        gap=(c-avg)/avg if avg else 0\n        enter=gap<-.02\n        leave=gap>.01\n        if enter and not self.position:\n            self.buy(size=1)\n        elif leave and self.position:\n            self.close()\n",
+      "fills": 31,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "86101100a6f9f75926d88c2552d7c01174fa63573dc62396e6a06b4ec8f478cc",
+          "directions": "61dc6ba5ca93d27fba70544250aeba578305e7901922ae9ff22068aa782721cc"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "3c13d8fe31c95bede966ea14670451626d9d077f6c279b114fdad75711f9c774",
+          "directions": "071e67ff211b3901579f3dd56640782cfcb66047718e89ad4111ba33e2d516d4"
+        },
+        "shock": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "1534b99100e7fc3b5de721a5ae02fde6306af1af2d6512e19ee8d42915900e18",
+          "directions": "17939be0cdbbc7a876682a9e6e3992d30c79fb71a8026bebcd532ac70f2c9728"
+        }
+      }
+    },
+    {
+      "id": "5da963a46818b07b",
+      "title": "AI-Strategies-StockMarket · 均线方向与强弱中线回穿",
+      "entry": "Solano_TrendStrength",
+      "path": "src/strategies/moving_average_rsi/strategy_moving_average_rsi.py",
+      "sourceUrl": "https://github.com/Solano96/AI-Strategies-StockMarket/blob/092d4c2add39d5c34c628391d88b157fb04c61bb/src/strategies/moving_average_rsi/strategy_moving_average_rsi.py",
+      "framework": "AI-Strategies-StockMarket",
+      "license": "MIT",
+      "note": "SMA9 高于 SMA14 且 RSI14 从下方回到 50 或以上买入，均线不再多头且 RSI 从上方回到 50 或以下清仓。保留全现金扣双边费率的原申报数量，开盘跳空可拒单。 单股票日线收盘判断，下一开盘按工作台费用撮合。未模拟原滑点或账户收益。 合成回测中出现 3 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Francisco Solano",
+      "sourceSha256": "c13ed4e1a4d93435958ab13ed4a5c40f8df367ced88ef8598b7a704be6f3abee",
+      "sourceFiles": {
+        "LICENSE": "995a0c68b00ef4ae8638a193ba233d43ae5276309bc98bc0588aca8c961397b6",
+        "src/classes/maxRiskSizer.py": "39ff77b73b99cdda4b5f84681d8c340a0f5b492eb996ce61c3cea87a61acca17",
+        "src/strategies_execution/executions.py": "e83820424751356c46ad7bc577fd236ff1617969dede337a9066134e1c5b524c"
+      },
+      "fingerprint": "689affe0762731cbe4548ef5dfc159ac94b8e8e51b6742c83b689a38ccfcd44c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Solano96/AI-Strategies-StockMarket/blob/092d4c2add39d5c34c628391d88b157fb04c61bb/src/strategies/moving_average_rsi/strategy_moving_average_rsi.py\n# Author: Francisco Solano. Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2019 Francisco Solano\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Solano_TrendStrength(bt.Strategy):\n    def __init__(self):\n        self.fast=bt.indicators.SMA(self.data,period=9)\n        self.slow=bt.indicators.SMA(self.data,period=14)\n        self.r=bt.indicators.RSI(self.data,period=14)\n    def next(self):\n        if len(self)<16:\n            return\n        up=self.fast[0]>self.slow[0]\n        if not self.position and up and self.r[-1]<50<=self.r[0]:\n            fee=self.broker.getcommissioninfo(self.data).p.commission\n            n=int(max(0,self.broker.getcash()/(self.data.close[0]*(1+2*fee))))\n            self.buy(size=n)\n        elif self.position and not up and self.r[-1]>50>=self.r[0]:\n            self.close()\n",
+      "fills": 2,
+      "rejected": 3,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 3,
+          "sha256": "c1db0cf83d700acbb6767cc2524a320bb1b88ee7efd9690bf6f2b8901bd3800b",
+          "directions": "d7bd58edf69eff047a246a1733bf5954647bc5ae82797c2e84bddb81ca65f507"
+        },
+        "cycle": {
+          "fills": 12,
+          "rejected": 3,
+          "sha256": "7586d633515ba6edb95694a52bb44369f7fd5d486d5adeb8fd05a498a7f8f4ee",
+          "directions": "788bd8ce6596d7b9d7d3f0c62b702426e7f7815ed0d21696992bca3da4ce8f2f"
+        },
+        "shock": {
+          "fills": 11,
+          "rejected": 2,
+          "sha256": "ecf00ac023672f6a1d947101ffbfecedbb344a234a120532d5685c24ab0bc510",
+          "directions": "9b8969f47237830f4a7e012c484cf70c418d9438de8a33e36d4b54ea9ccd8d7a"
+        }
+      }
+    }
+  ]
+}
