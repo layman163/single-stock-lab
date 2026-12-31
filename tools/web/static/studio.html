@@ -6,7 +6,7 @@
   <title>策略编辑器 · Single Stock Lab</title>
   <link rel="stylesheet" href="/editor/codemirror.css">
   <link rel="stylesheet" href="/editor/show-hint.css">
-  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/studio.css?v=risk28">
   <script defer src="/editor/codemirror.js"></script>
   <script defer src="/editor/python.js"></script>
   <script defer src="/editor/show-hint.js"></script>
@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/representative-stocks.css">
   <script defer src="/representative-stocks.js"></script>
   <script defer src="/dependencies.js"></script>
-<script defer src="/studio.js?v=oss-daily-r28"></script>
+<script defer src="/studio.js?v=oss-daily-r28-risk"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -35,6 +35,7 @@
       <button id="save" class="button green"><i data-i="save"></i>保存到我的库</button>
     </div>
   </div>
+  <p id="ossRisk" role="note" hidden></p>
   <div class="layout">
     <aside class="card shelf">
       <div class="row section-head"><h2><i data-i="layers"></i>我的库</h2><button id="manage" class="subtle" title="管理已保存的策略和指标">管理</button></div>

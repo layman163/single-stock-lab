@@ -190,8 +190,27 @@ function field(parent, text, value, rows = 0) {
   parent.append(l);
   return input;
 }
+// Keep display-only notices outside the versioned execution snapshot.
+let riskNotes;
+async function riskFor(row) {
+  if (row.origin !== "oss" || !row.tags.includes("SysStrat")) return "";
+  if (!riskNotes) {
+    const response = await fetch("/opensource-strategies.json?v=oss-shards-1", {
+      redirect: "error", cache: "no-store",
+    });
+    if (!response.ok) throw Error("无法读取研究回放风险说明");
+    const data = await response.json();
+    riskNotes = new Map(data.entries.filter(x => x.framework === "SysStrat")
+      .map(x => ["oss:" + x.id, {entry: x.entry, note: x.note}]));
+  }
+  const item = riskNotes.get(row.uid);
+  if (!item?.note || item.entry !== row.entry) throw Error("研究回放风险说明与策略不匹配");
+  return item.note;
+}
+
 async function openRow(uid, revision) {
   const { row: r, records } = await api("get", { uid, revision });
+  const risk = await riskFor(r);
   const area = dialog(
     r.title,
     [
@@ -206,6 +225,13 @@ async function openRow(uid, revision) {
       .filter(Boolean)
       .join(" · "),
   );
+  if (risk) {
+    const notice = node("p", risk);
+    notice.className = "oss-risk";
+    notice.setAttribute("role", "note");
+    area.append(notice);
+  }
+  $("editor").scrollTop = 0;
   const editable = r.origin === "private" && revision === undefined;
   if (r.revision > 1)
     area.append(button("查看上一版本", () => openRow(uid, r.revision - 1)));

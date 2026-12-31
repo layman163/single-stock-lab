@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import verify_daily28 as batch
-from import_daily28 import FILES, PROJECTS, RULES, signal
+from import_daily28 import FILES, PROJECTS, RULES, risk_note, signal
 
 
 def tapes():
@@ -53,8 +53,15 @@ class Daily28(unittest.TestCase):
             space = {}
             # Only locally authored streaming logic, never the upstream source.
             exec(logic, space)  # noqa: S102
+            self.assertTrue(row["note"].startswith(risk_note(name)))
+            self.assertIn("不模拟借券或强制平仓", row["note"])
+            self.assertIn("实际仓位可能持续偏离目标", row["note"])
+            self.assertIn("不能当作可投资业绩", row["note"])
+            negative = ["演示"] if name in {"mean_reversion", "bollinger", "rsi", "macd"} else []
             for mode, tape in data[row["id"]].items():
                 req = batch.bt.market(mode, 768)
+                if min(batch.bt.ledger(req, tape, allow_short=True)["equity"]) < 0:
+                    negative.append({"trend": "趋势", "cycle": "周期", "shock": "冲击"}[mode])
                 stream = space["DailySignal"]()
                 cash, held, pending, prior = 100000.0, 0, 0, 0
                 for bar, delta in zip(
@@ -70,6 +77,11 @@ class Daily28(unittest.TestCase):
                     pending = round(100000 * max(-2, min(2, w)) / c) - held
                     prior = c
                     self.assertEqual(delta, pending)
+            self.assertEqual("负权益" in row["note"], bool(negative))
+            if negative:
+                self.assertIn(
+                    "初始资金10万时，" + "、".join(negative) + "合成行情曾出现负权益。", row["note"]
+                )
         self.assertEqual(sum(r["rejected"] for r in rows), 2409)
 
     def stream(self, name):

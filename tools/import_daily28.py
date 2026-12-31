@@ -235,6 +235,28 @@ return s.flow/.4095
 }
 
 
+# Fixed 100,000 demo and three 768-bar fixtures from the round 28 audit.
+NEGATIVE_EQUITY = {
+    "ewmac": ("周期", "冲击"),
+    "acceleration": ("周期",),
+    "mean_reversion": ("演示", "周期"),
+    "bollinger": ("演示", "趋势"),
+    "breakout": ("周期",),
+    "normalised_trend": ("周期",),
+    "rsi": ("演示", "趋势", "周期"),
+    "macd": ("演示",),
+    "skew": ("周期",),
+}
+
+
+def risk_note(name):
+    scenarios = NEGATIVE_EQUITY.get(name)
+    warning = "仅供研究回放，不模拟借券或强制平仓（强平），实际仓位可能持续偏离目标。"
+    if scenarios:
+        warning += "初始资金10万时，" + "、".join(scenarios) + "合成行情曾出现负权益。"
+    return warning + "回放结果不能当作可投资业绩。"
+
+
 def records(owner, root):
     repo, commit, license_hash, author, license_id, framework = PROJECTS[owner]
 
@@ -259,7 +281,8 @@ def records(owner, root):
             key,
             framework + " · " + title,
             license_id,
-            note
+            risk_note(name)
+            + note
             + " 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。",
             framework,
         )

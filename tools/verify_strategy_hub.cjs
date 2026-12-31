@@ -49,6 +49,33 @@ s.stdout.once("data", async (port) => {
       return p;
     }
     const p = await connect();
+    if (process.argv.includes("--risk28")) {
+      const catalog = await (await p.request.get(new URL("/opensource-strategies.json", url).href)).json();
+      const rows = catalog.entries.filter(r => r.framework === "SysStrat");
+      assert.equal(rows.length, 11);
+      const studio = await p.context().newPage();
+      for (const row of rows) {
+        await p.fill("#query", "oss:" + row.id);
+        await p.click(".item button");
+        const notice = p.locator("#fields .oss-risk");
+        await notice.waitFor({state: "visible"});
+        assert.equal(await notice.innerText(), row.note);
+        assert.match(row.note, /不模拟借券.*强平.*持续偏离目标.*不能当作可投资业绩/);
+        await p.click("#dismiss");
+        await studio.goto(new URL("/studio?opensource=" + row.id, url).href);
+        const banner = studio.locator("#ossRisk");
+        await banner.waitFor({state: "visible",timeout:12000});
+        assert.equal(await banner.innerText(), row.note);
+        await studio.click("#new");
+        assert.equal(await banner.isVisible(), false);
+        console.log("Visible", row.entry);
+      }
+      await p.fill("#query", "native:w75");
+      await p.click(".item button");
+      await p.waitForSelector("#editor[open]");
+      assert.equal(await p.locator("#fields .oss-risk").count(), 0);
+      return;
+    }
     await p.fill("#query", "native:w75");
     await p.click(".item button");
     await p.getByText("分叉为私有副本").click();
