@@ -175,7 +175,7 @@ assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://githu
 
     @unittest.skipUnless(studio.available(), "requires the isolated Studio runtime")
     def test_optimized_strategy_catalog_regression(self):
-        for entry in ("FT_TDSequentialStrategy", "FT_StochRSITEMA", "FT_VWAP"):
+        for entry in ("FT_TDSequentialStrategy", "FT_StochRSITEMA", "FT_VWAP", "FT_BinHV27"):
             row = next(r for r in DATA["entries"] if r["entry"] == entry)
             with self.subTest(entry=entry):
                 result = studio.handle(dict(DATA["verification"], action="run",

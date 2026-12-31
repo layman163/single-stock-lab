@@ -187,8 +187,64 @@ def clean_method(node):
     return node
 
 
+BINHV27_SIGNALS = """
+    def signals(self):
+        # TA-Lib runs on the exact prefix. Keep its original seed, precision
+        # and zero-filled warmup. Only the last three rows feed comparisons.
+        h,l,c = (np.asarray(line.get(size=len(self)),dtype=float)
+                 for line in (self.data.high,self.data.low,self.data.close))
+        clean = np.nan_to_num
+        fast = clean(talib.SMA(c,120))[-3:]
+        slow = clean(talib.SMA(c,240))[-3:]
+        trend = fast - slow
+        up = fast[-1] > slow[-1] and trend[-1] > c[-1]/300
+        rising = trend[-1] > trend[-2]
+        confirmed = rising and trend[-2] > trend[-3]
+        continuing = slow[-1] > slow[-2] > slow[-3]
+        slowing = fast[-1]-fast[-2] < fast[-2]-fast[-3]
+        rsi = clean(talib.RSI(c,5))
+        strength = clean(talib.EMA(rsi,5))[-1]
+        adx = clean(talib.ADX(h,l,c))[-1]
+        minus = clean(talib.MINUS_DI(h,l,c))
+        minus_avg = clean(talib.EMA(minus,25))[-1]
+        plus = clean(talib.PLUS_DI(h,l,c))[-1]
+        low = clean(talib.EMA(c,60))[-1]
+        high = clean(talib.EMA(c,120))[-1]
+        price = c[-1]
+        enter = (slow[-1] > 0 and price < high and price < low
+                 and minus[-1] > minus_avg and rsi[-1] >= rsi[-2] and (
+            (not rising and not continuing and adx > 25 and not up and strength <= 20)
+            or (not rising and continuing and adx > 30 and not up and strength <= 20)
+            or (not continuing and adx > 35 and up and strength <= 20)
+            or (continuing and adx > 30 and up and strength <= 25)))
+        exit_ = (
+            (not confirmed and not continuing and (price > low or price > high) and high > 0 and not up)
+            or (not confirmed and not continuing and price > high and high > 0
+                and (strength >= 75 or price > slow[-1]) and not up)
+            or (not confirmed and price > high and high > 0 and adx > 30 and strength >= 80 and up)
+            or (confirmed and not continuing and slowing and strength >= 75 and slow[-1] > 0)
+            or (confirmed and minus[-1] < plus and price > low and slow[-1] > 0))
+        return enter, exit_
+
+    def next(self):
+        # Before bar 240 slow is zero, so an entry is impossible.
+        if len(self)<240 or self._order: return
+        enter, exit_ = self.signals()
+"""
+
+
 def optimize_port(name, code):
     """Reduce redundant calculations without using any future candles."""
+    if name == "FT_BinHV27":
+        original = code[code.index("class _SourceSignals:"):]
+        if hashlib.sha256(original.encode()).hexdigest() != "b2125c5fb0fafa26d0339d4b964a14dcdb58947013ff75231b69735952bd18e2":
+            raise ValueError("BinHV27 source changed, review scalar adapter")
+        return (code[:code.index("class _Parameter:")]
+                + code[code.index("class FT_BinHV27("):code.index("        self._bars = []")]
+                + "        self._order = None\n"
+                + original[original.index("    def notify_order"):original.index("    def next(self):")]
+                + BINHV27_SIGNALS
+                + original[original.index("        if self.position and (exit_"):])
     if name == "FT_TDSequentialStrategy":
         old = "        for index, row in dataframe.iterrows():"
         new = ("        # Other rows never enter the original condition branches.\n"

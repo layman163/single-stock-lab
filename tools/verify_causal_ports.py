@@ -1,0 +1,95 @@
+"""Run reproducible single-stream checks through the isolated Studio entry point."""
+
+from datetime import date, timedelta
+import hashlib
+import json
+import math
+from pathlib import Path
+import random
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "web"))
+import oss_catalog
+import studio
+
+BIN_ID = "4f71e6b4f7787fc2"
+
+
+def market(mode, size):
+    rng = random.Random(83218)
+    day = date(2018, 1, 1)
+    price = 100
+    lines = ["Symbol,Date,Open,High,Low,Close,Volume,Split,Dividend,PayDate"]
+    for i in range(size):
+        while day.weekday() >= 5:
+            day += timedelta(days=1)
+        drift = {
+            "trend": (0.006 if i % 180 < 90 else -0.006),
+            "cycle": 0.016 * math.cos(i / 6),
+            "shock": (-0.17 if i % 89 == 19 else 0.15 if i % 89 == 40 else 0),
+        }[mode]
+        op = price * math.exp(rng.gauss(0, 0.004))
+        price = op * math.exp(drift + rng.gauss(0, 0.014))
+        high = max(op, price) * (1 + rng.uniform(0.001, 0.015))
+        low = min(op, price) * (1 - rng.uniform(0.001, 0.015))
+        volume = rng.randint(10000, 90000) * (10 if i % 19 == 0 else 1)
+        lines.append(f"TEST,{day},{op:.5f},{high:.5f},{low:.5f},{price:.5f},{volume},1,0,")
+        day += timedelta(days=1)
+    return dict(source="csv", prices="\n".join(lines))
+
+
+def run(row, request):
+    result = studio.handle(
+        dict(
+            action="run",
+            years=0,
+            cash=100000,
+            fee=0.05,
+            stake=1,
+            code=row["code"],
+            params=row.get("params", {}),
+            entry=row["entry"],
+            **request,
+        )
+    )
+    return {k: result[k] for k in ("equity", "fills", "shortBars", "rejected", "cancelled")}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+EXPECTED = {
+    "demo": "33c0204cda805fd8539f65c64031284c127fedefb500cb4ce272096b7356daa7",
+    "trend": "68de5e2f59ba89004afc8dbe14c5bd2b573effed814276425d7203c4b03dbaaa",
+    "shock": "f56487c876cf3a9b332278e1a98f166a5de2b4829c9961d6841bb607f97e1b4f",
+}
+
+
+def bench(row):
+    for name, req in [
+        ("demo", dict(source="demo")),
+        ("trend", market("trend", 1505)),
+        ("shock", market("shock", 1505)),
+    ]:
+        start = time.monotonic()
+        try:
+            result = run(row, req)
+        except studio.StudioError as error:
+            raise RuntimeError(name) from error
+        if digest(result) != EXPECTED[name]:
+            raise ValueError("Full Studio replay differs for " + name)
+        print(
+            name,
+            len(result["equity"]),
+            round(time.monotonic() - start, 3),
+            len(result["fills"]),
+            result["equity"][-1],
+            digest(result),
+            flush=True,
+        )
+
+
+if __name__ == "__main__":
+    bench(next(r for r in oss_catalog.load()["entries"] if r["id"] == BIN_ID))
