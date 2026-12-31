@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from import_bulk_freqtrade_catalog import fingerprint
 from import_backtrader_catalog import ROOT, validate
+from near_duplicates import screen
 import oss_catalog
 import studio
 
@@ -28,6 +29,9 @@ def validate_candidates(files, results, workers):
         data = json.loads(path.read_text(encoding="utf8"))
         for row in data["entries"]:
             if row["status"] != "pending" or not row.get("code"):
+                continue
+            if decision := screen(row):
+                print(row["id"], decision, flush=True)
                 continue
             if row.get("fingerprint") in fingerprints or row["id"] in rows:
                 continue
@@ -111,6 +115,8 @@ def publish(results, root, workers, proof_dir=None):
         row = json.loads(line)
         if row.get("status") not in ("validated", "no_trades") or not row.get("code"):
             continue
+        if decision := screen(row):
+            raise ValueError(decision)
         if row["id"] in existing or row.get("fingerprint") in existing_fingerprints:
             continue
         if not any(

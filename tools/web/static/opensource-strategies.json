@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 829,
-    "validated": 678,
+    "total": 834,
+    "validated": 683,
     "noTrades": 99,
     "excluded": 52
   },
@@ -4050,6 +4050,12 @@
       "commit": "72663b33c477655b760a6c71446e9dc5856c9fcc",
       "license": "MIT",
       "scope": "ClayDong · single-symbol daily share orders"
+    },
+    {
+      "repository": "https://github.com/244196806qq/quant-research-platform",
+      "commit": "19c49e186681201bd5efc6616d0bda997f9b904b",
+      "license": "MIT",
+      "scope": "Devin Liang · single-symbol daily target weights"
     }
   ],
   "chunks": [
@@ -4260,6 +4266,10 @@
     {
       "file": "opensource-strategies-052.json",
       "sha256": "34c43c357616e404c0d91568c5f0bd748f90229465b0d8f8aa27596cc1c46093"
+    },
+    {
+      "file": "opensource-strategies-053.json",
+      "sha256": "37122dfa6fc5762f92ce1696accc7e277012281b091d6a2d1628c14e5cde2a20"
     }
   ]
 }

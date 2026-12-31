@@ -1,0 +1,22 @@
+[
+  {
+    "repository": "https://github.com/iiooiioo888/StocksX_V0",
+    "commit": "21220e21bffb47e314da01924db0138f076b1afd",
+    "path": "src/strategies/trend/trend_complete.py",
+    "sourceClass": "VWAPReversion",
+    "sourceSha256": "9d0191312a8730fcbbd517f25386728a158a4a5519040d62ecabd329951ae49e",
+    "comparison": "Xiao_VWAPStrategy",
+    "reason": "滚动 VWAP 偏离反转，窗口、阈值与仓位映射差异不足以证明独立",
+    "evidence": "docs/oss-round42.md"
+  },
+  {
+    "repository": "https://github.com/iiooiioo888/StocksX_V0",
+    "commit": "21220e21bffb47e314da01924db0138f076b1afd",
+    "path": "src/strategies/pattern/pattern_strategies.py",
+    "sourceClass": "WedgePattern",
+    "sourceSha256": "4439e36bab0d4bb4f1e1b5da24b1f0ce8620779d9a0defd61cb6a43d7161a8b8",
+    "comparison": "StocksX_XFlagPennant",
+    "reason": "共用滞后区间突破结构，三行情触发稀疏，未证明有独立的出入场规则",
+    "evidence": "docs/oss-round42.md"
+  }
+]
