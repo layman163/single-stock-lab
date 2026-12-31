@@ -107,7 +107,7 @@ def reference():
     print(json.dumps([int(w) for w in full]))
 
 
-def generate(roots, markets=None, workers=4, *, projects=PROJECTS, build=records):
+def generate(roots, markets=None, workers=4, *, projects=PROJECTS, build=records, replay=None):
     if markets is None:
         markets = {m: bt.market(m, 768)["prices"] for m in bt.MODES}
     jobs = []
@@ -140,7 +140,7 @@ def generate(roots, markets=None, workers=4, *, projects=PROJECTS, build=records
     def run(job):
         k, m, payload = job
         try:
-            return k, m, bt.isolated(reference, payload)
+            return k, m, replay(payload) if replay else bt.isolated(reference, payload)
         except Exception as exc:
             raise RuntimeError((payload["name"], m)) from exc
 

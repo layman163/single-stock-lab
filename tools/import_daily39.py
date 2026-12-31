@@ -342,7 +342,16 @@ return -1 if h>max(H[-100:-50])*0.98 and H[-51]>max(H[-150:-100]) else 0""",
 )
 
 
-def records(owner, root, *, projects=PROJECTS, rules=RULES, disclosures=DISCLOSURES):
+def records(
+    owner,
+    root,
+    *,
+    projects=PROJECTS,
+    rules=RULES,
+    disclosures=DISCLOSURES,
+    files_by_owner=FILES,
+    costs=COSTS,
+):
     repo, commit, license_hash, author, license_id, framework = projects[owner]
 
     def blob(path):
@@ -365,7 +374,7 @@ def records(owner, root, *, projects=PROJECTS, rules=RULES, disclosures=DISCLOSU
             and n.name == name[1:] + ("Strategy" if owner == R else "")
         )
         lines = f"源文件第{cls.lineno}–{cls.end_lineno}行。"
-        files = {file: digest(blob(file)) for file in (*FILES[owner], path)}
+        files = {file: digest(blob(file)) for file in (*files_by_owner[owner], path)}
         key = framework + "_" + name
         row = entry(
             "https://github.com/" + owner + "/" + repo,
@@ -374,7 +383,7 @@ def records(owner, root, *, projects=PROJECTS, rules=RULES, disclosures=DISCLOSU
             key,
             framework + " · " + title,
             license_id,
-            RISK + COSTS[owner] + lines + note + disclosures.get(name, ""),
+            RISK + costs[owner] + lines + note + disclosures.get(name, ""),
             framework,
         )
         logic = "import numpy as np\n" + signal(name, step)

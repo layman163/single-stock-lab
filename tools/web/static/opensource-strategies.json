@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 803,
-    "validated": 658,
-    "noTrades": 93,
+    "total": 819,
+    "validated": 671,
+    "noTrades": 96,
     "excluded": 52
   },
   "verification": {
@@ -4038,6 +4038,12 @@
       "commit": "21220e21bffb47e314da01924db0138f076b1afd",
       "license": "MIT",
       "scope": "StocksX Team · single-symbol daily directions"
+    },
+    {
+      "repository": "https://github.com/HarleyHu01/QuantSim",
+      "commit": "392bf4cd5f989095053366f5a6677041333f3494",
+      "license": "MIT",
+      "scope": "HarleyHu01 · single-symbol daily target weights"
     }
   ],
   "chunks": [
@@ -4240,6 +4246,10 @@
     {
       "file": "opensource-strategies-050.json",
       "sha256": "88d72da5fc0ec7f3778d7e90ebf4ba272564ee9120498d8e57edcac79d3fc12d"
+    },
+    {
+      "file": "opensource-strategies-051.json",
+      "sha256": "2532cc1ca911c822483955ba2a7256f7b9e70207d69ea4574e1ddb312931542f"
     }
   ]
 }

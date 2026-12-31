@@ -129,7 +129,7 @@ def main(qroot, mroot, wheel, output):
     output.write_text(tapes(results))
 
 
-def isolated(worker_function, data, raw=None):
+def isolated(worker_function, data, raw=None, *, with_pydantic=False):
     """Offline audit only. Apply the Studio sandbox before processing upstream input."""
     import io
 
@@ -177,7 +177,17 @@ def isolated(worker_function, data, raw=None):
         mount(Path(sys.executable).resolve(), "/py/bin/python3")
         mount(Path(sys.base_prefix) / "lib", "/py/lib")
         mount(worker, "/worker.py")
-        for name in studio.PACKAGES:
+        # QuantSim parameter validation in the offline oracle only.
+        packages = studio.PACKAGES
+        if with_pydantic:
+            packages += (
+                "pydantic",
+                "pydantic_core",
+                "typing_extensions.py",
+                "typing_inspection",
+                "annotated_types",
+            )
+        for name in packages:
             if (studio.LIBS / name).exists():
                 mount(studio.LIBS / name, "/deps/" + name)
         if raw is not None:
