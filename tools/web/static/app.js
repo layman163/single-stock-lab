@@ -938,7 +938,7 @@ function drawOpenSourceRows(q){
   if(!openSourceCatalog){
     $('libraryContext').textContent='正在加载 开源策略目录…';
     add(cards,'empty-library','正在读取开源策略清单。');
-    if(!openSourceLoading)openSourceLoading=fetch('/opensource-strategies.json',{redirect:'error'})
+    if(!openSourceLoading)openSourceLoading=fetch('/opensource-strategies.json?v=oss-20261231',{redirect:'error'})
       .then(r=>{if(!r.ok)throw Error('读取失败');return r.json();})
       .then(data=>{
         if(data.schema!==1||!Array.isArray(data.entries))throw Error('目录格式不正确');
