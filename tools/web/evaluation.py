@@ -17,6 +17,7 @@ import technical
 import marketdata
 import strategy_params
 import studio
+import oss_catalog
 from stocklab.demo import generate
 from stocklab.market import iso, read_market
 from stocklab.research import SCENARIOS
@@ -40,7 +41,7 @@ class EvaluationError(ValueError):
 
 def catalog():
     stocks = json.loads((STATIC / "representative-stocks.json").read_text(encoding="utf8"))
-    oss = json.loads((STATIC / "opensource-strategies.json").read_text(encoding="utf8"))
+    oss = oss_catalog.load(STATIC)
     native = [{"id": key, "title": NATIVE_NAMES.get(key, key), "engine": "native"}
               for key in strategy_params.SCHEMA if key != "hold"]
     native += [{"id": key, "title": spec["name"], "engine": "native"}

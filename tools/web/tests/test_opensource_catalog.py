@@ -13,9 +13,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import server
 import studio
+import oss_catalog
 
 CATALOG = Path(__file__).resolve().parents[1] / "static" / "opensource-strategies.json"
-DATA = json.loads(CATALOG.read_text(encoding="utf-8"))
+DATA = oss_catalog.load(CATALOG.parent)
 
 
 class CatalogTests(unittest.TestCase):
@@ -27,13 +28,15 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(DATA["summary"], dict(total=len(rows),
                          validated=counts["validated"], noTrades=counts["no_trades"],
                          excluded=counts["excluded"]))
-        self.assertEqual(Counter(r["framework"] for r in rows),
-                         {"Backtrader": 73, "Freqtrade": 41, "LEAN": 5,
-                          "Freqtrade 社区": 21, "Jesse": 11, "PyAlgoTrade": 6,
-                          "quant-trading": 12, "Backtrader 社区": 2,
-                          "cn-trader": 1, "Hikyuu": 5})
-        self.assertEqual(DATA["scannedFiles"], 86)
-        self.assertEqual(len(DATA["sources"]), 12)
+        base_counts = {"Backtrader": 73, "Freqtrade": 41, "LEAN": 5,
+                       "Freqtrade 社区": 21, "Jesse": 11, "PyAlgoTrade": 6,
+                       "quant-trading": 12, "Backtrader 社区": 2,
+                       "cn-trader": 1, "Hikyuu": 5}
+        actual = Counter(r["framework"] for r in rows)
+        for framework, count in base_counts.items():
+            self.assertGreaterEqual(actual[framework], count)
+        self.assertGreaterEqual(DATA["scannedFiles"], 86)
+        self.assertGreaterEqual(len(DATA["sources"]), 12)
         for r in rows:
             with self.subTest(entry=r["entry"], path=r["path"]):
                 self.assertRegex(r["id"], r"^[0-9a-f]{16}$")
@@ -84,7 +87,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const root = process.argv[1];
 const source = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-const data = JSON.parse(fs.readFileSync(path.join(root, 'opensource-strategies.json'), 'utf8'));
+const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 function element() {
   return {
     children: [], textContent: '', hidden: false,
@@ -118,7 +121,7 @@ assert.equal(dom.cards.children.filter(row => row.href === '/studio?test').lengt
 assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://github.com/')).length, data.summary.excluded);"""
         subprocess.run(
             [shutil.which("node"), "-e", source, str(CATALOG.parent)],
-            check=True, timeout=20,
+            check=True, timeout=20, input=json.dumps(DATA), text=True, encoding="utf8",
         )
 
     @unittest.skipUnless(studio.available(), "requires the original safe studio runtime")

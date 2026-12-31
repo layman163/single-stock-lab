@@ -89,9 +89,15 @@ PATTERNS = {
 }
 
 
+def catalog_file(name):
+    return name == "tools/web/static/opensource-strategies.json" or bool(
+        re.fullmatch(r"tools/web/static/opensource-strategies-[0-9]{3}\.json", name)
+    )
+
+
 def allowed(name):
     p = PurePosixPath(name)
-    if name in ROOT_FILES or name in VENDOR_SHA256:
+    if name in ROOT_FILES or name in VENDOR_SHA256 or catalog_file(name):
         return True
     if any(x.startswith(".") for x in p.parts[1:]) or p.name.startswith(".env"):
         return False
@@ -115,13 +121,13 @@ def findings(name, data):
             return []
     # This one source catalog contains independently licensed strategy bodies.
     # Keep all existing content/secret checks and bound its size separately.
-    elif len(data) > (1_000_000 if name == "tools/web/static/opensource-strategies.json" else 250_000) or b"\x00" in data:
+    elif len(data) > (1_000_000 if catalog_file(name) else 250_000) or b"\x00" in data:
         return ["binary or oversized file"]
     try:
         content = data.decode("utf-8")
     except UnicodeError:
         return ["non-UTF-8 file"]
-    if name == "tools/web/static/opensource-strategies.json":
+    if catalog_file(name):
         # Inspect decoded Python too; JSON escapes newlines and backslashes.
         try:
             catalog = json.loads(content)

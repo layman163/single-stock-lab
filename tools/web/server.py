@@ -36,6 +36,7 @@ import monitor_service
 import technical
 import studio
 import evaluation
+import oss_catalog
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -422,6 +423,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({"error": "仅允许本机同源访问。"}, 403)
         path = self.path.partition("?")[0]
         try:
+            if path == "/opensource-strategies.json":
+                try:
+                    return self.respond(oss_catalog.load(STATIC))
+                except (ValueError, TypeError, KeyError):
+                    return self.respond({"error": "Invalid strategy catalog"}, 500)
             if path in ASSETS:
                 filename, mime = ASSETS[path]
                 return self.send_bytes((STATIC / filename).read_bytes(), mime + "; charset=utf-8")
