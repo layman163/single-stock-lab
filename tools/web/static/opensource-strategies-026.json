@@ -1,0 +1,372 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "a1cb7e81192632de",
+      "title": "solo-quant · 双指数交叉与强弱否决",
+      "entry": "Solo_CrudeOilStrategy",
+      "path": "em-backtrader/backtests/crude_oil_strategy.py",
+      "sourceUrl": "https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/crude_oil_strategy.py",
+      "framework": "solo-quant",
+      "license": "MIT",
+      "note": "原油主题的单序列规则。EMA10上穿30且RSI低于70买入，下穿且RSI高于30退出。原RSI在连续无跌幅时可能除零。按现金95%及收盘价折算，保留小数股，卖出全部持仓。日线收盘判断，下一开盘市价执行。按工作台资金和费用比较，未复现上游收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "KingOfNight",
+      "sourceFiles": {
+        "LICENSE": "2533cb27e65d85ec726b9c4a1b1f14f195729feacdfa21220b325ead73a3fe4f",
+        "em-backtrader/framework.py": "7e2733d9daf671a55ffcb43f59457ee571c8c477fe4074d9b3fca6d76b4c1c58",
+        "em-backtrader/strategies/crude_oil.py": "1bf4af4616a0b01c0281c923e8219b62ffcb1e58a2616f0f4da6f67e7e4c5b04"
+      },
+      "sourceSha256": "1849e6335467d0c1a455a76d835ae5a5197961e98f93de181cb73424ce9494c5",
+      "fingerprint": "813417c61e65e53899819b1bd75e498792c4d12d0b18df084ba533495d601725",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/crude_oil_strategy.py\n# Modified for StockLab: inline helpers and default sizing, omit launcher and logs.\n# MIT License\n\n# Copyright (c) 2023-2026 KingOfNight\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader.indicators as btind\nfrom collections import deque\nimport math\ndef should_enter_long(crossover_now: float, rsi_now: float,\n                      rsi_overbought: float) -> bool:\n    return crossover_now > 0 and rsi_now < rsi_overbought\n\ndef should_exit_long(crossover_now: float, rsi_now: float,\n                     rsi_oversold: float) -> bool:\n    return crossover_now < 0 and rsi_now > rsi_oversold\n\nclass Solo_CrudeOilStrategy(bt.Strategy):\n    params = {'fast_period': 10, 'slow_period': 30, 'rsi_period': 14, 'rsi_overbought': 70, 'rsi_oversold': 30}\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self):\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.buyprice = None\n        self.buycomm = None\n        self.ema_fast = bt.indicators.EMA(self.datas[0], period=self.params.fast_period)\n        self.ema_slow = bt.indicators.EMA(self.datas[0], period=self.params.slow_period)\n        self.crossover = bt.indicators.CrossOver(self.ema_fast, self.ema_slow)\n        self.rsi = bt.indicators.RSI(self.datas[0], period=self.params.rsi_period)\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.log(f'BUY EXECUTED, Price: {order.executed.price:.2f}, Cost: {order.executed.value:.2f}, Comm: {order.executed.comm:.2f}')\n                self.buyprice = order.executed.price\n                self.buycomm = order.executed.comm\n            else:\n                self.log(f'SELL EXECUTED, Price: {order.executed.price:.2f}, Cost: {order.executed.value:.2f}, Comm: {order.executed.comm:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log(f'OPERATION PROFIT, GROSS {trade.pnl:.2f}, NET {trade.pnlcomm:.2f}')\n\n    def next(self):\n        if self.order:\n            return\n        if not self.position:\n            if should_enter_long(self.crossover[0], self.rsi[0], self.params.rsi_overbought):\n                self.log(f'BUY CREATE, {self.dataclose[0]:.2f}')\n                self.order = self.buy()\n        elif should_exit_long(self.crossover[0], self.rsi[0], self.params.rsi_oversold):\n            self.log(f'SELL CREATE, {self.dataclose[0]:.2f}')\n            self.order = self.sell()\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast_period": 10,
+        "slow_period": 30,
+        "rsi_period": 14,
+        "rsi_overbought": 70,
+        "rsi_oversold": 30
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "5d19c73fafdb2302858f8ba31be597b037e19856ee5bc1e06c8389e2911aa9b0",
+          "directions": "c04ce1f9469d4df9065ec7ea67f86da6eb937d50e99239f80b6dd8cc8e11ca25"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "4306981e2b722af1750d29c835e7989a40c8f1716877988060045bb9f624e034",
+          "directions": "775e48b36ce84efcab67395f4f02bfa6a37da8ec97274189f7228cff13a174b0"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "68ae207457548ffdb02b4c7e9670d8b5b3dc9988290b809f99f45238e0f76949",
+          "directions": "08157e39e5ecf466885d1c0c088b1fefbaec6c6c44a394e8f75a7e2a66860af9"
+        }
+      }
+    },
+    {
+      "id": "4e9052f617814733",
+      "title": "solo-quant · 空仓跟高与后进先出补仓",
+      "entry": "Solo_DeepGridStrategy",
+      "path": "em-backtrader/backtests/deep_grid_strategy.py",
+      "sourceUrl": "https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/deep_grid_strategy.py",
+      "framework": "solo-quant",
+      "license": "MIT",
+      "note": "空仓更新高点，每跌8%按一万元折整股补一档，最多十档，需有101%现金覆盖。每涨8%卖最近一档。日线收盘判断，下一开盘市价执行。按工作台资金和费用比较，未复现上游收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "KingOfNight",
+      "sourceFiles": {
+        "LICENSE": "2533cb27e65d85ec726b9c4a1b1f14f195729feacdfa21220b325ead73a3fe4f",
+        "em-backtrader/framework.py": "7e2733d9daf671a55ffcb43f59457ee571c8c477fe4074d9b3fca6d76b4c1c58",
+        "em-backtrader/strategies/deep_grid.py": "45c7fa49e220514aa168b0e53f37702c676aea642a96b868fbc2186eb9fbe326"
+      },
+      "sourceSha256": "8ee523d3e127585d27d2c69f7e407fb994e639d256f6524d67b33342b10da295",
+      "fingerprint": "96005ae8005fdce9669f78da7b981809c406ba8e66d4011e6fe07b02088013ef",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/deep_grid_strategy.py\n# Modified for StockLab: inline helpers and default sizing, omit launcher and logs.\n# MIT License\n\n# Copyright (c) 2023-2026 KingOfNight\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader.indicators as btind\nfrom collections import deque\nimport math\ndef next_ref_flat(ref: float, price: float) -> float:\n    \"\"\"空仓时参考价跟踪高点，使\"深跌\"相对近期高点衡量。\"\"\"\n    return max(ref, price)\n\ndef should_buy(price: float, ref: float, step: float, n_lots: int, max_tranches: int) -> bool:\n    \"\"\"价格跌破 ref*(1-step) 且未满仓 → 补一档。\"\"\"\n    return price <= ref * (1 - step) and n_lots < max_tranches\n\ndef should_sell(price: float, ref: float, step: float, n_lots: int) -> bool:\n    \"\"\"价格涨过 ref*(1+step) 且有持仓 → 卖一档。\"\"\"\n    return price >= ref * (1 + step) and n_lots > 0\n\ndef tranche_shares(lot_cash: float, price: float) -> int:\n    \"\"\"单档买入股数（按金额折算，取整）。\"\"\"\n    return int(lot_cash / price) if price > 0 else 0\n\ndef observe_ref(ref, lots, price: float) -> float:\n    \"\"\"仅观测（不交易）时的参考价推进：首 bar 锚定，空仓跟踪高点，持仓保持不动。\"\"\"\n    if ref is None:\n        return price\n    return next_ref_flat(ref, price) if not lots else ref\n\ndef step_grid(ref, lots, price: float, step: float, max_tranches: int,\n              lot_cash: float, shares_fn=tranche_shares):\n    \"\"\"单根 bar 的网格状态推进——回测与实盘信号共用的唯一状态机。\n\n    输入当前状态 (ref, lots) 与本 bar 价格，返回 (new_ref, new_lots, action)：\n      action = ('buy', shares) | ('sell', (entry_price, shares)) | None\n    lots 为 [(entry_price, shares), ...]（LIFO），不做原地修改（返回新列表），\n    便于重放与测试。shares_fn 可注入股数折算规则（回测取整 / A 股整手）。\n    资金是否足够属执行层关注点，由调用方在收到 buy action 后自行把关。\n    \"\"\"\n    ref = observe_ref(ref, lots, price)\n    if should_buy(price, ref, step, len(lots), max_tranches):\n        sh = shares_fn(lot_cash, price)\n        if sh > 0:\n            return ref * (1 - step), lots + [(price, sh)], ('buy', sh)\n    elif should_sell(price, ref, step, len(lots)):\n        return ref * (1 + step), lots[:-1], ('sell', lots[-1])\n    return ref, lots, None\n\nclass Solo_DeepGridStrategy(bt.Strategy):\n    params = {'grid_step': 0.08, 'max_tranches': 10, 'lot_cash': 10000}\n    '深跌网格补仓：每跌 grid_step 补一档、每涨 grid_step 卖一档（LIFO）。\\n\\n    参考价 self.ref：空仓时跟踪高点；补一档后下移一格、卖一档后上移一格。\\n    单档股数按 lot_cash 折算；显式下单，不依赖 sizer。\\n    '\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self):\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.ref = None\n        self.lots = []\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.log(f'补仓 BUY {order.executed.price:.3f} x{order.executed.size}（持{len(self.lots)}档）')\n            else:\n                self.log(f'卖档 SELL {order.executed.price:.3f} x{abs(order.executed.size)}（剩{len(self.lots)}档）')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            if order.isbuy() and self.lots:\n                self.lots.pop()\n                self.ref = self.ref / (1 - self.params.grid_step)\n            self.log('订单取消/保证金不足/拒绝')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            self.log(f'一轮清仓 GROSS {trade.pnl:.2f} NET {trade.pnlcomm:.2f}')\n\n    def next(self):\n        if self.order:\n            return\n        p = self.dataclose[0]\n        step = self.params.grid_step\n        new_ref, new_lots, action = step_grid(self.ref, self.lots, p, step, int(self.params.max_tranches), self.params.lot_cash)\n        if action is None:\n            self.ref = new_ref\n        elif action[0] == 'buy':\n            sh = action[1]\n            if self.broker.getcash() >= sh * p * 1.01:\n                self.log(f'BUY CREATE {p:.3f} size={sh}')\n                self.order = self.buy(size=sh)\n                self.ref, self.lots = (new_ref, new_lots)\n            else:\n                self.ref = observe_ref(self.ref, self.lots, p)\n        else:\n            _, sh = action[1]\n            self.log(f'SELL CREATE {p:.3f} size={sh}')\n            self.order = self.sell(size=sh)\n            self.ref, self.lots = (new_ref, new_lots)\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n",
+      "fills": 53,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "grid_step": 0.08,
+        "max_tranches": 10,
+        "lot_cash": 10000
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "9b902232bec7ce97d86e2a4b227b8d1660c6aa14d1a552b6b9753fcadf662d21",
+          "directions": "9213bf1f157405cf68c454d7eada47695bbe8c37b43e57dcfdb39ebcd6ad7704"
+        },
+        "cycle": {
+          "fills": 80,
+          "rejected": 0,
+          "sha256": "5b312b5f3c30deea5ea34af5fae82efaaa11166ef4fdf49e8f8b7e16845dc807",
+          "directions": "49c8901b3fcd959337f110aa1d3f3d8cb55a755242d4fa6ac4de676d236fa20c"
+        },
+        "shock": {
+          "fills": 44,
+          "rejected": 0,
+          "sha256": "889b1a9d0592148db1ea104c38ae7a125ac6ab2d424d5440c58b134427aa4895",
+          "directions": "7bebdfdbb250f992e3b69aeedae2173dc32f5d28c07333f406e5c8b862e9d2bc"
+        }
+      }
+    },
+    {
+      "id": "e33955a9ea3f7b62",
+      "title": "solo-quant · 低强弱下轨反转与双出口",
+      "entry": "Solo_MeanReversionStrategy",
+      "path": "em-backtrader/backtests/mean_reversion.py",
+      "sourceUrl": "https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/mean_reversion.py",
+      "framework": "solo-quant",
+      "license": "MIT",
+      "note": "跌破下轨且RSI低于30买入，高于中轨或RSI超过50退出。默认不启用趋势过滤。按现金95%及收盘价折算，保留小数股，卖出全部持仓。日线收盘判断，下一开盘市价执行。按工作台资金和费用比较，未复现上游收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "KingOfNight",
+      "sourceFiles": {
+        "LICENSE": "2533cb27e65d85ec726b9c4a1b1f14f195729feacdfa21220b325ead73a3fe4f",
+        "em-backtrader/framework.py": "7e2733d9daf671a55ffcb43f59457ee571c8c477fe4074d9b3fca6d76b4c1c58",
+        "em-backtrader/strategies/mean_reversion.py": "f29d09497adc6e9c990a294e74537367cd60f6891bfeb4fc16adc366fd8fac9c"
+      },
+      "sourceSha256": "e2927a0f74ebe5121826da8d22de350de16354947d1ee96012fce6d3ce59398c",
+      "fingerprint": "07ded662ac56053e995e5d170bbd806da7425e5664022f274e06e9120e58f207",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/mean_reversion.py\n# Modified for StockLab: inline helpers and default sizing, omit launcher and logs.\n# MIT License\n\n# Copyright (c) 2023-2026 KingOfNight\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader.indicators as btind\nfrom collections import deque\nimport math\ndef should_enter_long(close_now: float, bb_low_now: float, rsi_now: float,\n                      rsi_oversold: float, trend_ma_now: float = None,\n                      trend_filter: bool = False) -> bool:\n    base = close_now < bb_low_now and rsi_now < rsi_oversold\n    if not base:\n        return False\n    if trend_filter and trend_ma_now is not None:\n        return close_now > trend_ma_now\n    return True\n\ndef should_exit_long(close_now: float, bb_mid_now: float, rsi_now: float,\n                     rsi_exit: float) -> bool:\n    return close_now > bb_mid_now or rsi_now > rsi_exit\n\nclass Solo_MeanReversionStrategy(bt.Strategy):\n    params = {'bb_period': 20, 'bb_devfactor': 2.0, 'rsi_period': 14, 'rsi_oversold': 30, 'rsi_exit': 50, 'trend_filter': False, 'trend_period': 200}\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self):\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.buyprice = None\n        self.buycomm = None\n        self.bb = bt.indicators.BollingerBands(self.datas[0], period=self.params.bb_period, devfactor=self.params.bb_devfactor)\n        self.rsi = bt.indicators.RSI_Safe(self.datas[0], period=self.params.rsi_period)\n        self.trend_ma = bt.indicators.MovingAverageSimple(self.datas[0], period=self.params.trend_period) if self.params.trend_filter else None\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.log('BUY EXECUTED, Price: %.2f, Cost: %.2f, Comm %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n                self.buyprice = order.executed.price\n                self.buycomm = order.executed.comm\n            else:\n                self.log('SELL EXECUTED, Price: %.2f, Cost: %.2f, Comm %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log('OPERATION PROFIT, GROSS %.2f, NET %.2f' % (trade.pnl, trade.pnlcomm))\n\n    def next(self):\n        if self.order:\n            return\n        if not self.position:\n            trend_ma_now = self.trend_ma[0] if self.trend_ma is not None else None\n            if should_enter_long(self.dataclose[0], self.bb.lines.bot[0], self.rsi[0], self.params.rsi_oversold, trend_ma_now=trend_ma_now, trend_filter=self.params.trend_filter):\n                ma_str = f', MA={trend_ma_now:.2f}' if trend_ma_now is not None else ''\n                self.log('BUY CREATE, %.2f (BBlow=%.2f, RSI=%.1f%s)' % (self.dataclose[0], self.bb.lines.bot[0], self.rsi[0], ma_str))\n                self.order = self.buy()\n        elif should_exit_long(self.dataclose[0], self.bb.lines.mid[0], self.rsi[0], self.params.rsi_exit):\n            self.log('SELL CREATE, %.2f (BBmid=%.2f, RSI=%.1f)' % (self.dataclose[0], self.bb.lines.mid[0], self.rsi[0]))\n            self.order = self.sell()\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "bb_period": 20,
+        "bb_devfactor": 2.0,
+        "rsi_period": 14,
+        "rsi_oversold": 30,
+        "rsi_exit": 50,
+        "trend_filter": false,
+        "trend_period": 200
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "c940fe5533c97c88ddf709f628e21c8b25ec8bc1d9cc3e5c0efcba040a5009ac",
+          "directions": "c613225fb79bd49270cef6c17d0c8cc823962c71b45cc19fd2e33a5ef9532279"
+        },
+        "cycle": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "5dfd821ed1c46b40a9469122539f2e9ce552f2a6a5241697132497ff333f1ba5",
+          "directions": "203d280b7202b33e85e262a4f3611fef94bd42bbfcfd8e3fdda5a0e5f0f4e167"
+        },
+        "shock": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "9f58cf1a12c1e7146bc4c3b3d797c20274232c88547fdd84d764ba96af2e9995",
+          "directions": "9d3efafde7828ffdce3ade172df3adeea60efb440656634820df6d8c42a342cf"
+        }
+      }
+    },
+    {
+      "id": "70ac2c3181947bfe",
+      "title": "solo-quant · 二十日收益双向阈值持仓",
+      "entry": "Solo_MomentumStrategy",
+      "path": "em-backtrader/backtests/momentum_investing.py",
+      "sourceUrl": "https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/momentum_investing.py",
+      "framework": "solo-quant",
+      "license": "MIT",
+      "note": "二十日收益超过2%开多，低于负2%退出。按现金95%及收盘价折算，保留小数股，卖出全部持仓。日线收盘判断，下一开盘市价执行。按工作台资金和费用比较，未复现上游收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "KingOfNight",
+      "sourceFiles": {
+        "LICENSE": "2533cb27e65d85ec726b9c4a1b1f14f195729feacdfa21220b325ead73a3fe4f",
+        "em-backtrader/framework.py": "7e2733d9daf671a55ffcb43f59457ee571c8c477fe4074d9b3fca6d76b4c1c58",
+        "em-backtrader/strategies/momentum.py": "2afd5542a4bd4829155b1e6b10e33052d1cce10ea47e9a9a0315e445c67efda7"
+      },
+      "sourceSha256": "a20930e048cebaf1ee75ce9de36f282d14b5dff91cd11d05f65fda648b921a8c",
+      "fingerprint": "b8efc29d77cab4e291b7b4c924fe2ca95004c2feb6f308e3fb54638f2c1078e6",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/momentum_investing.py\n# Modified for StockLab: inline helpers and default sizing, omit launcher and logs.\n# MIT License\n\n# Copyright (c) 2023-2026 KingOfNight\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader.indicators as btind\nfrom collections import deque\nimport math\ndef momentum_return(close_now: float, close_lookback: float) -> float:\n    if close_lookback == 0:\n        return 0.0\n    return (close_now - close_lookback) / close_lookback\n\ndef should_enter_long(returns: float, threshold: float) -> bool:\n    return returns > threshold\n\ndef should_exit_long(returns: float, threshold: float) -> bool:\n    return returns < -threshold\n\nclass Solo_MomentumStrategy(bt.Strategy):\n    params = {'period': 20, 'threshold': 0.02}\n\n    def __init__(self):\n        self.dataclose = self.datas[0].close\n        self.order = None\n\n    def log(self, txt, dt=None):\n        pass\n\n    def next(self):\n        if self.order:\n            return\n        if len(self) > self.params.period:\n            returns = momentum_return(self.dataclose[0], self.dataclose[-self.params.period])\n            if not self.position and should_enter_long(returns, self.params.threshold):\n                self.log('BUY CREATE, %.2f' % self.dataclose[0])\n                self.order = self.buy()\n            elif self.position and should_exit_long(returns, self.params.threshold):\n                self.log('SELL CREATE, %.2f' % self.dataclose[0])\n                self.order = self.sell()\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.log('BUY EXECUTED, Price: %.2f, Cost: %.2f, Comm %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n            else:\n                self.log('SELL EXECUTED, Price: %.2f, Cost: %.2f, Comm %.2f' % (order.executed.price, order.executed.value, order.executed.comm))\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log('OPERATION PROFIT, GROSS %.2f, NET %.2f' % (trade.pnl, trade.pnlcomm))\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n",
+      "fills": 40,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period": 20,
+        "threshold": 0.02
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "dfbe69417933019f2b3de8473ef62a677e53e8decd904046ced3003a093a5fc2",
+          "directions": "0872f52595a602b6b7718d18f553141f8b4813565e4266cb07aa709d2597fde4"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "7d26315a83692cf8ed187383c009564cc336eecc1185c4c99a55a16ad66a4180",
+          "directions": "6f752851b609c135688a198c8269ec6eebcae16a50062104fcdc7c2606e8d244"
+        },
+        "shock": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "8ce1b681ea0f7b40b0c578746195e570a18e7370f2720d430d5852f077b78339",
+          "directions": "78d7cfcf902f7eb1f75cd4d5cead5cb1bb801a4590eb3e8968bf67d094a200a1"
+        }
+      }
+    },
+    {
+      "id": "32d6c47706930772",
+      "title": "solo-quant · 上轨突破与真实波幅定量",
+      "entry": "Solo_QuantumVolatilityStrategy",
+      "path": "em-backtrader/backtests/quantum_volatility_strategy.py",
+      "sourceUrl": "https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/quantum_volatility_strategy.py",
+      "framework": "solo-quant",
+      "license": "MIT",
+      "note": "收盘上穿布林上轨买入，跌破中轨清仓。股数取净值2%除以两倍ATR与净值95%折股的较小整数。日线收盘判断，下一开盘市价执行。按工作台资金和费用比较，未复现上游收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "KingOfNight",
+      "sourceFiles": {
+        "LICENSE": "2533cb27e65d85ec726b9c4a1b1f14f195729feacdfa21220b325ead73a3fe4f",
+        "em-backtrader/framework.py": "7e2733d9daf671a55ffcb43f59457ee571c8c477fe4074d9b3fca6d76b4c1c58",
+        "em-backtrader/strategies/quantum_volatility.py": "733f54c786a54f37fb3791ad85a12044b7fb382174ec074349d7532da1832737"
+      },
+      "sourceSha256": "51469620140fd335a6cdef72f4a5183200fc92bfbd3e8bd4466e20d6e8db1c92",
+      "fingerprint": "b52391f2a379817765133c468fbfe310309f06681768bd70e11bb224ffa088a6",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/KingOfNight/solo-quant/blob/251cf665c49c1b21f2efa70363518411636e6710/em-backtrader/backtests/quantum_volatility_strategy.py\n# Modified for StockLab: inline helpers and default sizing, omit launcher and logs.\n# MIT License\n\n# Copyright (c) 2023-2026 KingOfNight\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader.indicators as btind\nfrom collections import deque\nimport math\ndef should_enter_long(close_now: float, close_prev: float,\n                      bb_top_now: float, bb_top_prev: float) -> bool:\n    return close_now > bb_top_now and close_prev <= bb_top_prev\n\ndef should_exit_long(close_now: float, bb_mid_now: float) -> bool:\n    return close_now < bb_mid_now\n\ndef position_size(equity: float, atr: float, close: float,\n                  risk_pct: float, cap_pct: float = 0.95) -> int:\n    if equity <= 0 or atr <= 0 or close <= 0:\n        return 0\n    by_risk = math.floor(equity * risk_pct / (2.0 * atr))\n    by_cap = math.floor(equity * cap_pct / close)\n    return max(0, min(by_risk, by_cap))\n\nclass Solo_QuantumVolatilityStrategy(bt.Strategy):\n    params = {'bb_period': 20, 'bb_std': 2.0, 'atr_period': 14, 'risk_pct': 0.02}\n\n    def log(self, txt, dt=None):\n        pass\n\n    def __init__(self):\n        self.dataclose = self.datas[0].close\n        self.order = None\n        self.buyprice = None\n        self.buycomm = None\n        self.boll = bt.indicators.BollingerBands(self.datas[0], period=self.params.bb_period, devfactor=self.params.bb_std)\n        self.atr = bt.indicators.ATR(self.datas[0], period=self.params.atr_period)\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.log(f'BUY EXECUTED, Price: {order.executed.price:.2f}, Cost: {order.executed.value:.2f}, Comm: {order.executed.comm:.2f}')\n                self.buyprice = order.executed.price\n                self.buycomm = order.executed.comm\n            else:\n                self.log(f'SELL EXECUTED, Price: {order.executed.price:.2f}, Cost: {order.executed.value:.2f}, Comm: {order.executed.comm:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('Order Canceled/Margin/Rejected')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log(f'OPERATION PROFIT, GROSS {trade.pnl:.2f}, NET {trade.pnlcomm:.2f}')\n\n    def next(self):\n        if self.order:\n            return\n        close_now = self.dataclose[0]\n        close_prev = self.dataclose[-1]\n        if not self.position:\n            if should_enter_long(close_now, close_prev, self.boll.top[0], self.boll.top[-1]):\n                shares = position_size(equity=self.broker.getvalue(), atr=self.atr[0], close=close_now, risk_pct=self.params.risk_pct)\n                if shares > 0:\n                    self.log(f'BUY CREATE, {close_now:.2f}, size={shares}')\n                    self.order = self.buy(size=shares)\n        elif should_exit_long(close_now, self.boll.mid[0]):\n            self.log(f'SELL CREATE, {close_now:.2f}')\n            self.order = self.sell(size=self.position.size)\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "bb_period": 20,
+        "bb_std": 2.0,
+        "atr_period": 14,
+        "risk_pct": 0.02
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "108b51085439b094d3280db39b36f5ae73ee7db0908fc6d9e3e1ff874496720a",
+          "directions": "1395b606f87b7d5ce10627cea52eaf3cd5d0e6d89ffccf132f8d53480280398a"
+        },
+        "cycle": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "a361f89086fcfa5c54bb669db693eb73623c80065dc09efa808b3675ca34fe14",
+          "directions": "064a4dfc57364c43febca1bf9e2f04bcadf8149864077f78941a5198a8353dd3"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "2c4fd6d02095fcaa7257a07580903b537295f8a30ada91a645658921611a0073",
+          "directions": "fc9ced820acb98914cf29ee8d2866f779b45d9c4a8c2cff4466c21009c4c0d68"
+        }
+      }
+    },
+    {
+      "id": "73979cf88553d9f5",
+      "title": "Hypothiq · 带宽分位收缩后的扩张突破",
+      "entry": "Hypothiq_BollingerBreakout",
+      "path": "backend/src/precoded_strategies/single_asset/bollinger_breakout.py",
+      "sourceUrl": "https://github.com/IvanVenkov712/Hypothiq/blob/fe424b4ca9b1389631f0288f966654c2a743b632/backend/src/precoded_strategies/single_asset/bollinger_breakout.py",
+      "framework": "Hypothiq",
+      "license": "MIT",
+      "note": "先确认持续收缩，再在有效期内要求扩张突破。收盘亏损达5%、失守中轨或连续收窄退出；亏损阈值只按收盘检查。采用服务端默认 FixedSize 一股，无滑点，不采用独立示例的执行参数。日线收盘判断，下一开盘市价执行。按工作台资金和费用比较，未复现上游收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "IvanVenkov712",
+      "sourceFiles": {
+        "LICENSE": "a508b04c03965ba59f6790724c0d87fbba136bbd08c8107fefda00c3a52ebf9d",
+        "backend/src/dto/backtest_request.py": "4418a3da34c667cb7bfa63e5d1780fc50f0f6bd42c201f6b032e9f787ee51748",
+        "backend/src/services/registry.py": "24fc718b0ce38c07352f01384f8971da2505871fdc9b35696e849c4a23fceb46",
+        "backend/src/services/backtest_service.py": "45f58a728e759e0f4623dc7be5e19fdacb47a5b990950a34a19d9a9027a97586"
+      },
+      "sourceSha256": "44b823d8e1a98ce4d811165670053c0ae883721ea3300b36a278feec2c1cc195",
+      "fingerprint": "94a77e39b6d4f8b851cf4b1c163e699ac6ec14baa12da9fae185cbe52b63855b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/IvanVenkov712/Hypothiq/blob/fe424b4ca9b1389631f0288f966654c2a743b632/backend/src/precoded_strategies/single_asset/bollinger_breakout.py\n# Modified for StockLab: inline helpers and default sizing, omit launcher and logs.\n# MIT License\n\n# Copyright (c) 2026 IvanVenkov712\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader.indicators as btind\nfrom collections import deque\nimport math\ndef quantile(values, q):\n    \"\"\"Linear interpolation, with q in [0, 1].\"\"\"\n    ordered = sorted(values)\n    index = (len(ordered) - 1) * q\n    lower = math.floor(index)\n    upper = math.ceil(index)\n    return ordered[lower] + (ordered[upper] - ordered[lower]) * (index - lower)\n\nclass Hypothiq_BollingerBreakout(bt.Strategy):\n    \"\"\"Trade an expanding outer-band cross after a confirmed prior squeeze.\n\n    Allow at most one pending order, with optional short entries. Exits use\n    middle-band failure, optional contraction, or an adverse closing-price\n    threshold; orders normally fill at the following open. See the module\n    docstring for warm-up, sizing, and signal-history assumptions.\n    \"\"\"\n    params = dict(period=20, devfactor=2.0, squeeze_lookback=120, squeeze_quantile=0.2, squeeze_bars=3, entry_window=10, expansion_rate=0.05, contraction_bars=3, exit_on_contraction=True, stop_loss=0.05, allow_short=False, record_history=True, printlog=False)\n\n    def __init__(self):\n        if len(self.datas) != 1:\n            raise ValueError('This strategy requires exactly one data feed')\n        for name, minimum in (('period', 2), ('squeeze_lookback', 2), ('squeeze_bars', 1), ('entry_window', 1), ('contraction_bars', 1)):\n            value = getattr(self.p, name)\n            if isinstance(value, bool) or not isinstance(value, int) or value < minimum:\n                raise ValueError(f'{name} must be an integer >= {minimum}')\n        if not math.isfinite(self.p.devfactor) or self.p.devfactor <= 0:\n            raise ValueError('devfactor must be finite and positive')\n        if not 0 <= self.p.squeeze_quantile <= 1:\n            raise ValueError('squeeze_quantile must be in [0, 1]')\n        if not math.isfinite(self.p.expansion_rate) or self.p.expansion_rate <= 0:\n            raise ValueError('expansion_rate must be finite and positive')\n        if self.p.stop_loss is not None and (not 0 < self.p.stop_loss < 1):\n            raise ValueError('stop_loss must be None or a fraction in (0, 1)')\n        self.bands = btind.BollingerBands(self.data.close, period=self.p.period, devfactor=self.p.devfactor, movav=btind.MovingAverageSimple)\n        self._widths = deque(maxlen=self.p.squeeze_lookback)\n        self._low_count = 0\n        self._fall_count = 0\n        self._was_squeeze = False\n        self._setup_consumed = False\n        self._armed_until = None\n        self._direction = 0\n        self._exit_reason = None\n        self.order = None\n        self.is_squeeze = False\n        self.is_expansion = False\n        self.is_continuation = False\n        self.is_contraction = False\n        self.latest = None\n        self.history = []\n        self.order_events = []\n\n    def _observe(self):\n        \"\"\"Update signals even while an order is pending; use no future bars.\"\"\"\n        close = float(self.data.close[0])\n        middle = float(self.bands.mid[0])\n        upper = float(self.bands.top[0])\n        lower = float(self.bands.bot[0])\n        if not all((math.isfinite(x) for x in (close, middle, upper, lower))):\n            raise ValueError('Non-finite price/band: clean the input data')\n        if close <= 0 or middle <= 0:\n            raise ValueError('This strategy requires positive prices')\n        width = max(0.0, (upper - lower) / middle)\n        if len(self._widths) < self.p.squeeze_lookback:\n            self._widths.append(width)\n            return None\n        previous_width = self._widths[-1]\n        threshold = quantile(self._widths, self.p.squeeze_quantile)\n        self._low_count = self._low_count + 1 if width <= threshold else 0\n        self._fall_count = self._fall_count + 1 if width < previous_width - 1e-12 else 0\n        self.is_squeeze = self._low_count >= self.p.squeeze_bars\n        self.is_expansion = width > previous_width + 1e-12 and width >= previous_width * (1 + self.p.expansion_rate)\n        self.is_contraction = self._fall_count >= self.p.contraction_bars\n        bar = len(self)\n        armed_before_this_bar = self._armed_until is not None and bar <= self._armed_until\n        crossed_up = close > upper and self.data.close[-1] <= self.bands.top[-1]\n        crossed_down = close < lower and self.data.close[-1] >= self.bands.bot[-1]\n        signal = 0\n        if armed_before_this_bar and self.is_expansion:\n            signal = 1 if crossed_up else -1 if crossed_down else 0\n        trend_intact = self._direction * (close - middle) > 0\n        self.is_continuation = bool(trend_intact and (not self.is_contraction))\n        if not trend_intact or self.is_contraction:\n            self._direction = 0\n        if signal:\n            self._direction = signal\n            self.is_continuation = False\n            self._armed_until = None\n            self._setup_consumed = True\n        elif self.is_squeeze:\n            if not self._was_squeeze:\n                self._setup_consumed = False\n            if not self._setup_consumed:\n                self._armed_until = bar + self.p.entry_window\n        elif self._armed_until is not None and bar > self._armed_until:\n            self._armed_until = None\n        self._was_squeeze = self.is_squeeze\n        self._widths.append(width)\n        row = dict(date=self.data.datetime.datetime(0).isoformat(), close=close, middle=middle, upper=upper, lower=lower, bandwidth=width, squeeze_threshold=threshold, squeeze=self.is_squeeze, expansion=self.is_expansion, continuation=self.is_continuation, contraction=self.is_contraction, direction=self._direction, breakout_signal=signal, position=self.position.size, action='hold')\n        self.latest = row\n        if self.p.record_history:\n            self.history.append(row)\n        return row\n\n    def next(self):\n        row = self._observe()\n        if row is None:\n            return\n        if self.position:\n            side = 1 if self.position.size > 0 else -1\n            position_return = side * (row['close'] / self.position.price - 1)\n            if self.p.stop_loss is not None and position_return <= -self.p.stop_loss:\n                self._exit_reason = 'close_loss_threshold'\n            elif side * (row['close'] - row['middle']) <= 0:\n                self._exit_reason = 'middle_band_failure'\n            elif self.p.exit_on_contraction and self.is_contraction:\n                self._exit_reason = 'contraction'\n        else:\n            self._exit_reason = None\n        if self.order is not None:\n            row['action'] = 'pending'\n            return\n        if self.position:\n            if self._exit_reason:\n                self.order = self.close(exectype=bt.Order.Market)\n                row['action'] = 'exit:' + self._exit_reason\n        elif row['breakout_signal'] == 1:\n            self.order = self.buy(exectype=bt.Order.Market)\n            row['action'] = 'enter_long' if self.order is not None else 'zero_size'\n        elif row['breakout_signal'] == -1 and self.p.allow_short:\n            self.order = self.sell(exectype=bt.Order.Market)\n            row['action'] = 'enter_short' if self.order is not None else 'zero_size'\n\n    def notify_order(self, order):\n        event = dict(date=self.data.datetime.datetime(0).isoformat(), ref=order.ref, status=order.getstatusname(), size=order.executed.size, price=order.executed.price, commission=order.executed.comm)\n        self.order_events.append(event)\n        if self.p.printlog:\n            print(event)\n        if order.status in (order.Submitted, order.Accepted, order.Partial):\n            return\n        if self.order is not None and self.order.ref == order.ref:\n            self.order = None\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 6,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period": 20,
+        "devfactor": 2.0,
+        "squeeze_lookback": 120,
+        "squeeze_quantile": 0.2,
+        "squeeze_bars": 3,
+        "entry_window": 10,
+        "expansion_rate": 0.05,
+        "contraction_bars": 3,
+        "exit_on_contraction": true,
+        "stop_loss": 0.05,
+        "allow_short": false,
+        "record_history": true,
+        "printlog": false
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "fcb60f197247a2b3ee74fb94d0e30d6d69e6d386bb8ceda744e683df4753f12f",
+          "directions": "9afe1da51ff960d07ffafb020c6424d8a511446f559999d4db3eb91734876b94"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "46d11bedd30e8c217080ee186d7c7582e8192b081e9bd4297f6164a914f28b12",
+          "directions": "827a6cd25b974f69cc6444744aa776c4305830e72c80636533eb5d8242ed39bf"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "4658a03ce3e90775511d2ffe1f97748e35c957d7be7effad05d273962175a8bd",
+          "directions": "b01c86306344f798a94a96205c75eb606f7bb146236994add052b6cf512af6d7"
+        }
+      }
+    },
+    {
+      "id": "50fb3c9c5a89ea0c",
+      "title": "Hypothiq · 均线折价买入与回归清仓",
+      "entry": "Hypothiq_MeanReversion",
+      "path": "backend/src/precoded_strategies/single_asset/mean_reversion.py",
+      "sourceUrl": "https://github.com/IvanVenkov712/Hypothiq/blob/fe424b4ca9b1389631f0288f966654c2a743b632/backend/src/precoded_strategies/single_asset/mean_reversion.py",
+      "framework": "Hypothiq",
+      "license": "MIT",
+      "note": "收盘低于20日均价的95%开仓，回到均价或更高时一次清仓。采用服务端默认 FixedSize 一股，无滑点，不采用独立示例的执行参数。日线收盘判断，下一开盘市价执行。按工作台资金和费用比较，未复现上游收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "IvanVenkov712",
+      "sourceFiles": {
+        "LICENSE": "a508b04c03965ba59f6790724c0d87fbba136bbd08c8107fefda00c3a52ebf9d",
+        "backend/src/dto/backtest_request.py": "4418a3da34c667cb7bfa63e5d1780fc50f0f6bd42c201f6b032e9f787ee51748",
+        "backend/src/services/registry.py": "24fc718b0ce38c07352f01384f8971da2505871fdc9b35696e849c4a23fceb46",
+        "backend/src/services/backtest_service.py": "45f58a728e759e0f4623dc7be5e19fdacb47a5b990950a34a19d9a9027a97586"
+      },
+      "sourceSha256": "0adc9aac5c7b95f319a98dc7072a7bdb0be1f199ec24d9d38a1d4a1b6a15c0f0",
+      "fingerprint": "d2122ace25a1f43c5e7e8917e9a29f9d8a4fd8e171af4a6db8b4aa9396daff9c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/IvanVenkov712/Hypothiq/blob/fe424b4ca9b1389631f0288f966654c2a743b632/backend/src/precoded_strategies/single_asset/mean_reversion.py\n# Modified for StockLab: inline helpers and default sizing, omit launcher and logs.\n# MIT License\n\n# Copyright (c) 2026 IvanVenkov712\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport backtrader as bt\nimport backtrader.indicators as btind\nfrom collections import deque\nimport math\n\n\nclass Hypothiq_MeanReversion(bt.Strategy):\n    \"\"\"Buy below multiplier times the moving average; close at or above it.\"\"\"\n    params = dict(multiplier=0.95, period=20, movav=btind.MovingAverageSimple)\n\n    def __init__(self):\n        self.ma = self.p.movav(period=self.p.period)\n\n    def next(self):\n        if not self.position:\n            if self.data.close < self.ma * self.p.multiplier:\n                self.buy()\n        elif self.data.close >= self.ma:\n            self.close()\n\n    def start(self):\n        self.setsizer(bt.sizers.FixedSize(stake=1))\n",
+      "fills": 17,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "multiplier": 0.95,
+        "period": 20
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "d87387c05058e105b6a57d4fff79c923dda5238b6691ee2be54ce9712385f9e8",
+          "directions": "7080a87a89657321481fd0586105e9685ae7e81e6b47a98c049ebd7a94efc949"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "27f87812f0a8919394a7e1c9213a0eace96713937162a28ddd9b07f052c37cb8",
+          "directions": "b09f167c58e83e09986cfe8d2919f4ca4b08f5fb977efef352bc38b7dcb0f1f7"
+        },
+        "shock": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "70a581e9dff1bf3da146d9bdca5f50a5c64903af1ce17ebc9b3e6a641f05963f",
+          "directions": "8fe619b298682cbcbef5b36f946e10fc7722679f04273088daa12ebceb60325f"
+        }
+      }
+    }
+  ]
+}

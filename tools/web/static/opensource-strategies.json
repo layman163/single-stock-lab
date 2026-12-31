@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 501,
-    "validated": 389,
+    "total": 508,
+    "validated": 396,
     "noTrades": 60,
     "excluded": 52
   },
@@ -3768,6 +3768,18 @@
       "commit": "6c324e9ae386ea59bd230ff813cc68661c95dc40",
       "license": "MIT",
       "scope": "Yeon Lee · reviewed daily sizing and trading functions, no launcher or ensemble"
+    },
+    {
+      "repository": "https://github.com/KingOfNight/solo-quant",
+      "commit": "251cf665c49c1b21f2efa70363518411636e6710",
+      "license": "MIT",
+      "scope": "KingOfNight · reviewed daily Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/IvanVenkov712/Hypothiq",
+      "commit": "fe424b4ca9b1389631f0288f966654c2a743b632",
+      "license": "MIT",
+      "scope": "IvanVenkov712 · reviewed daily Backtrader classes and original sizing"
     }
   ],
   "chunks": [
@@ -3870,6 +3882,10 @@
     {
       "file": "opensource-strategies-025.json",
       "sha256": "7b9278786b64f4935d52721840fb384c1188d1ad7931a785b214acb2b2fb64c1"
+    },
+    {
+      "file": "opensource-strategies-026.json",
+      "sha256": "6af6a1fe8bd442bf800703ce72bca4741b833388218983fc3a4afa52f3e3b7e5"
     }
   ]
 }
