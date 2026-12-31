@@ -1,0 +1,577 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "1f131f234cb171ea",
+      "title": "SysStrat · 波动调整指数价差",
+      "entry": "SysStrat_ewmac",
+      "path": "sysstrat/strategies/ewmac.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/ewmac.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "16/64指数价差按25期波动调整，年化波动下限5%。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 97 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "4076d80abd1c431a8fc21e069ef0e96b15622f134d955601d7f491546107b3e7",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/ewmac.py": "4076d80abd1c431a8fc21e069ef0e96b15622f134d955601d7f491546107b3e7"
+      },
+      "fingerprint": "1075eaaeb2bdb82b47304e5446faf684ca6929a3411c2d75b5b71b28fe1b5c61",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/ewmac.py\n# Modified for StockLab: ewmac, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.fast=s.slowline=s.eq=c\n        s.fast+=(c-s.fast)*2/17\n        s.slowline+=(c-s.slowline)*2/65\n        s.eq+=(c-s.eq)/3\n        alpha=1/13\n\n        if not i:\n            return 0\n        r=c/C[-2]-1\n        if i==1:\n            s.avg,s.var,s.sq=r,0,1\n        else:\n            s.var=(1-alpha)*(s.var+alpha*(r-s.avg)**2)\n            s.avg+=alpha*(r-s.avg)\n            s.sq=(1-alpha)**2*s.sq+alpha**2\n        vol=(s.var/(1-s.sq))**.5 if i>1 else 0\n\n        ann=max(.05,vol*252**.5)\n        risk=c*ann/252**.5+1e-9\n        trend=(s.fast-s.slowline)/risk\n\n        return trend/2.467 if i>=64 else 0\n\n\nclass SysStrat_ewmac(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 838,
+      "rejected": 97,
+      "shortBars": 463,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 611,
+          "rejected": 90,
+          "sha256": "93f450ad60a590b614a5cb10449d1219199bcb2745edfd165786532929e9ceb6",
+          "directions": "7f03bbc0f9efb0e5aaeb332d72c22882fd49970cf9daf5d40442f1ac00f92f4d"
+        },
+        "cycle": {
+          "fills": 403,
+          "rejected": 300,
+          "sha256": "23bb27c3b07262b7df065369f7ae6d79761faccb4dd77af0be0aae7ec9f6c853",
+          "directions": "809875ee2eb6adb77a1b2755d771219e38c633ee14644f31b1cdbd2a13206c68"
+        },
+        "shock": {
+          "fills": 539,
+          "rejected": 163,
+          "sha256": "35e152be967ea314a8b36ae007fa419b765b507913ca6ae5bc535eb0f5601dc5",
+          "directions": "c351e74859c0d95f2d727f5eee58a38bc1aec7d5bf8ce848fdc55862e3755f2d"
+        }
+      }
+    },
+    {
+      "id": "b401ea9f42cb9918",
+      "title": "SysStrat · 趋势加速度",
+      "entry": "SysStrat_acceleration",
+      "path": "sysstrat/strategies/acceleration.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/acceleration.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "波动调整后的16/64指数价差相对16日前的变化，预热80日。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 57 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "107aacfe2692228ded8c8c2653eaa89b46807d122cafa002a347243b0844574a",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/acceleration.py": "107aacfe2692228ded8c8c2653eaa89b46807d122cafa002a347243b0844574a"
+      },
+      "fingerprint": "9e58eadcc9b7ce165612095740cb0e9803a414291458e0ac1a295b6d5f7fbb8b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/acceleration.py\n# Modified for StockLab: acceleration, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.fast=s.slowline=s.eq=c\n        s.fast+=(c-s.fast)*2/17\n        s.slowline+=(c-s.slowline)*2/65\n        s.eq+=(c-s.eq)/3\n        alpha=1/13\n\n        if not i:\n            return 0\n        r=c/C[-2]-1\n        if i==1:\n            s.avg,s.var,s.sq=r,0,1\n        else:\n            s.var=(1-alpha)*(s.var+alpha*(r-s.avg)**2)\n            s.avg+=alpha*(r-s.avg)\n            s.sq=(1-alpha)**2*s.sq+alpha**2\n        vol=(s.var/(1-s.sq))**.5 if i>1 else 0\n\n        ann=max(.05,vol*252**.5)\n        risk=c*ann/252**.5+1e-9\n        trend=(s.fast-s.slowline)/risk\n\n        s.vols.append(trend)\n        return (trend-s.vols[-17])/1.4379 if i>=80 else 0\n\n\nclass SysStrat_acceleration(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 861,
+      "rejected": 57,
+      "shortBars": 468,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 669,
+          "rejected": 15,
+          "sha256": "3a655416e4fa4d7c1d2546f5f49d6e018a6519cbae289b17aee4f9577b46321c",
+          "directions": "cd10903e394fd44783b4083240e569193f2f017d66a20a5e4246201141b77cbb"
+        },
+        "cycle": {
+          "fills": 323,
+          "rejected": 363,
+          "sha256": "69f5a5ea061f985b7fc8dbfd6a9d095aeaa8d21681bb7f85ff8ec22ed00920af",
+          "directions": "04c6afdc2127578d73b58f8e1453678f75faa9d868e3c4cf244cfacf9e4cbf5b"
+        },
+        "shock": {
+          "fills": 415,
+          "rejected": 272,
+          "sha256": "3ec0d7ab546fa185c7616e5d3b46910935e69a218109ae23622bf4037bcb4979",
+          "directions": "6a1619c52553c95778da188942bbfb6329866aa5ece3ede9561905234e190289"
+        }
+      }
+    },
+    {
+      "id": "71f70039a82f4f3d",
+      "title": "SysStrat · 顺势回归与波动分位",
+      "entry": "SysStrat_mean_reversion",
+      "path": "sysstrat/strategies/mean_reversion.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/mean_reversion.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "5期均衡偏离需与趋势同向，结合相对波动的扩展分位调节。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 377 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "10de5844bb90576b1e9c22284d56aa5b059c7743fe60257c5c9e54baa9536918",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/mean_reversion.py": "10de5844bb90576b1e9c22284d56aa5b059c7743fe60257c5c9e54baa9536918"
+      },
+      "fingerprint": "13e4237e5c3c5a0c8ba9c5114d8c824a0ddc99e83886204dfc847f86e4779bae",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/mean_reversion.py\n# Modified for StockLab: mean_reversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.fast=s.slowline=s.eq=c\n        s.fast+=(c-s.fast)*2/17\n        s.slowline+=(c-s.slowline)*2/65\n        s.eq+=(c-s.eq)/3\n        alpha=1/13\n\n        if not i:\n            return 0\n        r=c/C[-2]-1\n        if i==1:\n            s.avg,s.var,s.sq=r,0,1\n        else:\n            s.var=(1-alpha)*(s.var+alpha*(r-s.avg)**2)\n            s.avg+=alpha*(r-s.avg)\n            s.sq=(1-alpha)**2*s.sq+alpha**2\n        vol=(s.var/(1-s.sq))**.5 if i>1 else 0\n\n        ann=max(.05,vol*252**.5)\n        risk=c*ann/252**.5+1e-9\n        trend=(s.fast-s.slowline)/risk\n\n        if i==1:\n            s.ranks=[1,1]\n            s.mult=.5\n        else:\n            s.vols.append(ann)\n            window=s.vols[-2560:]\n            ratio=ann/(sum(window)/len(window))\n            s.ranks.append(ratio)\n            q=sum(1 for x in s.ranks if x<=ratio)/len(s.ranks)\n            s.mult+=(2-1.5*q-s.mult)*2/11\n        adj=(s.eq-c)/risk\n        return adj*s.mult/.6425 if i>=64 and adj*trend>0 else 0\n\n\nclass SysStrat_mean_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 233,
+      "rejected": 377,
+      "shortBars": 458,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 227,
+          "rejected": 77,
+          "sha256": "c4c8fe987246d7924406e06dcc88671bc3cb4ca2fa1c79563cb5dd783e894d58",
+          "directions": "3e9cd0708055123492d873e0eb61c380b0696d7e4885f9994dcdc98335b625fa"
+        },
+        "cycle": {
+          "fills": 250,
+          "rejected": 377,
+          "sha256": "d986bf4b9ec05f6151d6b4bbc184c3ab75f028b6d62baa1bd86d16337594c103",
+          "directions": "f2018a0a56b4a9175385911b6c94f406f7680a1a7dee8d1969886ea9e3f013d7"
+        },
+        "shock": {
+          "fills": 328,
+          "rejected": 65,
+          "sha256": "bc98d0056498d56097e3f6dbfbe0a62e976b5546ed401b5f2e16f4285ca839aa",
+          "directions": "463741ea7b77c69b97aa7bd172b2bc05df8fb9d286b06fb43f355b3ca7219840"
+        }
+      }
+    },
+    {
+      "id": "2379e904d4edd5e0",
+      "title": "SysStrat · 跳月风险调整动量",
+      "entry": "SysStrat_time_series_momentum",
+      "path": "sysstrat/strategies/time_series_momentum.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/time_series_momentum.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "21日前相对252日前价格涨幅按63期指数波动与231日跨度调整。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 302 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "249933dd01b6bf0f9df8e944d2cb100ffa65b35581c9fd6745782c06dbdcf0e1",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/time_series_momentum.py": "249933dd01b6bf0f9df8e944d2cb100ffa65b35581c9fd6745782c06dbdcf0e1"
+      },
+      "fingerprint": "752032b70111ad554d39a88ae1516dc46d250a491da9aedd1c017b3b3b62fa4e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/time_series_momentum.py\n# Modified for StockLab: time_series_momentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        alpha=1/32\n\n        if not i:\n            return 0\n        r=c/C[-2]-1\n        if i==1:\n            s.avg,s.var,s.sq=r,0,1\n        else:\n            s.var=(1-alpha)*(s.var+alpha*(r-s.avg)**2)\n            s.avg+=alpha*(r-s.avg)\n            s.sq=(1-alpha)**2*s.sq+alpha**2\n        vol=(s.var/(1-s.sq))**.5 if i>1 else 0\n\n        return (C[-22]/C[-253]-1)/(vol*231**.5+1e-9) if i>=252 else 0\n\n\nclass SysStrat_time_series_momentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 446,
+      "rejected": 302,
+      "shortBars": 301,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 511,
+          "rejected": 3,
+          "sha256": "6b17173fb616a5f500ffa957034ab37f1d3dcd31f5c286cac0b335aaba2dc4d7",
+          "directions": "9979ae121a5fdde271c990803a2643d2b26ec984ab9399fda7f02463edc67afd"
+        },
+        "cycle": {
+          "fills": 513,
+          "rejected": 0,
+          "sha256": "acaa530323cfed1c57b664b8b6e6f891b9cb9be59872825497284c3b89c6cc94",
+          "directions": "ad3dd19e26a0abe8d515228a711624156ae8f51557350ae5ae2f386df976f8cf"
+        },
+        "shock": {
+          "fills": 513,
+          "rejected": 0,
+          "sha256": "67aaca1e7ffd40db92dc5ac7170fefe2dd9cf0aad703aff0777d2fa29be8625a",
+          "directions": "0f72679130355d155f67c13ac8842f1490431f9d50637efff65b532b1e08e4e1"
+        }
+      }
+    },
+    {
+      "id": "6b472c7d037a814a",
+      "title": "SysStrat · 连续逆向带宽仓位",
+      "entry": "SysStrat_bollinger",
+      "path": "sysstrat/strategies/bollinger.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/bollinger.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "40日偏离均值的样本标准分取负再除以二，连续调整。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 414 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "339a6b10ba558ac65275430c8fe8f965e568ac099c2c2974ae8b65d608ad49d0",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/bollinger.py": "339a6b10ba558ac65275430c8fe8f965e568ac099c2c2974ae8b65d608ad49d0"
+      },
+      "fingerprint": "7e3682d8182c459c8495bdaabe5f6acbd8155bc584354293050509506d838062",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/bollinger.py\n# Modified for StockLab: bollinger, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<40:\n            return 0\n        a=sum(C[-40:])/40\n        sd=(sum((x-a)**2 for x in C[-40:])/39)**.5\n        return (a-c)/sd/2 if sd else 0\n\n\nclass SysStrat_bollinger(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 550,
+      "rejected": 414,
+      "shortBars": 699,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 336,
+          "rejected": 391,
+          "sha256": "16cc246cac170c7e84f059776017735d13f35df2ebdf397ddc67881e858fb3d1",
+          "directions": "84c94bfccde85df39c284970187aeea5f7684893bfdd9752e8d1549f4dc3d8d7"
+        },
+        "cycle": {
+          "fills": 673,
+          "rejected": 54,
+          "sha256": "4c0c9a7a5e8a883a2081d5c729aa809b85ee7c525bce83fc33e1c4d87f1a4b95",
+          "directions": "554105de908a21d5c6bb4be95985fe50b6364098ab225bffb9a532b74ecaf659"
+        },
+        "shock": {
+          "fills": 627,
+          "rejected": 97,
+          "sha256": "0bde2017b169cc49aef8ab10734b7cf2ecfe97e5502919c058f37372448c2a99",
+          "directions": "b226a044739cf4cfd44f135244302ea38501e7af0f1683e234e78c8616035aa2"
+        }
+      }
+    },
+    {
+      "id": "0397b1efb3109408",
+      "title": "SysStrat · 平滑区间突破强度",
+      "entry": "SysStrat_breakout",
+      "path": "sysstrat/strategies/breakout.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/breakout.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "40日通道相对位置经10期指数平滑，按11.665折算。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 42 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "69ac01d1d564c1464e6a753a1a091cba4432974d5f8ab1a2cea2864884ef9fab",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/breakout.py": "69ac01d1d564c1464e6a753a1a091cba4432974d5f8ab1a2cea2864884ef9fab"
+      },
+      "fingerprint": "f6a737dfb85108eb55fb95695e28058cf527807bc9914cd5e5e6a091d0a7e2de",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/breakout.py\n# Modified for StockLab: breakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        hi=max(C[-40:])\n        lo=min(C[-40:])\n        if not i:\n            s.w=0\n        if hi>lo:\n            x=40*(c-(hi+lo)/2)/(hi-lo)\n            s.flow=(s.w*s.flow+2*x/11)/(s.w+2/11) if s.valid else x\n            s.valid=True\n            s.w=1\n        s.w*=9/11\n        return s.flow/11.665 if i>=40 else 0\n\n\nclass SysStrat_breakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 917,
+      "rejected": 42,
+      "shortBars": 481,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 654,
+          "rejected": 68,
+          "sha256": "4c5b9a51598139b10901137762c56a92f6ba27d40ffab9ea94e90568176fae75",
+          "directions": "dbff69b312c1ca6b3ec2032102a7a04c46fb34bfc48823f75b9c6b8b48b0d40f"
+        },
+        "cycle": {
+          "fills": 436,
+          "rejected": 290,
+          "sha256": "c77295d806d973085ecacf531fa164924b0cfe8cef00e5ca8b52d3ecb2301e78",
+          "directions": "df3f4ae1c954fe9f7860da2ef1c40197f5a2e3f91211190c3643f8ee9c6b8805"
+        },
+        "shock": {
+          "fills": 503,
+          "rejected": 224,
+          "sha256": "b40427a4b1405bc871a1045b4ed9a90c4bbcbd57a63bfcfcd3b96db1cd913641",
+          "directions": "dd6dfd5381af924343b9f7f5a6178b6136dfec7819dae6a9b7c6663455822b36"
+        }
+      }
+    },
+    {
+      "id": "051a85c93546735a",
+      "title": "SysStrat · 双向通道与退场线",
+      "entry": "SysStrat_donchian",
+      "path": "sysstrat/strategies/donchian.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/donchian.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "突破前55日收盘区间直接反手，前20日反向突破退场。自第二根起使用可见历史。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 51 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "e9c3d719fbf0ba39e234abd7cf1dc02ea9f00192210968405f9862526b0beb12",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/donchian.py": "e9c3d719fbf0ba39e234abd7cf1dc02ea9f00192210968405f9862526b0beb12"
+      },
+      "fingerprint": "21a951e6470ac5e9feed8a2f530b4a03ff9e2f6406c344828689b2e515a7bb0d",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/donchian.py\n# Modified for StockLab: donchian, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i:\n            if s.side<=0 and c>max(C[-56:-1]):\n                s.side=1\n            elif s.side>=0 and c<min(C[-56:-1]):\n                s.side=-1\n            elif (s.side>0 and c<min(C[-21:-1])) or (s.side<0 and c>max(C[-21:-1])):\n                s.side=0\n        return s.side\n\n\nclass SysStrat_donchian(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 747,
+      "rejected": 51,
+      "shortBars": 379,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 450,
+          "rejected": 168,
+          "sha256": "86ea7900afa92467e81474e74a78cc67bb3963e835e88bd47eb39f35fee392ff",
+          "directions": "93dfc2b146800f30d9a432b7ea687c7fa6045f53dca591d51f983e82959310e9"
+        },
+        "cycle": {
+          "fills": 232,
+          "rejected": 130,
+          "sha256": "06a00dbf207eaad3201b994d32c796b62b8b2a51970bb1fce96b61e5cbaae9bc",
+          "directions": "d64e3615bbbc60f0e14f70c32c9f832f7e884d105f900960c2b3e37540de4c73"
+        },
+        "shock": {
+          "fills": 294,
+          "rejected": 106,
+          "sha256": "3ff84c43a14593c0207ed241525c7ffcffafc91adccbe2513d64e756157c7eac",
+          "directions": "b43388fa2f308e92895f78e157673ebf7ec8908054fff8e7851ba5767b6433da"
+        }
+      }
+    },
+    {
+      "id": "b795f98320c36019",
+      "title": "SysStrat · 标准化价差累积趋势",
+      "entry": "SysStrat_normalised_trend",
+      "path": "sysstrat/strategies/normalised_trend.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/normalised_trend.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "价差按25日样本标准差归一化后累积，再求16/64指数价差。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 147 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "48b50d39e9b6d63106cee48fd65749fa2f782d2edcbae0b186f461da89f4249f",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/normalised_trend.py": "48b50d39e9b6d63106cee48fd65749fa2f782d2edcbae0b186f461da89f4249f"
+      },
+      "fingerprint": "cc2081bd5cb622d0d435ec201528cf1eabc4c40097a9554dfaa88a42c94d69f7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/normalised_trend.py\n# Modified for StockLab: normalised_trend, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i:\n            s.vols.append(c-C[-2])\n            z=s.vols[-25:]\n            if i>=2:\n                a=sum(z)/len(z)\n                sd=(sum((x-a)**2 for x in z)/(len(z)-1))**.5\n                if sd:\n                    s.flow+=z[-1]/sd*100\n        s.up+=(s.flow-s.up)*2/17\n        s.down+=(s.flow-s.down)*2/65\n        return (s.up-s.down)/293.779 if i>=64 else 0\n\n\nclass SysStrat_normalised_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 790,
+      "rejected": 147,
+      "shortBars": 438,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 596,
+          "rejected": 105,
+          "sha256": "9786b51811058d00916db9cd861c30b0f0b00a9e5c166494099bcf8e5463e6a0",
+          "directions": "509a246cab36586dfbcbf428fddc7c39d8bd4b2cb06ae7091613ba15d0fd4c67"
+        },
+        "cycle": {
+          "fills": 374,
+          "rejected": 329,
+          "sha256": "12d55a0db50e4250b2f09c12f85857c921faba39862fd020b9d7039fc9d29a66",
+          "directions": "14b5e0f6eb84136e550817a57c5852c0b19f417ee4c68a6226a203e827179131"
+        },
+        "shock": {
+          "fills": 653,
+          "rejected": 41,
+          "sha256": "367de79a44752685265f696b435fdccb68bdf5e1458d85cdc93d8717082ce171",
+          "directions": "44adc624a69dd6451f87efd216c4f0d4357a612e0be827c9584c9d2b58d25a97"
+        }
+      }
+    },
+    {
+      "id": "e6490c9a2de6089f",
+      "title": "SysStrat · 短期强弱连续反向",
+      "entry": "SysStrat_rsi",
+      "path": "sysstrat/strategies/rsi.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/rsi.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "两日指数强弱值相对50反向定仓，偏离40对应一倍。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 509 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "4affb63fed307d678cfcb2a89ea83f6c0c2f571afa76d5407fb8546c00419b95",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/rsi.py": "4affb63fed307d678cfcb2a89ea83f6c0c2f571afa76d5407fb8546c00419b95"
+      },
+      "fingerprint": "12432d724a63b2bac85061e58a631677f90dc5b041d69ee22f72be03955a6212",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/rsi.py\n# Modified for StockLab: rsi, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            return 0\n        d=c-C[-2]\n        s.up=max(d,0) if i==1 else (s.up+max(d,0))/2\n        s.down=max(-d,0) if i==1 else (s.down+max(-d,0))/2\n        rs=s.up/(s.down+1e-9)\n        return (100/(1+rs)-50)/40\n\n\nclass SysStrat_rsi(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 482,
+      "rejected": 509,
+      "shortBars": 948,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 471,
+          "rejected": 292,
+          "sha256": "2e086138aaee242776c4952d70f80b08349a3901390c54337f2ae48ecd8b2b1d",
+          "directions": "eb171ad3a094014c80791ce3e114c2d3fbc861dcde04a0282c6b5f1f55a96224"
+        },
+        "cycle": {
+          "fills": 350,
+          "rejected": 414,
+          "sha256": "de84245fc9c1c689b7b196645f806391548824c86f5f1365da9479aba1161304",
+          "directions": "2954c8a7d82ce6b22913ba6ceb6871ecc1b1038c09b094aa6d98a90dae6f7fe3"
+        },
+        "shock": {
+          "fills": 540,
+          "rejected": 226,
+          "sha256": "ce3e7fd1d6bcdb845d41c10771f03014e775197fa5bdc04c2e05bbb9713005c4",
+          "directions": "7d8baa0ab39827fd281d8b9a61b71cfcf2c56b796fa3194dc1d62ec1d1502e77"
+        }
+      }
+    },
+    {
+      "id": "a051098fa9c20436",
+      "title": "SysStrat · 百分比柱差风险归一",
+      "entry": "SysStrat_macd",
+      "path": "sysstrat/strategies/macd.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/macd.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "12/26指数差除收盘价，减9期信号线，再除100期样本标准差。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。 合成回测中出现 413 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "0143b454158146a7798f3453b0cf7e2d290c7a12c5aaee963cbe91707811d94e",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/macd.py": "0143b454158146a7798f3453b0cf7e2d290c7a12c5aaee963cbe91707811d94e"
+      },
+      "fingerprint": "4176029b8f65e83e0e6b7b4901247dc91b67f45f488506237fdb2c5baecd7db9",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/macd.py\n# Modified for StockLab: macd, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.up=s.down=c\n        s.up+=(c-s.up)*2/13\n        s.down+=(c-s.down)*2/27\n        pct=(s.up-s.down)/c\n        s.flow+=(pct-s.flow)/5\n        raw=pct-s.flow\n        s.vols.append(raw)\n        z=s.vols[-100:]\n        if i<26:\n            return 0\n        a=sum(z)/len(z)\n        sd=(sum((x-a)**2 for x in z)/(len(z)-1))**.5\n        return raw/sd if sd else (2 if raw>0 else -2 if raw<0 else 0)\n\n\nclass SysStrat_macd(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 564,
+      "rejected": 413,
+      "shortBars": 744,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 706,
+          "rejected": 33,
+          "sha256": "eb5dfe389c593bfc2f1e79b87e0d94fa0be7e10d6a3b567c3683cbe3d5078bce",
+          "directions": "e4112e5e8707cb3c11aab5c3e290ae253c08d3c939226548b654412919085c8f"
+        },
+        "cycle": {
+          "fills": 714,
+          "rejected": 26,
+          "sha256": "2f304b81dbb3ce1a8d5bf4d29ae843dbf6a714222ba7b029c6097a7efee86c58",
+          "directions": "d8436bab9d4bad53558f9637055e1e443512c88e5653a560c7f620a3eb073f24"
+        },
+        "shock": {
+          "fills": 686,
+          "rejected": 54,
+          "sha256": "0f046e86c43dfa760ba5322468d38b0c726742811282a032fedafc1f131ed70a",
+          "directions": "79763bcde1c40abd086f090bc1dfd3d24c1a2f921b56b6a2e56f54f6a567f0fe"
+        }
+      }
+    },
+    {
+      "id": "4f717331bd921a40",
+      "title": "SysStrat · 负偏度平滑配置",
+      "entry": "SysStrat_skew",
+      "path": "sysstrat/strategies/skew.py",
+      "sourceUrl": "https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/skew.py",
+      "framework": "SysStrat",
+      "license": "MIT",
+      "note": "60日收益样本偏度取负，经15期指数平滑。 原版默认按初始资金和信号乘积除以收盘价取最近整股，允许正负两倍敞口。原版收盘计价，默认无成本。标准回放次开成交、每边0.05%，可能拒单，不复现原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "SoulDancer27",
+      "sourceSha256": "55b148da1a863b8d506228cf63ded85d1193837c7b79e078e6ab267d7126249e",
+      "sourceFiles": {
+        "LICENSE": "094302d17d0201604f4d5b6c927ca9fe4f841224a2a03cbe5020d402a027cba3",
+        "sysstrat/core/asset.py": "9682b09f0db4d21d61fd760e566b870ce9eaa7f5f9afa6e80e99cc2a39aee4af",
+        "sysstrat/core/capital.py": "9695d98c784bb7453d6021cf9f72f37c7002d1fd27810110dd918da8f11b797e",
+        "sysstrat/core/models.py": "b7c413d125d4c115903bb47a5e7f5c400910e906669def98eb1fada92d49b50d",
+        "sysstrat/core/sizers.py": "3f03c9910c92fe10e850f3dca3f7d228e6ab3ca8516bb3a7cc34ee28d8cd50d6",
+        "sysstrat/strategies/base.py": "f479a597e3b8b7de7b94017366deeb4b9b27acf97e6749d1e9e0f8c3de8b6049",
+        "sysstrat/strategies/transforms.py": "315c7b439d98dca5dd589997ab7e750097545ac13f26ddacc788dfd9c27e021c",
+        "sysstrat/engine/vectorized.py": "a8bbaa31aea09785295642bb33ee9f7ca0428f9bb384ead23985da5c1a2655dd",
+        "sysstrat/strategies/skew.py": "55b148da1a863b8d506228cf63ded85d1193837c7b79e078e6ab267d7126249e"
+      },
+      "fingerprint": "1e93c9e4924d06848d793b299dedcba0c92185e00bb0add0ad4b8a1e0f2a0cc1",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/SoulDancer27/sysstrat/blob/4ee60b96dde5f6c100d57903980f69c5dbf6182e/sysstrat/strategies/skew.py\n# Modified for StockLab: skew, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 SoulDancer27\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i:\n            s.vols.append(c/C[-2]-1)\n        if i<60:\n            return 0\n        z=s.vols[-60:]\n        a=sum(z)/60\n        sd=(sum((x-a)**2 for x in z)/59)**.5\n        raw=-60/(59*58)*sum(((x-a)/sd)**3 for x in z) if sd else 0\n        s.flow=raw if i==60 else s.flow+(raw-s.flow)/8\n        return s.flow/.4095\n\n\nclass SysStrat_skew(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.base=self.broker.getvalue()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        target=round(self.base*max(-2,min(2,w))/c)\n        self.order_target_size(target=target)\n",
+      "fills": 935,
+      "rejected": 0,
+      "shortBars": 495,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 438,
+          "rejected": 266,
+          "sha256": "75cf6176e618067d07f16d8539287941786f7c9489805a9488ad489677f73ee6",
+          "directions": "d8d2ad63ac819e6c9bd8402655b42e61b15d4d257aa1d48f84000dc02256ac87"
+        },
+        "cycle": {
+          "fills": 703,
+          "rejected": 0,
+          "sha256": "a50e8ab6b6d50287edd83da6a20d4a023be67599924d7e8f248b9667fe3bd88f",
+          "directions": "e97b3d8c22b107898eef50159e8611bfbb9319714e7fb22049e524a2e97df237"
+        },
+        "shock": {
+          "fills": 650,
+          "rejected": 56,
+          "sha256": "b4331c001059bec72ccd7fa6b8b7f1d8c7435270b37bc6f45d0b787886519286",
+          "directions": "ff5757ed214c73c3fe22b866a1eca4a7c2e0143bd86327654dee8d75cc600b2d"
+        }
+      }
+    }
+  ]
+}

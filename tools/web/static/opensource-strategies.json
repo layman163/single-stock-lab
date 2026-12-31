@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 575,
-    "validated": 456,
+    "total": 586,
+    "validated": 467,
     "noTrades": 67,
     "excluded": 52
   },
@@ -3924,6 +3924,12 @@
       "commit": "3f5c11358e542fb216d20da1b8e618db9031e6d9",
       "license": "MIT",
       "scope": "Sean Caso · QuantTools daily signals"
+    },
+    {
+      "repository": "https://github.com/SoulDancer27/sysstrat",
+      "commit": "4ee60b96dde5f6c100d57903980f69c5dbf6182e",
+      "license": "MIT",
+      "scope": "SoulDancer27 · SysStrat daily signals"
     }
   ],
   "chunks": [
@@ -4070,6 +4076,10 @@
     {
       "file": "opensource-strategies-036.json",
       "sha256": "0cb7d9da18d8eb3646be917486c3674f008e72a28258af866e4a6a99549af85c"
+    },
+    {
+      "file": "opensource-strategies-037.json",
+      "sha256": "ccf5f8101431f5885fa8b860496a198af15aaeec9e5e6cea11a8e33485a219b9"
     }
   ]
 }
