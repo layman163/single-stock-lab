@@ -1,8 +1,39 @@
 """Offline regression checks without importing upstream Python or the application."""
 
+import hashlib
+import json
+import math
+import random
 import unittest
+from datetime import date, timedelta
 
 from tools import research_market_cost as model
+
+
+# Mirror the rounded prices from verify_causal_ports.market without web imports.
+def daily_bars(mode, size):
+    rng = random.Random(83218)
+    day = date(2018, 1, 1)
+    price = 100
+    bars = []
+    for i in range(size):
+        while day.weekday() >= 5:
+            day += timedelta(days=1)
+        drift = {
+            "trend": (0.006 if i % 180 < 90 else -0.006),
+            "cycle": 0.016 * math.cos(i / 6),
+            "shock": (-0.17 if i % 89 == 19 else 0.15 if i % 89 == 40 else 0),
+        }[mode]
+        op = price * math.exp(rng.gauss(0, 0.004))
+        price = op * math.exp(drift + rng.gauss(0, 0.014))
+        high = max(op, price) * (1 + rng.uniform(0.001, 0.015))
+        low = min(op, price) * (1 - rng.uniform(0.001, 0.015))
+        volume = rng.randint(10000, 90000) * (10 if i % 19 == 0 else 1)
+        bars.append(
+            [day.isoformat(), *(round(v, 5) for v in (op, high, low, price)), float(volume)]
+        )
+        day += timedelta(days=1)
+    return bars
 
 
 class ResearchCostTests(unittest.TestCase):
@@ -48,14 +79,11 @@ class ResearchCostTests(unittest.TestCase):
             model.MAGIC.fill(-1, 100, bars[0], 100000, 0)
 
     def test_upstream_daily_totals(self):
-        import csv
-        import io
-        import sys
-        from unittest.mock import patch
-
-        with patch.object(sys, "path", sys.path.copy()):
-            from tools.verify_causal_ports import market
-
+        hashes = {
+            "trend": "c020ec97a09bf6f942ba4467f529d5ef1ae54239e010d73a5fa26514352a3d6f",
+            "cycle": "a985d7fe9c67b493daf22841b07bd405574625e29641d5b2e29e44882cbe6dbd",
+            "shock": "b046a6961f7713dfe3c8bb191968924daf1fa499f87a7aaa48b51b1c8f09ee45",
+        }
         # Frozen upstream outcomes from the isolated Linux CLI. CI only replays the port.
         expected = {
             ("trend", "donchian"): (13, 0, 602.987488, 339218.432524),
@@ -75,11 +103,9 @@ class ResearchCostTests(unittest.TestCase):
             ("shock", "quant_resonance"): (2, 3, 112.45654, 114046.933994),
         }
         for (mode, key), (fills, margin, fees, equity) in expected.items():
-            rows = csv.DictReader(io.StringIO(market(mode, 768)["prices"]))
-            bars = [
-                [r["Date"], *(float(r[x]) for x in ("Open", "High", "Low", "Close", "Volume"))]
-                for r in rows
-            ]
+            bars = daily_bars(mode, 768)
+            raw = json.dumps(bars, separators=(",", ":")).encode()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), hashes[mode])
             with self.subTest(key=key, mode=mode):
                 trace = model.replay(key, bars)
                 self.assertEqual(sum(x[3] == "Completed" for x in trace), fills)
