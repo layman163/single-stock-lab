@@ -334,8 +334,16 @@ return int(x>.02)-int(x<-.02)
 }
 
 
-def records(owner, root):
-    repo, commit, license_hash, author, license_id, framework = PROJECTS[owner]
+def records(
+    owner,
+    root,
+    *,
+    projects=PROJECTS,
+    rules=RULES,
+    disclosures=DISCLOSURES,
+    numpy_rules=("LinearRegressionChannel",),
+):
+    repo, commit, license_hash, author, license_id, framework = projects[owner]
 
     def blob(path):
         return read(root, commit, path)
@@ -346,7 +354,7 @@ def records(owner, root):
         or digest(blob("LICENSE")) != license_hash
     ):
         raise ValueError("Wrong source revision or license")
-    for name, (source_owner, path, title, note, step) in RULES.items():
+    for name, (source_owner, path, title, note, step) in rules.items():
         if source_owner != owner:
             continue
         raw = blob(path)
@@ -359,11 +367,11 @@ def records(owner, root):
             key,
             framework + " · " + title,
             license_id,
-            RISK + note + DISCLOSURES.get(name, ""),
+            RISK + note + disclosures.get(name, ""),
             framework,
         )
         logic = signal(name, step)
-        if name == "LinearRegressionChannel":
+        if name in numpy_rules:
             logic = "import numpy as np\n" + logic
         notice = indent(blob("LICENSE").decode().strip(), "# ")
         row.update(
