@@ -250,6 +250,7 @@ class WatchBoard {
         <div><span>K 线收盘时间</span><b>${j.last_end?esc(j.last_end.slice(5)):'—'}</b></div>
         <div><span>下次检查 · ${this.zone(j)}</span><b>${this.dt(j,j.check_at)}</b></div></div>
       ${j.error?'<p class="watch-warn">'+esc(j.error)+'</p>':''}
+      ${j.gap?'<p class="watch-warn">'+esc(j.gap)+'</p>':''}
       ${j.waiting.length?'<p class="watch-warn">历史不足，等待更多行情 · '+esc(j.waiting.map(k=>j.names[k]).join('、'))+'</p>':''}
       <div class="watch-foot"><details ${expanded?'open':''}><summary>任务详情</summary><p>上次检查 · ${this.dt(j,j.last_check)} · ${this.zone(j)}时间</p>
         ${detail}${j.notes.map(t=>'<p>'+esc(t)+'</p>').join('')}</details>

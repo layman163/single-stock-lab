@@ -55,6 +55,8 @@ const rules = {
   band:['布林带','#ab8432','均值回归'],
   pullback:['趋势回调','#34a2a1','均值回归'],
   supertrend:['超级趋势','#dc6251','趋势跟踪'],
+  chandelier:['突破与吊灯退出','#aa4563','动量突破'],
+  kama:['KAMA 自适应均线','#365ac3','趋势跟踪'],
   adx:['ADX 趋势','#405b97','趋势跟踪'],
   stochastic:['随机指标','#965abf','均值回归'],
   cci:['CCI 顺势指标','#c07138','均值回归'],
@@ -62,6 +64,7 @@ const rules = {
   cmf:['蔡金资金流 CMF','#127798','量价分析']
 };
 const scenarioNotes = {
+  sip:'单边费率 0.05% · 收盘 15 分 5 秒后，取首个可用开盘价。同步对比无延迟结果。',
   base:'单边费率 0.05% · 次日开盘成交',cost:'单边费率 0.25% · 次日开盘成交',lag:'单边费率 0.05% · 额外延迟一个交易日',
   div:'单边费率 0.05% · 现金股息折减 30%',cash:'单边费率 0.05% · 已到账现金年息 3%',combined:'单边费率 0.25% · 额外延迟一个交易日 · 股息折减 30%'
 };
@@ -198,6 +201,11 @@ function ruleSteps(id,p,minute,member=false){
       '收盘价升到短期均线或以上，或跌到长期均线或以下'));
     case 'supertrend':return technical(p.period+1,signals(
       '收盘价超过上方参考线，转为看涨后就持股','看涨后，收盘价跌破下方参考线'));
+    case 'chandelier':return technical(Math.max(p.entry+1,p.period),signals(
+      `收盘价超过此前 ${p.entry} 根的最高价，且没有跌破退出线`,
+      `收盘价低于最近 ${p.period} 根的最高价减去 ${p.multiplier} 倍平均真实波幅（ATR）`));
+    case 'kama':return technical(p.period+1,signals(
+      '收盘价高于考夫曼自适应均线（KAMA）','收盘价等于或低于 KAMA'));
     case 'adx':return technical(2*p.period,signals(
       `${p.period} 期 ADX 至少为 ${p.threshold}，且上涨力量（+DI）大于下跌力量（−DI）`,
       `ADX 低于 ${p.threshold}，或上涨力量不再强于下跌力量`));
@@ -318,7 +326,12 @@ $('ruleList').onclick=e=>{
   displayRules();dirty();
 };
 $('mixDesk').onclick=$('mixLibrary').onclick=$('mixWatch').onclick=()=>editor.compose();
+let sessionFeed=null;
 function scenarioNote(){
+  const sipAllowed=intraday()&&$('exchange').textContent==='美股'&&
+    (localSettings?profile.feed:sessionFeed)==='sip';
+  $('sipScenario').hidden=!sipAllowed;
+  if(!sipAllowed&&$('scenario').value==='sip')$('scenario').value='base';
   const desc=scenarioNotes[$('scenario').value];
   $('scenarioNote').textContent=intraday()?desc.replace('次日开盘','下一根 K 线开盘').replace('一个交易日','一根 K 线'):desc;
 }
@@ -365,6 +378,7 @@ function inputCurrency(){
   $('offlineDaily').disabled=randomTicker();
   if(randomTicker())$('offlineDaily').checked=false;
   $('exchange').textContent=!text?'':randomTicker()?'随机日线':({USD:'美股',CNY:'A 股',HKD:'港股'})[unit];
+  scenarioNote();
   document.querySelector('.money span:first-child').textContent=moneySymbol[unit];
   document.querySelector('.money span:last-child').textContent=unit;
   all('[data-symbol]').forEach(b=>b.classList.toggle('active',b.dataset.symbol===text));
@@ -513,6 +527,10 @@ function indicatorText(id,p){
       return '长均线看大方向，短均线看最近几根。RSI 越低，说明近期下跌的力量越强。';
     case 'supertrend':
       return `参考线会跟着价格移动。用 ${p.period} 期平均真实波幅（ATR）乘 ${p.multiplier} 来算距离。波幅越大，参考线通常离价格越远。`;
+    case 'chandelier':
+      return `突破看之前的最高价。吊灯退出线把刚收盘的这根也算进去，使用 ${p.period} 期 ATR 衡量包括跳空在内的波动。若两条条件同时成立，优先退出。`;
+    case 'kama':
+      return `用最近 ${p.period} 次涨跌的净变化幅度除以各次涨跌幅度之和。价格越朝一个方向走，均线反应越快。快慢平滑周期分别为 ${p.fast} 和 ${p.slow}。`;
     case 'adx':
       return 'ADX 只衡量趋势有多强。要看趋势向上还是向下，还要比较 +DI 和 −DI。';
     case 'stochastic':
@@ -631,6 +649,19 @@ function lesson(id,p){
       ['下方参考线 99，收盘 99','只是碰到，继续持有'],
       ['下方参考线仍是 99，收盘 98','跌破，卖出']
     ],'两条参考线会移动。盘中碰线、收盘又回去不会触发切换。即使发出卖出信号，也不保证能按线上的价格卖掉。');
+    case 'chandelier':{
+      const line=110-2*p.multiplier;
+      return tip('收盘突破前高时买入，随后用近期高点和波动幅度决定何时退出。',[
+        [`前 ${p.entry} 根最高价 100，收盘 101，退出线在收盘价下方`,'突破，买入'],
+        [`后来最近 ${p.period} 根最高价 110，ATR 为 2`,`退出线为 110 减 ${p.multiplier} × 2，即 ${readableNumber(line)}`],
+        [`这根收在 ${readableNumber(line-0.1)}`,'低于退出线，卖出']
+      ],'高点移出窗口或波动放大时，退出线也会下降。只在收盘后判断，无法保证按退出线的价格成交。');
+    }
+    case 'kama':return tip('根据价格移动的方向性调节均线的反应速度。收盘价高于均线时持有。',[
+      [`最近 ${p.period} 次涨跌合计上涨 4，绝对变化之和为 10`,'效率比为 0.4'],
+      ['假设更新后 KAMA 为 100，收盘 102','高于均线，买入'],
+      ['后来收盘 101，KAMA 也为 101','等于均线，卖出']
+    ],'用最初一段的简单均线作为起点。连续横盘时效率比为零，均线仍按慢速平滑。反复穿越均线可能导致频繁交易。');
     case 'adx':return tip('上涨方向占优，而且趋势足够强，两个条件同时满足才买。',[
       [`ADX 为 ${p.threshold}，+DI 为 18，−DI 为 26`,'下跌力量更大，不买'],
       [`ADX 为 ${p.threshold}，+DI 为 26，−DI 为 18`,'上涨占优，买入'],
@@ -836,7 +867,8 @@ function showUsage(id){
   $('strategyNote').textContent=plans.length>1?
     [...new Set(plans.map(({key,p})=>lesson(key,p).note))].join(' '):tips.note;
   const delayed=['lag','combined'].includes($('scenario').value);
-  const execution=delayed?'再等一根，到第 2 根 K 线开盘时模拟成交':'在下一根 K 线开盘时模拟成交';
+  const execution=$('scenario').value==='sip'?'等 15 分 5 秒，再取首个实际可用的 K 线开盘价':
+    delayed?'再等一根，到第 2 根 K 线开盘时模拟成交':'在下一根 K 线开盘时模拟成交';
   const directional=combo?config.method!=='weighted':editor.combination.directional.includes(plans[0].key);
   const position=directional?(combo?'买入时以满仓为目标，卖出时清仓。':'空仓时尽量用可用现金买整股。重复买入信号不加仓，卖出时全部卖掉。'):'';
   const mix=combo?'各条规则不单独买卖。等每条规则都有足够数据后，组合才开始交易。没有新信号时，沿用上次的判断。':'';
@@ -1127,8 +1159,11 @@ const fillCols=[
 ];
 const minuteFills=[fillCols[0],['signal','信号 K 线'],['day','成交时间'],...fillCols.slice(2)];
 function cols(){
-  if(table==='summary')return summaryCols;
-  const fills=resultIntraday()?minuteFills:fillCols;
+  const delayed=data?.meta.scenario==='sip';
+  if(table==='summary')return delayed?
+    [...summaryCols.slice(0,3),['next_open_ret','无延迟收益'],['delay_effect','延迟影响（百分点）'],...summaryCols.slice(3)]:summaryCols;
+  const fills=delayed?[...minuteFills.slice(0,2),['available','SIP 可见时间'],...minuteFills.slice(2)]:
+    resultIntraday()?minuteFills:fillCols;
   if(!Object.keys(data.meta.combination_status||{}).length)return fills;
   const fields=resultIntraday()?fills:[fills[0],['signal','信号日期'],...fills.slice(1)];
   return [...fields,['basis','组合信号依据']];
@@ -1308,7 +1343,8 @@ function rowData(){
 function cellText(k,x){
   if(x==null)return '—';
   if(k==='rule')return label(x);
-  if(['ret','cagr','dd'].includes(k))return pct(x);
+  if(k==='delay_effect')return (x>0?'+':'')+(100*x).toFixed(2);
+  if(['ret','cagr','dd','next_open_ret'].includes(k))return pct(x);
   if(k==='price')return resultMark()+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6});
   if(['terminal_base','fee','net'].includes(k))return (x<0?'-':'')+resultMark()+decimal.format(Math.abs(x));
   if(k==='sr')return x.toFixed(2);
@@ -1320,7 +1356,7 @@ function tableCell(k,v) {
   if(k==='basis')return `<td class="mix-basis">${v||'—'}</td>`;
   if(k==='rule')return `<td title="${describe(v)}">${dot(v)}${text}${v==='hold'&&table==='summary'?'<span class="tag">基准</span>':''}</td>`;
   let cls='';
-  if(['ret','cagr','dd'].includes(k))cls=v>0?'positive':v<0?'negative':'';
+  if(['ret','cagr','dd','delay_effect','next_open_ret'].includes(k))cls=v>0?'positive':v<0?'negative':'';
   if(k==='side')cls=v==='买入'?'positive':'negative';
   return `<td class="${cls}">${text}</td>`;
 }
@@ -1385,7 +1421,8 @@ $('downloadTable').onclick=()=>{
   const lines=rows.map(r=>columns.map(([k])=>{
     if(k==='rule')return label(r[k])+' ('+r[k]+')';
     if(r[k]==null)return '';
-    if(['ret','cagr','dd'].includes(k))return (100*r[k]).toFixed(4)+'%';
+    if(k==='delay_effect')return (100*r[k]).toFixed(4);
+    if(['ret','cagr','dd','next_open_ret'].includes(k))return (100*r[k]).toFixed(4)+'%';
     return r[k];
   }));
   if(table==='summary'){
@@ -1453,6 +1490,7 @@ function displayResult(){
   $('export').disabled=false;
   const files=[['report.zip','全部回测文件','ZIP'],['daily.csv',minute?'逐根 K 线账本':'每日账本','CSV'],['fills.csv','原始成交记录','CSV'],['cycles.csv','持仓周期明细','CSV'],['summary.json','汇总与参数','JSON']];
   if(minute)files.splice(1,0,['bars.csv','K 线行情与预热数据','CSV']);
+  if(m.scenario==='sip')files.splice(1,0,['execution.csv','信号可见与可成交时刻','CSV']);
   if(data.chart?.volumes)files.splice(1,0,['market.csv','区间市场数据','CSV']);
   if(reports.length)files.splice(1,0,['decisions.csv','组合决策与成员仓位','CSV']);
   if(minute&&hasMarket(m.strategy_params,'bars')&&m.benchmark)files.splice(2,0,['benchmark.csv','同周期基准序列','CSV']);
@@ -1517,6 +1555,7 @@ function alpacaNotice(text='',error=false){
 }
 function renderAlpaca(info) {
   profile=info;
+  scenarioNote();
   const state=info.state, feed=info.feed?.toUpperCase();
   const issue=state==='error';
   $('alpacaButton').dataset.state=state;
@@ -1648,6 +1687,7 @@ async function init(){
       $('alpacaRemember').closest('label').hidden=true;
     }
     if(!localSettings&&info.historical_feed){
+      sessionFeed=info.historical_feed;
       $('status').dataset.label='Alpaca · '+info.historical_feed.toUpperCase()+' 历史';
       $('status').title='美股历史日线权限已验证，实际数据来源见回测结果。';
       status(true);
@@ -1694,6 +1734,11 @@ async function init(){
     }
     editor=new StrategyEditor(info,params);
     setSource(params.get('source')==='demo'?'demo':'ticker');
+    const needsSIP=params.get('scenario')==='sip';
+    if(needsSIP&&!$('sipScenario').hidden){
+      $('scenario').value='sip';
+      scenarioNote();
+    }
     if(info.monitoring===false){
       $('watchTab').title='监控由原工作台运行';
     }else watchUI=new WatchBoard();
@@ -1705,6 +1750,9 @@ async function init(){
     else if(['#library','#combos','#python','#opensource'].includes(location.hash)){
       $('loading').textContent='选好策略和行情后，点击「运行回测」查看结果';
       library(true,location.hash==='#combos'?'我的组合':location.hash==='#python'?pythonCategory:location.hash==='#opensource'?openSourceCategory:'');
+    }else if(needsSIP&&$('sipScenario').hidden){
+      error('此链接需要 Alpaca SIP 美股分时行情。请检查连接和周期，或选择其他情景后运行。');
+      $('loading').textContent='尚未运行 SIP 延迟回测';
     }else await run(true);
     if(location.hash==='#alpaca')openAlpaca();
     else if(params.get('view')==='market'&&marketSets.has('market')){

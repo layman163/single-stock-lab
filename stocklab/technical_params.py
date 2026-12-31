@@ -59,10 +59,21 @@ SCHEMA = {
         "period": field("资金流量窗口", 20),
         "threshold": field("双向阈值", 5, 0, 99, "%"),
     },
+    "chandelier": {
+        "entry": field("突破回看周期", 20),
+        "period": field("高点与 ATR 周期", 22),
+        "multiplier": field("退出波幅倍数", 3, 0.1, 10, "倍", 0.1),
+    },
+    "kama": {
+        "period": field("效率比周期", 10),
+        "fast": field("快速平滑周期", 2),
+        "slow": field("慢速平滑周期", 30),
+    },
 }
 
 PARAMETER_ORDER = {
     "cross": ("fast", "slow"),
+    "kama": ("fast", "slow"),
     "macd": ("fast", "slow"),
     **{name: ("buy", "sell") for name in ("rsi", "stochastic", "cci", "mfi")},
     "pullback": ("short", "long"),

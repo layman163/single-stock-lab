@@ -83,8 +83,8 @@ class CombinationTests(unittest.TestCase):
 
     def test_catalog_members_have_valid_contracts(self):
         self.assertEqual(set(SCHEMA), set(COMBINATION["members"]))
-        self.assertEqual(len(SCHEMA), 24)
-        self.assertEqual(len(DIRECTIONAL), 16)
+        self.assertEqual(len(SCHEMA), 26)
+        self.assertEqual(len(DIRECTIONAL), 18)
         for name in SCHEMA:
             other = "adx" if name != "adx" else "macd"
             p = params(config("weighted", name, other))

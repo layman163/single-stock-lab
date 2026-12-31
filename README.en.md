@@ -12,7 +12,7 @@ For [phone access on a trusted LAN](docs/local-web.md#手机访问), use the sep
 
 Run `python -m pip install -e ".[web]"` in a dedicated Python 3.11+ environment, then `python -I tools/web/server.py`. Open [127.0.0.1:8765](http://127.0.0.1:8765/). On macOS, the two launchers in the checkout root set up the local environment for you.
 
-The Chinese-language dashboard adds online quotes, intraday comparisons, per-strategy settings, and local simulated trade alerts. The dashboard includes 24 rules in 20 groups. [Saved combinations](docs/web-strategies.md) support unanimous, any-member, threshold and weighted decisions. It never places orders. The CLI remains usable offline. See the [local setup and data guide](docs/local-web.md) for provider coverage, credential storage, and monitoring limitations.
+The Chinese-language dashboard adds online quotes, intraday comparisons, per-strategy settings, and local simulated trade alerts. The dashboard includes 26 rules in 22 groups, including KAMA and an ATR-based breakout exit. [Saved combinations](docs/web-strategies.md) support unanimous, any-member, threshold and weighted decisions. It never places orders. The CLI remains usable offline. See the [local setup and data guide](docs/local-web.md) for provider coverage, credential storage, and monitoring limitations.
 
 After starting the dashboard, open the [synthetic candlestick example](http://127.0.0.1:8765/?source=demo&view=signals&rules=ma200,macd,rsi,band,cmf) to compare synchronized bar-close signals. The selected range controls pairwise correlation. The app bundles ECharts and simple-statistics locally. Install `.[web,research]` to enable TA-Lib for seven technical rules in web backtests. Alerts continue to use the built-in calculations.
 

@@ -43,9 +43,92 @@
     const { slot, rule, params, reference } = row;
     const combo = slot.includes(".") ? meta.strategy_params[slot.split(".")[0]] : null;
     const short = { macd: "MACD", rsi: "RSI", cci: "CCI", mfi: "MFI", cmf: "CMF",
-      ma200: "MA" + params.period, adx: "ADX" }[rule] || memberName(rule, params);
+      ma200: "MA" + params.period, adx: "ADX", chandelier: "吊灯突破", kama: "KAMA" }[rule] || memberName(rule, params);
     const name = short + (reference ? " 参考" : combo ? " · " + combo.name : "");
     return { ...row, name, detail: describeParams(rule, params, !!meta.minutes) };
+  }
+
+  // Step through the combination's real close-time targets. The indicator
+  // matrix above may include references or omit a hidden row, so it cannot
+  // serve as the input for counting votes.
+  function combinationReplay(result, state, on, seek) {
+    const mixes = result.chart.combinations || {};
+    const ids = Object.keys(mixes), select = $("replayCombo");
+    $("comboReplay").hidden = !ids.length;
+    if (!ids.length) return () => "";
+    const config = result.meta.strategy_params;
+    select.replaceChildren(...ids.map(id => new Option(config[id].name, id)));
+    if (ids.includes(state.combo)) select.value = state.combo;
+    let cursor, plan, changes, actual, decisions, last, prev, next, members, total;
+    const percent = bp => bp == null ? "预热中" : Number((bp / 100).toFixed(2)) + "%";
+    const buttons = [$("replayPrev"), $("replayNext")];
+    // First transition strictly after the current bar.
+    function after(array, i) {
+      let left = 0, right = array.length;
+      while (left < right) {
+        const mid = (left + right) >>> 1;
+        if (array[mid][0] <= i) left = mid + 1;
+        else right = mid;
+      }
+      return left;
+    }
+    function load() {
+      state.combo = select.value;
+      plan = config[state.combo];
+      ({changes, actual} = mixes[state.combo]);
+      decisions = changes.filter(row => row[3]);
+      total = plan.members.reduce((sum, m) => sum + (m.weight || 0), 0);
+      last = null;
+      members = plan.members.map(m => {
+        const chip = document.createElement("span");
+        chip.title = describeParams(m.rule, m.params, !!result.meta.minutes);
+        return chip;
+      });
+      $("replayMembers").replaceChildren(...members);
+    }
+    function show(i) {
+      cursor = i;
+      const current = changes[after(changes, i) - 1];
+      if (!current) return "";
+      const [start, target, levels, changed] = current;
+      const count = after(decisions, i);
+      prev = decisions[count - (decisions[count-1]?.[0] === i ? 2 : 1)]?.[0];
+      next = decisions[count]?.[0];
+      buttons[0].disabled = prev == null;
+      buttons[1].disabled = next == null;
+      $("replayDate").textContent = result.dates[i];
+      $("replayTarget").textContent = percent(target);
+      $("replayActual").textContent = percent(actual[i]);
+      if (last !== current) {
+        last = current;
+        const votes = levels.filter(x => x > 0).length;
+        const gate = plan.threshold ?? (plan.method === "all" ? members.length : 1);
+        $("replayState").textContent = target == null ?
+          levels.filter(x => x != null).length + "/" + members.length + " 就绪" :
+          total ? "加权仓位" : votes + "/" + members.length + " 票持有 · 至少 " + gate + " 票";
+        members.forEach((chip, j) => {
+          const m = plan.members[j], level = levels[j];
+          const value = level == null ? "预热中" : total ?
+            "贡献 " + percent(level * m.weight / total) : level ? "持有" : "空仓";
+          chip.textContent = memberName(m.rule, m.params) + " · " + value;
+          chip.dataset.position = level == null ? "pending" : level ? "long" : "flat";
+        });
+      }
+      const at = changed && i === start;
+      const timing = result.meta.scenario === "sip" ? "按 SIP 可见时间排队" :
+        result.meta.assumptions.extra_delay ? "额外推迟一根 K 线" : "最早在下一根开盘执行";
+      const detail = target == null ? "成员尚未全部就绪，等待信号。" :
+        at && i === result.dates.length - 1 ? "本根目标变化，区间结束，尚无下一根可供成交。" :
+        at ? "本根收盘目标变化，" + timing + "。" :
+        count ? "沿用 " + result.dates[decisions[count-1][0]] + " 的目标。" : "尚未触发建仓。";
+      $("replayReason").textContent = detail + "实际仓位按该根收盘市值计算。";
+      return plan.name + "，目标 " + percent(target) + "，实际 " + percent(actual[i]);
+    }
+    on(select, "change", () => { load(); show(cursor); });
+    on(buttons[0], "click", () => { if (prev != null) seek(prev); });
+    on(buttons[1], "click", () => { if (next != null) seek(next); });
+    load();
+    return show;
   }
 
   window.drawSignalChart = (result, state, unit, zone) => {
@@ -75,6 +158,14 @@
     const chart = echarts.init(root);
     const range = () => [state.first, state.last];
     const countFor = button => Number(button.dataset.bars) || lastCount;
+    const showCombination = combinationReplay(result, state, on, i => {
+      if (i < state.first || i > state.last) {
+        const span = state.last - state.first;
+        const startValue = Math.max(0, Math.min(end - span, i - Math.floor(span / 2)));
+        chart.dispatchAction({type: "dataZoom", dataZoomId: "window", startValue, endValue: startValue + span});
+      }
+      binding.point(i);
+    });
 
     function readBar(i) {
       const [open, close, low, high] = candles[i];
@@ -111,6 +202,7 @@
       });
       $("barVotes").firstElementChild.textContent = buy + " 买";
       $("barVotes").lastElementChild.textContent = sell + " 卖";
+      readout.push(showCombination(i));
       return readout.filter(Boolean).join("，");
     }
 

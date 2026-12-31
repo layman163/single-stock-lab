@@ -172,6 +172,7 @@ function render(data){
   $("reportMeta").hidden=false;
   const p=data.plan, providers=Object.entries(data.provenance).map(([s,r])=>s+"："+r.provider).join("；");
   $("reportMeta").textContent=(p.source==="demo"?"合成演示（非真实行情） · ":"真实日线 · ")+p.symbols.length+" 只股票 · "+p.start+" 至 "+p.end+" · 留出自 "+p.split+" · "+providers;
+  if(data.methodology?.version)$("reportMeta").textContent+=" · 评分 v"+data.methodology.version;
   $("scorePanel").hidden=false;$("matrixPanel").hidden=false;$("windowFilter").replaceChildren();
   for(const [id,title,start,end] of p.periods)$("windowFilter").append(new Option(title+" · "+start+" – "+end,id));
   if(!data.summaries.some(s=>s.engine===selectedEngine()))$("engineFilter").value=data.summaries[0]?.engine||"native";
@@ -185,11 +186,23 @@ function renderScores(){
   let rank=0;
   for(const s of rows){
     const tr=el("tr"), title=el("td",s.title);
-    const status=s.eligible?"第 "+(++rank)+" 名":s.not_run?"不排名 · "+s.not_run+" 项未运行":s.errors?"不排名 · "+s.errors+" 项失败":s.insolvent?"不排名 · 权益非正":s.prefix_failures?"不排名 · 前缀检查异常":"不排名 · 样本/成交不足";
+    const status=s.eligible?"第 "+(++rank)+" 名":
+      report.cancelled?"不排名 · 任务已停止":
+      s.not_run?"不排名 · "+s.not_run+" 项未运行":
+      s.invalid_baselines?"不排名 · "+s.invalid_baselines+" 项基准无效":
+      s.errors?"不排名 · "+s.errors+" 项失败":
+      s.insolvent?"不排名 · 权益非正":
+      s.prefix_failures?"不排名 · 前缀检查异常":"不排名 · 样本/成交不足";
     title.append(el("small",status));if(s.prefix_checks)title.append(el("small","前缀一致 "+(s.prefix_checks-s.prefix_failures)+"/"+s.prefix_checks));tr.append(title);
     td(tr,num(s.score),"eval-score");td(tr,pp(s.median_excess),sign(s.median_excess));td(tr,pp(s.worst_excess),sign(s.worst_excess));
     td(tr,pct(s.median_dd));td(tr,pct(s.win_rate));td(tr,pp(s.holdout_excess),sign(s.holdout_excess));td(tr,pp(s.rolling_excess),sign(s.rolling_excess));td(tr,pp(s.cost_delta),sign(s.cost_delta));td(tr,pp(s.delay_delta),sign(s.delay_delta));
-    td(tr,(s.base_completed-s.no_fill)+"/"+s.base_completed+" 基础有成交");body.append(tr);
+    const sample=s.reliability_sample;
+    if(sample){
+      const coverage=el("td",(sample.completed-sample.no_fill)+"/"+sample.completed+" 分段有成交");
+      coverage.append(el("small","基础拒单 "+sample.rejected+" 笔"));
+      tr.append(coverage);
+    }else td(tr,(s.base_completed-s.no_fill)+"/"+s.base_completed+" 基础有成交");
+    body.append(tr);
     if(s.dimensions){
       const line=el("div",undefined,"dim-line");line.append(el("strong",s.title));
       for(const [id,name] of Object.entries(dims))line.append(el("span",name+" "+num(s.dimensions[id])+" · "+report.weights[id]+"%","dim-chip"));

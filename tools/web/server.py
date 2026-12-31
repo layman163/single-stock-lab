@@ -153,8 +153,17 @@ def settings(body):
     if type(capital) is not int or not 1 <= capital <= 1_000_000_000:
         raise Invalid("初始本金须为 1 到 1,000,000,000 之间的整数。")
     scenario = body.get("scenario", "base")
-    if not isinstance(scenario, str) or scenario not in SCENARIOS:
+    if not isinstance(scenario, str) or scenario not in (*SCENARIOS, "sip"):
         raise Invalid("请选择有效的交易情景。")
+    if scenario == "sip":
+        if body.get("timeframe", "1Day") == "1Day" or not isinstance(body.get("ticker"), str):
+            raise Invalid("SIP 延迟情景只支持美股分时行情。")
+        try:
+            _, currency = marketdata.normalize(body["ticker"])
+        except marketdata.QuoteError as exc:
+            raise Invalid(str(exc)) from exc
+        if currency != "USD":
+            raise Invalid("SIP 延迟情景只支持美股分时行情。")
     try:
         rules = strategy_params.select_rules(body.get("rules", strategy_params.DEFAULT_RULES))
         params = strategy_params.resolve(body, rules)
@@ -217,19 +226,24 @@ def read_result(folder, run_id):
                 )
             )
     combinations.annotate_fills(folder, fills)
+    if meta["scenario"] == "sip":
+        with (folder / "execution.csv").open(encoding="utf-8-sig", newline="") as stream:
+            arrivals = {row["bar_start"]: row["sip_available"] for row in csv.DictReader(stream)}
+        for fill in fills:
+            fill["available"] = arrivals[fill["signal"]]
     fills.sort(key=lambda row: row["day"])
     return dict(meta=meta, dates=dates, curves=curves, id=run_id, fills=fills)
 
 
 def run(body, *, library=None):
+    config = settings(body)
     if body.get("offline") and (
         library is None or not body.get("ticker") or body.get("timeframe", "1Day") != "1Day"
-        or marketdata.daily_benchmark(body)
+        or marketdata.daily_benchmark(dict(body, strategy_params=config["strategy_params"]))
     ):
         raise Invalid("本地快照仅支持单只股票日线，请取消需要基准的策略。")
     # Validate before fetching quotes. Publish a complete report atomically.
     quote = None
-    config = settings(body)
     timeframe = body.get("timeframe", "1Day")
     minute_mode = timeframe != "1Day"
     body = dict(body, strategy_params=config["strategy_params"])
@@ -403,7 +417,7 @@ class Handler(BaseHTTPRequestHandler):
         if folder.is_symlink() or not folder.is_dir():
             raise FileNotFoundError
         files = {key: folder / key for key in REPORTS}
-        for extra in ("bars.csv", "benchmark.csv", "cycles.csv", "decisions.csv", *sorted(market_view.FILES)):
+        for extra in ("bars.csv", "benchmark.csv", "cycles.csv", "decisions.csv", "execution.csv", *sorted(market_view.FILES)):
             if (folder / extra).is_file():
                 files[extra] = folder / extra
         if any(path.is_symlink() or not path.is_file() for path in files.values()):

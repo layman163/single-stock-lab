@@ -49,7 +49,7 @@ class CloseAboveAverage(bt.Strategy):
 
 在工作台选择日线，打开「策略库」，在一条技术规则下点击「用 Python 改写」。也可在编辑器中打开「工作台信号」，选择「复制引用代码」或「生成可回测策略」。用后一种方式时，可以直接在参数面板中改动指标周期和目标仓位。
 
-- 支持双均线、均线、MACD、通道突破、RSI、布林带、趋势回调、超级趋势、ADX、随机指标、CCI、MFI 和 CMF。
+- 支持双均线、均线、MACD、通道突破、RSI、布林带、趋势回调、超级趋势、ADX、随机指标、CCI、MFI、CMF、KAMA 自适应均线和突破与吊灯退出。
 - 从策略库中点击「用 Python 改写」会带入工作台日线参数。模板默认首次启用买入信号时按 90% 目标仓位建仓，出现退出信号时全部平仓，仓位和交易条件均可修改。工作台的额外成交延迟、股息和现金利息设置不随模板转移。
 - 在自己的策略中使用 `from stocklab.btkit import LabSignal`。例如，在 `__init__` 中写 `self.rsi = LabSignal(self.data, rule="rsi", period=11, buy=33, sell=66)`。在 `next` 中读取 `self.rsi[0]`，返回 1 表示持股信号，−1 表示退出，0 表示保持仓位。这个值是经过阈值判断的信号。要读取 RSI 原始数值可用 `bt.ind.RSI_Safe`。
 - [信号实现](../stocklab/technical.py)和[参数约束](../stocklab/technical_params.py)由编辑器和工作台共用。工作台可能使用区间之前的数据预热，并考虑分红，比较结果前请先核对输入和撮合口径。

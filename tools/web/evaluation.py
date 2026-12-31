@@ -8,6 +8,7 @@ import secrets
 import statistics
 import tempfile
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from threading import Event, Lock, Thread
 
@@ -26,7 +27,10 @@ from stocklab.research import SCENARIOS
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 REPORTS = HERE.parents[1] / "runs" / "evaluation"
-VERSION = 1
+VERSION = 1  # The persisted schema stays readable by the existing client.
+METHOD_VERSION = "1.1"
+MIN_SESSIONS = 60
+MAX_GAP_DAYS = 14
 WEIGHTS = {"return": 25, "risk": 20, "robustness": 20, "holdout": 15, "stress": 10, "reliability": 10}
 NATIVE_NAMES = {
     "hold": "买入持有", "w50": "50% 再平衡", "w75": "75% 再平衡",
@@ -38,6 +42,10 @@ NATIVE_NAMES = {
 
 class EvaluationError(ValueError):
     pass
+
+
+class CoverageError(EvaluationError):
+    """Only generated dates and counts go in a public-facing coverage explanation."""
 
 
 def catalog():
@@ -219,12 +227,15 @@ def native_case(strategy, plan, bars, reference, scenario):
     names = ("hold", strategy["id"])
     params = strategy_params.resolve({"strategy_params": {strategy["id"]: strategy["params"]}}, names)
     labels = [b.day for b in bars]
-    if any(k == "market" for k, _ in strategy_params.leaves(params)):
+    market = next((p for k, p in strategy_params.leaves(params) if k == "market"), None)
+    ref = ()
+    if market:
+        # The evaluator starts cold in every window. Keep all index sessions
+        # inside it, including ones on which the stock may not have traded.
         ref = tuple(b for b in reference if labels[0] <= b.day <= labels[-1])
-        if not set(labels).issubset(b.day for b in ref):
-            raise EvaluationError("大盘基准缺少对应交易日。")
-    else:
-        ref = ()
+        check_reference(labels, {b.day for b in ref})
+        if market["mode"] == "bars":
+            ref = tuple((b.day, b.tr) for b in ref)
     # No entries before the minimum source history exists. Distinguish insufficient
     # warm-up from an intentional cash position; the latter is still a valid result.
     for name, p in strategy_params.leaves({strategy["id"]: params[strategy["id"]]}):
@@ -312,7 +323,12 @@ def median(rows, key):
 def summarize(rows, strategy, expected=None):
     """Absolute benchmark-relative rubric; never rank an incomplete or no-fill batch."""
     expected = len(rows) if expected is None else expected
-    valid = [r for r in rows if r["status"] == "ok"]
+    # A cash-only or nonpositive benchmark is not a valid comparator, even
+    # in a high-fee or delayed scenario. Never count it as a stress result.
+    invalid_baselines = sum(
+        "baseline" in r and not baseline_valid(r["baseline"]) for r in rows
+    )
+    valid = [r for r in rows if r["status"] == "ok" and baseline_valid(r["baseline"])]
     base = [r for r in valid if r["scenario"] == "base"]
     full = [r for r in base if r["window"] == "full"]
     holdout = [r for r in base if r["window"] == "holdout"]
@@ -320,7 +336,17 @@ def summarize(rows, strategy, expected=None):
     # count them twice for robustness. Rolling results are diagnostic, not independent samples.
     robustness = [r for r in base if r["window"] in ("research", "holdout")]
     rolling = [r for r in base if r["window"].startswith("roll")]
-    win_rate = lambda data: sum(r["excess"] > 1e-9 for r in data) / len(data) if data else None
+    # Reliability uses the same disjoint sample as robustness. The full
+    # period, rolling periods and cost replays repeat those observations.
+    sample = dict(
+        completed=len(robustness),
+        no_fill=sum(not r["metrics"]["fills"] for r in robustness),
+        rejected=sum(r["metrics"]["rejected"] for r in robustness),
+    )
+
+    def win_rate(data):
+        return sum(r["excess"] > 1e-9 for r in data) / len(data) if data else None
+
     by_key = {(r["symbol"], r["window"], r["scenario"]): r for r in valid}
     cost_delta, delay_delta = [], []
     for r in base:
@@ -340,11 +366,12 @@ def summarize(rows, strategy, expected=None):
     eligible = (expected > 0 and not errors and not not_run and full and holdout and robustness and
                 len(cost_delta) == len(full) and
                 (strategy["engine"] == "studio" or len(delay_delta) == len(full)) and
-                not insolvent and not prefix_failures and all(r["baseline"]["fills"] for r in base) and any(r["metrics"]["fills"] for r in full) and
+                not insolvent and not prefix_failures and any(r["metrics"]["fills"] for r in full) and
                 any(r["metrics"]["fills"] for r in holdout))
     out = dict(engine=strategy["engine"], id=strategy["id"], title=strategy["title"],
                expected=expected, completed=len(valid), errors=errors, not_run=not_run,
                base_completed=len(base), no_fill=no_fills, rejected=rejected,
+               reliability_sample=sample, invalid_baselines=invalid_baselines,
                insolvent=insolvent, prefix_checks=len(prefix_checks), prefix_failures=prefix_failures,
                eligible=bool(eligible), score=None, dimensions=None,
                median_excess=median(full, "excess"), worst_excess=min((r["excess"] for r in full), default=None),
@@ -365,18 +392,44 @@ def summarize(rows, strategy, expected=None):
             "robustness": clip(65 * out["win_rate"] + 0.35 * clip(50 + 100 * min(r["excess"] for r in robustness))),
             "holdout": clip(0.5 * clip(50 + 100 * out["holdout_excess"]) + 50 * out["holdout_win_rate"]),
             "stress": clip(100 + 200 * min(0, out["cost_delta"], out["delay_delta"] or 0)),
-            "reliability": clip(100 * (1 - no_fills / len(base)) - min(30, rejected)),
+            "reliability": clip(
+                100 * (1 - sample["no_fill"] / sample["completed"]) - min(30, sample["rejected"])
+            ),
         }
         out["dimensions"] = scores
         out["score"] = round(sum(scores[k] * weight / 100 for k, weight in WEIGHTS.items()), 2)
     return out
 
 
+def baseline_valid(baseline):
+    return baseline["fills"] > 0 and not baseline.get("insolvent", False)
+
+
 def check_window(tape, start, end):
-    # A truncated stock history is not silently treated as the requested period.
-    if (len(tape) < 60 or (date.fromisoformat(tape[0].day) - date.fromisoformat(start)).days > 14
-            or (date.fromisoformat(end) - date.fromisoformat(tape[-1].day)).days > 14):
-        raise EvaluationError("区间行情不完整或不足 60 个交易日。")
+    """Guard against large silent gaps without guessing which days were holidays."""
+    if len(tape) < MIN_SESSIONS:
+        raise CoverageError(f"{start} 至 {end} 仅有 {len(tape)} 根日线，少于 {MIN_SESSIONS} 根。")
+    dates = [date.fromisoformat(b.day) for b in tape]
+    left = (dates[0] - date.fromisoformat(start)).days
+    right = (date.fromisoformat(end) - dates[-1]).days
+    if max(left, right) > MAX_GAP_DAYS:
+        raise CoverageError(
+            f"申请区间 {start} 至 {end}，实际仅覆盖 {dates[0]} 至 {dates[-1]}，边界相差超过 {MAX_GAP_DAYS} 天。"
+        )
+    # Count calendar days strictly *between* observed closes. A long halt
+    # may be legitimate, but is still too little evidence for this comparison.
+    for a, b in pairwise(dates):
+        absent = (b - a).days - 1
+        if absent > MAX_GAP_DAYS:
+            raise CoverageError(
+                f"{a} 与 {b} 之间连续 {absent} 个自然日没有日线，样本不足。请核对休市、停牌或行情覆盖。"
+            )
+
+
+def check_reference(labels, reference_days):
+    missing = next((day for day in labels if day not in reference_days), None)
+    if missing:
+        raise CoverageError(f"大盘基准缺少个股交易日 {missing} 的行情，无法对齐。")
 
 
 def requires_reference(plan):
@@ -405,7 +458,15 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
         except Exception:
             data_error = "行情读取失败，请检查数据源。"
         for window, title, start, end in plan["periods"]:
+            if cancel.is_set():
+                break
             tape = tuple(b for b in bars if start <= b.day <= end) if not data_error else ()
+            window_error = data_error
+            if not window_error:
+                try:
+                    check_window(tape, start, end)
+                except CoverageError as exc:
+                    window_error = str(exc)
             for strategy in plan["strategies"]:
                 scenarios = ("base", "cost", "lag") if strategy["engine"] == "native" else ("base", "cost")
                 for scenario in scenarios:
@@ -414,12 +475,14 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                     row = dict(symbol=symbol, window=window, window_title=title, start=start, end=end,
                                engine=strategy["engine"], id=strategy["id"], scenario=scenario)
                     try:
-                        if data_error:
-                            raise EvaluationError(data_error)
-                        check_window(tape, start, end)
+                        if window_error:
+                            raise EvaluationError(window_error)
                         row.update(actual_start=tape[0].day, actual_end=tape[-1].day, sessions=len(tape))
                         m, b = (native_case(strategy, plan, tape, ref, scenario) if strategy["engine"] == "native"
                                 else studio_case(strategy, plan, prices, tape, scenario, execute=execute, audit=window == "full" and scenario == "base"))
+                        if not baseline_valid(b):
+                            row["baseline"] = b
+                            raise EvaluationError("买入持有基准未成交或权益非正，请检查初始资金、价格和交易成本。")
                         row.update(status="ok", metrics=m, baseline=b,
                                    excess=m["ret"]-b["ret"], dd_gain=m["dd"]-b["dd"],
                                    **{k: m[k] for k in ("ret", "dd", "sharpe", "turnover", "downside")})
@@ -442,8 +505,13 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                                                           for s in plan["strategies"]]},
                 provenance=provenance, rows=rows, summaries=summaries, weights=WEIGHTS,
                 cancelled=cancel.is_set(), expected=total, completed=len(rows),
-                methodology={"version": VERSION, "capital_reset": True, "min_sessions": 60,
-                             "max_endpoint_gap_days": 14, "fee_bp": {"base": 5, "cost": 25, "lag": 5},
+                methodology={"version": METHOD_VERSION, "capital_reset": True,
+                             "coverage": {"min_sessions": MIN_SESSIONS,
+                                          "max_endpoint_gap_days": MAX_GAP_DAYS,
+                                          "max_interior_unobserved_days": MAX_GAP_DAYS,
+                                          "benchmark_fill_required": "each scenario"},
+                             "min_sessions": MIN_SESSIONS, "max_endpoint_gap_days": MAX_GAP_DAYS,
+                             "fee_bp": {"base": 5, "cost": 25, "lag": 5},
                              "delay_sessions": {"base": 0, "cost": 0, "lag": 1},
                              "engine_comparison": "within engine only",
                              "score_anchors": {"return": "clip(50 + 100 * median_full_excess)",
@@ -451,7 +519,7 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                                                "robustness": "clip(65 * win_rate + .35 * clip(50 + 100 * worst_excess)); research and holdout only",
                                                "holdout": "clip(.5 * clip(50 + 100 * median_holdout_excess) + 50 * holdout_win_rate)",
                                                "stress": "clip(100 + 200 * min(0, median_cost_delta, median_lag_delta))",
-                                               "reliability": "clip(100 * (1 - base_no_fill_rate) - min(30, rejected))"},
+                                               "reliability": "clip(100 * (1 - no_fill_rate) - min(30, rejected)), research and holdout base only"},
                              "limits": ["No evidence of future profitability", "Studio prefix consistency is diagnostic, not proof of absence of lookahead",
                                         "Rolling windows overlap and are diagnostic", "Native and Studio differ in accounting and sizing",
                                         "Holdout is chronological, not guaranteed unseen"]})

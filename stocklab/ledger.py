@@ -146,8 +146,12 @@ class Ledger:
                 credit += payment
         return credit
 
-    def size(self, state, prior, b):
-        """The previous close caps new shares. Opening prices may only reduce them."""
+    def size(self, state, prior, b, *, sizing_equity=None):
+        """The last known close caps new shares. Opening prices may only reduce them.
+
+        A delayed quote caller must also value the existing shares at that
+        known close when sizing a target. The actual marked path stays intact.
+        """
         if state == 0:
             return 0
         before = self.path[-1]
@@ -166,7 +170,8 @@ class Ledger:
                 return 0
             cap = afford(before.cash, prior.close, self.bp) * b.split
         else:
-            ideal = Decimal(before.equity) * Decimal(str(state)) / (100 * Decimal(str(prior.close)))
+            equity = before.equity if sizing_equity is None else sizing_equity
+            ideal = Decimal(equity) * Decimal(str(state)) / (100 * Decimal(str(prior.close)))
             diff = int(ideal.quantize(Decimal(1), rounding=ROUND_HALF_UP)) - before.shares
             if diff <= 0:
                 return diff * b.split

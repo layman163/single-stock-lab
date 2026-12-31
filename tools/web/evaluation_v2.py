@@ -5,7 +5,7 @@ from datetime import date
 from itertools import pairwise
 from statistics import mean, median, pstdev
 
-VERSION = "2.0"
+VERSION = "2.1"
 WEIGHTS = {
     "annual": 20,
     "risk": 20,
@@ -94,6 +94,7 @@ def score(report):
                 "annual": "clip(50 + 200 * median_full_annual_excess)",
             },
             "limits": report["methodology"]["limits"],
+            "coverage": report["methodology"]["coverage"],
             "annual_days": 365.2425,
             "return_sessions": 252,
             "benchmark": "same-engine hold",

@@ -19,6 +19,8 @@ RULES = {
     "cci": (20, dict(period=20, buy=-100, sell=0)),
     "mfi": (15, dict(period=14, buy=20, sell=80)),
     "cmf": (20, dict(period=20, threshold=5)),
+    "chandelier": (22, dict(entry=20, period=22, multiplier=3)),
+    "kama": (11, dict(period=10, fast=2, slow=30)),
 }
 
 
@@ -101,6 +103,34 @@ class ExtraSignalsTests(unittest.TestCase):
         self.assertEqual(signals(tape, "supertrend", p)[2], -1)
         split = bar(5)._replace(split=2, tr=10.000000000001)
         self.assertEqual(signals([bar(10), bar(10), split], "supertrend", p), [0, 0, -1])
+
+    def test_chandelier_uses_previous_high_and_current_exit_with_exit_priority(self):
+        p = dict(entry=2, period=2, multiplier=1)
+        tape = [bar(10), bar(10, high=12), bar(11), bar(13), bar(14), bar(10)]
+        # At 11 the previous high is still 12. A close-only channel would enter.
+        self.assertEqual(signals(tape, "chandelier", p), [0, 0, 0, 1, 1, -1])
+        # A large current high makes the exit and breakout conditions overlap.
+        # TR of 10, Wilder ATR of 5, and a current high of 20 imply a stop of 15.
+        first = [bar(10), bar(10)]
+        self.assertEqual(signals(first + [bar(12, high=20)], "chandelier", p)[-1], -1)
+        self.assertEqual(signals(first + [bar(15, high=20)], "chandelier", p)[-1], 1)
+        # A gap down is included in ATR, not mistaken for a zero-range flat bar.
+        self.assertEqual(signals(first + [bar(8)], "chandelier", dict(p, multiplier=2))[-1], 0)
+        self.assertEqual(needed("chandelier", dict(p, entry=8)), 9)
+        self.assertEqual(needed("chandelier", dict(p, period=10)), 10)
+
+    def test_kama_initial_average_and_efficiency_change_direction(self):
+        p = dict(period=2, fast=2, slow=5)
+        # Initial SMA is 10. With two rising changes ER is 1, so the next
+        # value is 10 + 4/9 * 3. The next close of 11.2 is below that value.
+        tape = [bar(x) for x in (9, 11, 13, 11.2)]
+        self.assertEqual(signals(tape, "kama", p), [0, 0, 1, -1])
+        self.assertEqual(signals(tape, "kama", dict(p, fast=3)), [0, 0, 1, 1])
+        # A round trip from 11 to 9 and back has ER 0, smoothing by 1/9
+        # instead of 4/9. The close of 10.2 remains above the moving average.
+        tape = [bar(x) for x in (11, 9, 11, 10.2)]
+        self.assertEqual(signals(tape, "kama", p), [0, 0, 1, 1])
+        self.assertEqual(signals(tape, "kama", dict(p, slow=3)), [0, 0, 1, -1])
 
     def test_adx_two_stages_and_direction(self):
         tape = [bar(x) for x in [10, 11, 12, 13, 12, 11, 12, 13]]

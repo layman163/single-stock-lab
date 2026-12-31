@@ -20,6 +20,8 @@ from stocklab.ledger import Ledger, afford, combine, quote as cost
 from stocklab.market import Bar, read_market
 from stocklab.research import SCENARIOS, summarize
 import combinations
+import execution_clock
+from market_timing import SIP_LAG
 import extra_signals
 import signal_chart
 import strategy_params
@@ -79,9 +81,13 @@ def make_bars(rows, daily, factors):
     return result
 
 
-def replay(bars, states, name, capital, cfg, *, steps=12, allocation=100, labels=None):
-    """One decision after each bar close; one execution at most on the next open."""
+def replay(
+    bars, states, name, capital, cfg, *, steps=12, allocation=100, labels=None, schedule=None
+):
+    """One decision after each bar close and at most one fill at each eligible open."""
     ledger = Ledger(capital, bars[0].day, name, cfg.fee_bp, cfg.cash_rate)
+    if schedule is not None:
+        chosen, tranches = schedule.instructions(states)
     session = 0
     for i in range(1, len(bars)):
         b, prior = bars[i], bars[i - 1]
@@ -90,13 +96,18 @@ def replay(bars, states, name, capital, cfg, *, steps=12, allocation=100, labels
             if cfg.dividend_cut and b.dividend:
                 b = b._replace(dividend=round(b.dividend * (100 - cfg.dividend_cut) / 100, 8))
             ledger.advance(session, b)
-        signal_idx = i - 1 - cfg.extra_delay
+        signal_idx = chosen[i] if schedule is not None else i - 1 - cfg.extra_delay
         state = states[signal_idx] if signal_idx >= 0 else 0
+        sizing_equity = None
+        if schedule is not None and state:
+            prior = bars[schedule.visible[i]]
+            if isinstance(state, float):
+                sizing_equity = execution_clock.known_equity(ledger.path[-1], prior.close)
         if state and (name == "stage" or (name == "hold" and allocation < 100)):
             # Budget is in cents. A missed small installment is available next time.
             qty = 0
             if name == "stage" and ledger.steps < steps:
-                ledger.steps += 1
+                ledger.steps = min(steps, ledger.steps + (tranches[i] if schedule else 1))
                 budget = capital * ledger.steps // steps + sum(f.net for f in ledger.fills)
             elif name == "hold" and not ledger.shares:
                 budget = capital * allocation // 100
@@ -108,7 +119,7 @@ def replay(bars, states, name, capital, cfg, *, steps=12, allocation=100, labels
                 )
                 qty = min(prior_cap, afford(min(budget, ledger.cash), b.op, cfg.fee_bp))
         else:
-            qty = ledger.size(state, prior, b)
+            qty = ledger.size(state, prior, b, sizing_equity=sizing_equity)
         if qty:
             # Preserve the clock time of both cycle boundaries. Settlement
             # and overnight accrual still use the unmodified session date.
@@ -157,13 +168,15 @@ def _daily_context(path, first_day, end):
     return daily
 
 
-def _blend(name, p, streams, labels, decisions):
+def _blend(name, p, streams, labels, decisions, trace=None):
     state = combinations.seed(p, [0] * len(streams))
     signals, first_ready = [], None
     for i, label in enumerate(labels):
         values = [series[i] for series, _ in streams]
         ready = [threshold is not None and i >= threshold for _, threshold in streams]
         signals.append(combinations.step(p, state, values, ready))
+        if trace is not None:
+            signal_chart.record(trace, i, state, signals[-1])
         if signals[-1] and decisions is not None:
             decisions.append((name, label, state["target"], tuple(state["levels"])))
         if first_ready is None and all(state["ready"]):
@@ -196,6 +209,7 @@ def compare(
     decisions=None,
     chart=None,
     indicators="builtin",
+    schedule=None,
 ):
     """Run independent books. A core position always owns its own two legs."""
     tape = bars[offset:]
@@ -234,9 +248,7 @@ def compare(
             if clock:
                 states = clock.signals(name, [b.tr for b in history], start, labels, reference)
             else:
-                states = technical.signals(
-                    history, name, p, indicators=indicators
-                )[start:]
+                states = technical.signals(history, name, p, indicators=indicators)[start:]
                 ready = technical.needed(name, p) - 1 - start
         if chart is not None and name in strategy_params.DIRECTIONAL:
             # The stream cache deduplicates identical settings across combinations.
@@ -252,19 +264,31 @@ def compare(
         rule = "month" if name == "core" else name
         if name in strategy_params.COMBOS:
             streams = [stream(*args) for args in strategy_params.components({name: p})]
-            states, status = _blend(name, p, streams, labels, decisions)
+            trace = [] if chart is not None else None
+            states, status = _blend(name, p, streams, labels, decisions, trace)
             if diagnostics is not None:
                 diagnostics[name] = status
         else:
             states, _ = stream(name, name, p)
-        if name == "core":
-            passive = capital * p["core_weight"]
-            book = combine(
-                replay(tape, [1] * len(tape), "hold", passive, cfg, labels=labels),
-                replay(tape, states, rule, capital * 100 - passive, cfg, labels=labels),
-            )
-        else:
-            book = replay(
+
+        def simulate(clock):
+            if name == "core":
+                passive = capital * p["core_weight"]
+                return combine(
+                    replay(
+                        tape, [1] * len(tape), "hold", passive, cfg, labels=labels, schedule=clock
+                    ),
+                    replay(
+                        tape,
+                        states,
+                        rule,
+                        capital * 100 - passive,
+                        cfg,
+                        labels=labels,
+                        schedule=clock,
+                    ),
+                )
+            return replay(
                 tape,
                 states,
                 rule,
@@ -273,8 +297,20 @@ def compare(
                 steps=p.get("steps", 12),
                 allocation=p.get("allocation", 100),
                 labels=labels,
+                schedule=clock,
             )
+
+        book = simulate(schedule)
         results[name] = summarize(book, capital) if daily_mode else metrics(book, capital, labels)
+        if schedule is not None:
+            control = metrics(simulate(None), capital, labels)
+            results[name].update(
+                next_open_ret=control["ret"],
+                next_open_orders=control["orders"],
+                delay_effect=results[name]["ret"] - control["ret"],
+            )
+        if chart is not None and name in strategy_params.COMBOS:
+            chart.setdefault("combinations", {})[name] = signal_chart.comparison(trace, book.path)
         book.fills = [f._replace(signal=labels[f.signal], day=labels[f.day]) for f in book.fills]
         book.path = [m._replace(day=stamp) for m, stamp in zip(book.path, labels, strict=True)]
         books[name] = book
@@ -304,7 +340,10 @@ def run(body, q, sessions, folder, output, *, chart=None):
     start, end = body["start"], body["end"]
     capital = body.get("capital", 10000)
     scenario = body.get("scenario", "base")
-    cfg = SCENARIOS[scenario]
+    simulate_sip = scenario == "sip"
+    if simulate_sip and (q["currency"] != "USD" or q["provider"] != "Alpaca SIP"):
+        raise minute_store.PeriodError("SIP 延迟情景仅适用于 Alpaca SIP 美股分时行情。")
+    cfg = SCENARIOS["base" if simulate_sip else scenario]
     names = strategy_params.select_rules(body.get("rules", strategy_params.DEFAULT_RULES))
     daily_path = Path(folder) / "prices.csv"
     bench_path = Path(folder) / "benchmark.csv"
@@ -344,6 +383,8 @@ def run(body, q, sessions, folder, output, *, chart=None):
     rows, provider, note, fetched, cached = minute_store.load(
         q["symbol"], q["currency"], wanted, timeframe, q["provider"]
     )
+    if simulate_sip and provider != "Alpaca SIP":
+        raise minute_store.PeriodError("SIP 延迟情景需要来源一致的 Alpaca SIP 分时数据。")
     if not rows or rows[-1][0][:10] < start:
         raise minute_store.PeriodError("所选日期没有可用的分时行情。")
     factors = body.get("_factors", {})
@@ -372,14 +413,29 @@ def run(body, q, sessions, folder, output, *, chart=None):
     if len(tape) < 2:
         raise minute_store.PeriodError("至少需要两根已收盘的 K 线才能进行回测。")
     actual_start, actual_end = tape[0].day, tape[-1].day
+    schedule = execution_clock.SIPSchedule(labels, minutes) if simulate_sip else None
     actual_sessions = list(dict.fromkeys(b.day for b in tape))
     notes = q["notes"]
     if q["currency"] == "USD":
-        notes[:] = [s for s in notes if not s.startswith("SIP 覆盖全美交易所")]
+        # Alpaca can append a cache/authentication warning to the daily notice.
+        # Remove only the redundant description, never the rest of that message.
+        daily_notice = "SIP 覆盖全美交易所，使用延迟的已收盘日线"
+        notes[:] = [
+            part
+            for message in notes
+            for part in message.split("。")
+            if part and part != daily_notice
+        ]
     if actual_start != start:
         notes.append(f"分时行情仅覆盖部分区间，实际从 {actual_start} 开始")
     if note and note not in notes:
         notes.append(note.rstrip("。"))
+    if schedule is not None:
+        if not any(i >= 0 for i in schedule.visible):
+            notes.append("所选范围内没有信号可在 SIP 延迟后成交，请扩大回测区间")
+        notes.append(
+            "SIP 延迟按收盘后 15 分 5 秒模拟，延迟影响为本次收益率减去相同信号下一根开盘成交的收益率"
+        )
     if benchmark_clocks:
         ref, benchmark, bench_source, bench_note = period_benchmark.load(
             q["symbol"],
@@ -451,11 +507,14 @@ def run(body, q, sessions, folder, output, *, chart=None):
         decisions=decisions,
         chart=chart,
         indicators=indicators,
+        schedule=schedule,
     )
     if chart is not None and provider in ("Alpaca SIP", "Alpaca IEX"):
         chart["activity"] = [r[6] if len(r) > 6 else [None, None] for r in rows[offset:]]
     # Include exact OHLCV and action-adjusted input for audit and timestamp matching.
     save(output, {}, books, [], None)
+    if schedule is not None:
+        schedule.write(output, labels)
     combinations.write_decisions(output, params, decisions)
     with (output / "bars.csv").open("x", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
@@ -541,4 +600,10 @@ def run(body, q, sessions, folder, output, *, chart=None):
         assumptions=asdict(cfg),
         results=results,
     )
+    if schedule is not None:
+        meta["assumptions"]["sip_lag_seconds"] = int(SIP_LAG.total_seconds())
+        meta["execution"] = (
+            "New York time. First observed open at or after bar close + SIP lag. "
+            "Latest nonzero instruction per open, with due installments accumulated."
+        )
     return meta

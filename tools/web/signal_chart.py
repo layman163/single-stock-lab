@@ -4,6 +4,27 @@ import strategy_params
 import technical
 
 
+def record(trace, index, state, signal):
+    """Keep only member/target transitions. None means not ready, zero means cash."""
+    levels = tuple(
+        round(value * 10000) if ok else None
+        for value, ok in zip(state["levels"], state["ready"], strict=True)
+    )
+    target = round(state["target"] * 10000) if all(state["ready"]) else None
+    if not trace or signal or levels != trace[-1][2] or target != trace[-1][1]:
+        trace.append((index, target, levels, bool(signal)))
+
+
+def comparison(trace, path):
+    """Close exposure in basis points, including price drift, fees and odd lots."""
+    return dict(
+        changes=trace,
+        actual=[
+            round(mark.exposure * 10000 / mark.equity) if mark.equity else None for mark in path
+        ],
+    )
+
+
 def row(slot, rule, params, states, ready, *, reference=False):
     """One byte per bar. A missing observation is distinct from a neutral decision."""
     # The channel can start issuing exits before it can issue entries.
@@ -36,9 +57,7 @@ def snapshot(bars, labels, rows, indicators):
         candles=[[b.op, b.close, b.low, b.high] for b in tape],
         volumes=[b.volume for b in tape],
         actions={
-            str(i): [b.split, b.dividend]
-            for i, b in enumerate(tape)
-            if b.split != 1 or b.dividend
+            str(i): [b.split, b.dividend] for i, b in enumerate(tape) if b.split != 1 or b.dividend
         },
         rows=rows,
     )

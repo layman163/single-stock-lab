@@ -54,6 +54,9 @@ class InputTests(unittest.TestCase):
         index = self.tapes["INDEX"].replace("INDEX", "SPX")
         if self.mode == "short":
             prices = "\n".join(prices.splitlines()[:120])
+        if self.mode == "interior":
+            prices = "\n".join(r for r in prices.splitlines() if ",2022-07-" not in r)
+            index = "\n".join(r for r in index.splitlines() if ",2022-07-" not in r)
         if self.mode == "gap":
             index = "\n".join(index.splitlines()[:-1])
         if self.mode == "wrong":
@@ -163,6 +166,21 @@ class InputTests(unittest.TestCase):
             db.execute("UPDATE jobs SET config=?", (json.dumps(cfg),))
         self.post(dict(job, action="resume"), expected=400)
         self.assertTrue(self.post(dict(job, action="detail", uid="native:w75"))["rows"])
+
+    def test_simultaneous_gap_reports_coverage_and_rechecks_on_retry(self):
+        self.mode = "interior"
+        job = self.post(self.request)
+        result = self.wait(job)
+        self.assertEqual(result["state"], "failed")
+        self.assertNotIn("inputSha256", result["config"])
+        self.assertIn("AAPL · 全区间", result["config"]["coverageIssue"])
+        self.assertIn("样本不足", result["config"]["coverageIssue"])
+        self.assertNotIn("Symbol,Date", json.dumps(result))
+        self.mode = "A"
+        self.post(dict(job, action="resume"))
+        finished = self.wait(job)
+        self.assertEqual(finished["state"], "complete")
+        self.assertNotIn("coverageIssue", finished["config"])
 
     def test_coverage_and_budget(self):
         for mode in ("short", "gap", "wrong", "A"):

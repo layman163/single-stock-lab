@@ -428,6 +428,12 @@ def run_job(root, subject, job, event):
             state = "paused" if event.is_set() else "complete"
         except studio.WorkerUnavailable:
             state = "offline"
+        except evaluation.CoverageError as exc:
+            # Only expose the normalized window, dates and counts from preflight.
+            # Never store upstream errors, local paths or arbitrary worker output.
+            cfg["coverageIssue"] = str(exc)
+            with db:
+                db.execute("UPDATE jobs SET config=? WHERE id=?", (pack(cfg), job))
         except (
             ValueError,
             OSError,
@@ -597,7 +603,9 @@ def dispatch(root, subject, req):
 def start(db, root, subject, job):
     event = threading.Event()
     with db:
-        db.execute("UPDATE jobs SET state='running' WHERE id=?", (job,))
+        cfg = json.loads(db.execute("SELECT config FROM jobs WHERE id=?", (job,)).fetchone()[0])
+        cfg.pop("coverageIssue", None)
+        db.execute("UPDATE jobs SET state='running', config=? WHERE id=?", (pack(cfg), job))
     RUNNING[subject, job] = event
     threading.Thread(target=run_job, args=(root, subject, job, event), daemon=True).start()
 

@@ -636,6 +636,13 @@ async function detail(id, uid) {
           : "不满足评分条件"),
     ),
   );
+  if (s.invalid_baselines)
+    area.append(node("p", s.invalid_baselines + " 个情景缺少有效买入持有基准，不参与排名。"));
+  if (s.reliability_sample) {
+    const x = s.reliability_sample;
+    area.append(node("p", "可靠性仅统计研究段与留出段的基础情景，共 " + x.completed +
+      " 项，其中 " + x.no_fill + " 项无成交，拒单 " + x.rejected + " 笔。"));
+  }
   for (const r of report.rows) {
     const m = r.metrics;
     area.append(
@@ -713,9 +720,9 @@ async function poll(id) {
       paused: "已暂停",
       offline: "隔离器不可用，重新同步后可恢复",
       complete: "已完成",
-      failed: cfg.inputVersion && !cfg.inputSha256
+      failed: cfg.coverageIssue || (cfg.inputVersion && !cfg.inputSha256
         ? "行情预检未完成，请检查区间、基准覆盖或存储空间后重试"
-        : "中断，请检查策略版本或行情快照完整性",
+        : "中断，请检查策略版本或行情快照完整性"),
     }[job.state] +
     " · " +
     job.summaries.length +

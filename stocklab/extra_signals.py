@@ -24,22 +24,30 @@ def _volumes(bars):
         yield b.volume / shares
 
 
-def _supertrend(bars, p):
-    n, multiple = p["period"], p["multiplier"]
+def _ranges(bars, n):
+    """Wilder ATR, starting with a simple mean of the first n true ranges."""
     atr = 0.0
-    bullish = False
     previous = bars[0].tr
     for i, (high, low, close) in enumerate(_hlc(bars)):
         extent = max(high, previous) - min(low, previous)
+        if i < n:
+            atr += extent / n
+        else:
+            atr += (extent - atr) / n
+        yield high, low, close, atr
+        previous = close
+
+
+def _supertrend(bars, p):
+    n, multiple = p["period"], p["multiplier"]
+    bullish = False
+    previous = bars[0].tr
+    for i, (high, low, close, atr) in enumerate(_ranges(bars, n)):
         middle = (high + low) / 2
         if i < n:
-            # The very first true range is high minus low. Seed Wilder's ATR
-            # with an SMA, then require a breakout on a subsequent close.
-            atr += extent / n
             upper, lower = middle + multiple * atr, middle - multiple * atr
             yield 0
         else:
-            atr += (extent - atr) / n
             ceiling, floor = middle + multiple * atr, middle - multiple * atr
             # A rebased total-return level may differ from a band by an
             # insignificant fraction, particularly after a split on a flat tape.
@@ -50,6 +58,51 @@ def _supertrend(bars, p):
             bullish = close >= lower - margin if bullish else close > upper + margin
             yield 1 if bullish else -1
         previous = close
+
+
+def _push_high(queue, i, high, n):
+    """A descending queue keeps the rolling high in amortized constant time."""
+    while queue and queue[-1][1] <= high:
+        queue.pop()
+    queue.append((i, high))
+    if queue[0][0] <= i - n:
+        queue.popleft()
+
+
+def _chandelier(bars, p):
+    entry, n, multiple = p["entry"], p["period"], p["multiplier"]
+    breakout, trailing = deque(), deque()
+    for i, (high, _, close, atr) in enumerate(_ranges(bars, n)):
+        # A breakout compares against previous highs only. The exit uses
+        # the current completed high and range, even on an outside bar.
+        previous_high = breakout[0][1] if breakout else math.inf
+        _push_high(breakout, i, high, entry)
+        _push_high(trailing, i, high, n)
+        if i < entry or i + 1 < n:
+            yield 0
+            continue
+        stop = trailing[0][1] - multiple * atr
+        margin = close * 1e-12
+        yield -1 if close < stop - margin else 1 if close > previous_high + margin else 0
+
+
+def _kama(bars, p):
+    n = p["period"]
+    fast, slow = 2 / (p["fast"] + 1), 2 / (p["slow"] + 1)
+    average = math.fsum(b.tr for b in bars[:n]) / n
+    changes = deque(maxlen=n)
+    for i, b in enumerate(bars):
+        if i:
+            changes.append(abs(b.tr - bars[i - 1].tr))
+        if i < n:
+            yield 0
+            continue
+        path = math.fsum(changes)
+        net = abs(b.tr - bars[i - n].tr)
+        efficiency = min(1.0, net / path) if path > b.tr * 1e-12 else 0.0
+        smoothing = (slow + efficiency * (fast - slow)) ** 2
+        average += smoothing * (b.tr - average)
+        yield 1 if b.tr > average + b.tr * 1e-12 else -1
 
 
 def _adx(bars, p):
@@ -92,14 +145,10 @@ def _stochastic(bars, p):
     previous = None
     for i, (high, low, close) in enumerate(_hlc(bars)):
         # Keep a descending queue of highs and an ascending one of lows.
-        while highs and highs[-1][1] <= high:
-            highs.pop()
+        _push_high(highs, i, high, n)
         while lows and lows[-1][1] >= low:
             lows.pop()
-        highs.append((i, high))
         lows.append((i, low))
-        if highs[0][0] <= i - n:
-            highs.popleft()
         if lows[0][0] <= i - n:
             lows.popleft()
         top, bottom = highs[0][1], lows[0][1]
@@ -194,6 +243,8 @@ _RULES = {
     "cci": ("CCI 顺势指标", _cci, lambda p: p["period"]),
     "mfi": ("资金流量指标", _mfi, lambda p: p["period"] + 1),
     "cmf": ("蔡金资金流", _cmf, lambda p: p["period"]),
+    "chandelier": ("突破与吊灯退出", _chandelier, lambda p: max(p["entry"] + 1, p["period"])),
+    "kama": ("KAMA 自适应均线", _kama, lambda p: p["period"] + 1),
 }
 NAMES = {key: spec[0] for key, spec in _RULES.items()}
 
@@ -209,6 +260,14 @@ def signals(bars, name, p):
 
 
 def reason(name, p, buy):
+    if name == "chandelier":
+        if buy:
+            return f"收盘价突破前 {p['entry']} 根 K 线的最高价"
+        return f"收盘价跌破最近 {p['period']} 根高点减 {p['multiplier']} 倍 ATR 的退出线"
+    if name == "kama":
+        return (
+            f"收盘价{'高于' if buy else '不高于'} KAMA（{p['period']}、{p['fast']}、{p['slow']}）"
+        )
     if name == "supertrend":
         direction = "向上" if buy else "向下"
         return f"超级趋势{direction}，采用 {p['period']} 期 ATR 和 {p['multiplier']} 倍波幅"
