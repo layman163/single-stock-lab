@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from import_ampyfin import RULES, START, inventory
+from import_ampyfin import FOLLOWUP, RULES, START, disposition, inventory, probe
 from verify_causal_ports import digest, oss_catalog
 from verify_system_sources import isolated, market
 
@@ -91,18 +91,24 @@ def reference():
     print(json.dumps(result, allow_nan=False))
 
 
-def generate(root, out, scan=False):
+def generate(root, out, scan=False, followup=False):
+    selected = FOLLOWUP if followup else RULES
     out.mkdir(exist_ok=True, mode=0o700)
     prices = {m: market(m, 768)["prices"] for m in ("trend", "cycle", "shock")}
 
     def check(r):
         start = time.monotonic()
-        if not scan and r["key"] not in RULES:
+        if not scan and r["key"] not in selected:
             return
         try:
             res = isolated(reference, {"rule": r, "markets": prices})
-            if r["key"] in RULES:
+            if r["key"] in selected:
                 validate_upstream(r["key"], res)
+            if followup:
+                sides = {f[1] > 0 for d in res.values() for f in d["fills"]}
+                status = disposition(r)
+                if len(sides) != {"no_probe_fills": 0, "one_sided": 1}.get(status, 2):
+                    raise ValueError("Upstream activity changed for " + r["key"])
             (out / r["key"]).write_text(json.dumps(res))
             errors = [x for d in res.values() for x in d["errors"]]
             print(
@@ -114,12 +120,13 @@ def generate(root, out, scan=False):
                 flush=True,
             )
         except Exception as e:
-            if r["key"] in RULES:
+            if followup or r["key"] in selected:
                 raise
             print(r["key"], "FAIL", str(e)[-230:], flush=True)
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        list(pool.map(check, inventory(root)))
+        recipes = inventory(root, include_excluded=followup)
+        list(pool.map(check, (r for r in recipes if not followup or probe(r))))
 
 
 MODES = ("trend", "cycle", "shock")
@@ -141,9 +148,12 @@ def validate_upstream(key, result):
                 raise ValueError(error)
 
 
-def encode_orders(refs):
+FOLLOWUP_TAPES = TAPES.with_name("ampyfin_followup.txt")
+
+
+def encode_orders(refs, rules=RULES):
     lines = []
-    for key in sorted(RULES):
+    for key in sorted(rules):
         data = json.loads((refs / key).read_bytes())
         validate_upstream(key, data)
         for mode in MODES:
@@ -152,15 +162,15 @@ def encode_orders(refs):
     return "\n".join(lines) + "\n"
 
 
-def orders():
+def orders(rules=RULES, path=TAPES):
     result = {}
-    for line in TAPES.read_text().splitlines():
+    for line in path.read_text().splitlines():
         key, mode, values = line.split(":")
         tape = [int(v or 0) for v in values.split(",")]
         if len(tape) != 768 or (key, mode) in result:
             raise ValueError("Invalid daily tape")
         result[key, mode] = tape
-    if set(result) != {(k, m) for k in RULES for m in MODES}:
+    if set(result) != {(k, m) for k in rules for m in MODES}:
         raise ValueError("Unexpected signal set")
     return result
 
@@ -204,23 +214,25 @@ def compare(expected, actual):
             raise ValueError(("equity", i, x, y))
 
 
-def verify(refs, proofs, manifest=None):
+def verify(refs, proofs, manifest=None, followup=False):
+    rules, path = (FOLLOWUP, FOLLOWUP_TAPES) if followup else (RULES, TAPES)
     if manifest:
         from release_batch import checked
 
         ids = {item["id"] for item in checked(manifest)["items"]}
     else:
         ids = None
-    if TAPES.read_text() != encode_orders(refs):
+    if path.read_text() != encode_orders(refs, rules):
         raise ValueError("Original orders have changed")
     rows = {
         r["entry"][5:]: r
         for r in oss_catalog.load()["entries"]
-        if r["framework"] == "AmpyFin" and (ids is None or r["id"] in ids)
+        if r["framework"] == "AmpyFin"
+        and (r["entry"][5:] in rules if ids is None else r["id"] in ids)
     }
-    if set(rows) != set(RULES) or (ids is not None and len(rows) != len(ids)):
+    if set(rows) != set(rules) or (ids is not None and len(rows) != len(ids)):
         raise ValueError("Unexpected published rules")
-    for (key, mode), tape in orders().items():
+    for (key, mode), tape in orders(rules, path).items():
         row = rows[key]
         request = market(mode, 768)
         check = row["prefixChecks"][mode]
@@ -244,7 +256,8 @@ if __name__ == "__main__":
     parser.add_argument("--scan", action="store_true")
     parser.add_argument("--proof-dir", type=Path)
     parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--followup", action="store_true")
     args = parser.parse_args()
-    generate(args.root, args.refs, args.scan)
+    generate(args.root, args.refs, args.scan, args.followup)
     if args.proof_dir:
-        verify(args.refs, args.proof_dir, args.manifest)
+        verify(args.refs, args.proof_dir, args.manifest, args.followup)

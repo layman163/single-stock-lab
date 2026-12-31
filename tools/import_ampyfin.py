@@ -198,7 +198,131 @@ def reason(key):
     return "overlap_or_unselected_signal"
 
 
-def queue(root):
+# Reviewed separately. Keep round 15 exports reproducible.
+FOLLOWUP = {
+    "BBANDS": "二十日布林外轨反转分批调仓",
+    "SAR": "零加速抛物线转向位上下调仓",
+    "APO": "十二与二十六日简单均价差方向",
+    "AROONOSC": "十四日近高近低时距差方向",
+    "MACD": "指数差相对信号线的柱值方向",
+    "MFI": "量价资金流低于20买高于80卖",
+    "MINUS_DI": "负向动向值低于20买高于25卖",
+    "PLUS_DI": "正向动向值高于25买低于20卖",
+    "MOM": "十日收盘净变化方向",
+    "STOCH": "五日随机慢K低于20买高于80卖",
+    "ULTOSC": "三窗口买压低于30买高于70卖",
+    "WILLR": "十四日威廉值低于负80买高于负20卖",
+    "LINEARREG_INTERCEPT": "收盘相对十四日回归起点",
+    "VAR": "五日价格方差高于20买低于10卖",
+    "CDL3INSIDE": "三内升降确认后分批调仓",
+    "CDL3OUTSIDE": "三外升降确认后分批调仓",
+    "CDLBELTHOLD": "捉腰带线方向分批调仓",
+    "CDLDOJISTAR": "跳空十字星反转分批调仓",
+    "CDLENGULFING": "实体吞没方向分批调仓",
+    "CDLHARAMI": "孕线反转分批调仓",
+    "CDLHIKKAKE": "内包线假突破与确认分批调仓",
+    "CDLLONGLINE": "长实体短影线方向分批调仓",
+    "CDLSPINNINGTOP": "纺锤线实体方向分批调仓",
+    "CDLXSIDEGAP3METHODS": "缺口三法方向分批调仓",
+}
+
+NO_FILLS = {
+    "ATR",
+    "CDL2CROWS",
+    "CDL3BLACKCROWS",
+    "CDL3STARSINSOUTH",
+    "CDLABANDONEDBABY",
+    "CDLADVANCEBLOCK",
+    "CDLCONCEALBABYSWALL",
+    "CDLCOUNTERATTACK",
+    "CDLDARKCLOUDCOVER",
+    "CDLEVENINGDOJISTAR",
+    "CDLEVENINGSTAR",
+    "CDLHANGINGMAN",
+    "CDLIDENTICAL3CROWS",
+    "CDLINNECK",
+    "CDLKICKING",
+    "CDLKICKINGBYLENGTH",
+    "CDLMATHOLD",
+    "CDLONNECK",
+    "CDLPIERCING",
+    "CDLSHOOTINGSTAR",
+    "CDLSTALLEDPATTERN",
+    "CDLTHRUSTING",
+    "CDLUNIQUE3RIVER",
+    "CDLUPSIDEGAP2CROWS",
+    "MINUS_DM",
+    "NATR",
+    "STDDEV",
+    "TRANGE",
+}
+
+ONE_SIDE = {
+    "CDL3LINESTRIKE",
+    "CDL3WHITESOLDIERS",
+    "CDLBREAKAWAY",
+    "CDLDOJI",
+    "CDLDRAGONFLYDOJI",
+    "CDLGAPSIDESIDEWHITE",
+    "CDLGRAVESTONEDOJI",
+    "CDLHAMMER",
+    "CDLHIKKAKEMOD",
+    "CDLHOMINGPIGEON",
+    "CDLINVERTEDHAMMER",
+    "CDLLADDERBOTTOM",
+    "CDLLONGLEGGEDDOJI",
+    "CDLMATCHINGLOW",
+    "CDLMORNINGDOJISTAR",
+    "CDLMORNINGSTAR",
+    "CDLRICKSHAWMAN",
+    "CDLRISEFALL3METHODS",
+    "CDLSEPARATINGLINES",
+    "CDLSTICKSANDWICH",
+    "CDLTAKURI",
+    "CDLTRISTAR",
+    "CORREL",
+    "HT_DCPERIOD",
+    "HT_TRENDMODE",
+    "PLUS_DM",
+    "SAREXT",
+    "information_flow",
+    "regime_switching",
+}
+
+
+def probe(recipe):
+    k = recipe["key"]
+    return (
+        k not in RULES
+        and k not in SKIP
+        and (recipe["ta"] or reason(k) == "undefined_or_early_signal_review")
+    )
+
+
+def disposition(r):
+    k = r["key"]
+    if k in RULES:
+        return "already_published"
+    if k in FOLLOWUP:
+        return "reviewed"
+    if not probe(r):
+        return "previously_excluded"
+    if k in {"TRIX", "RSI"}:
+        return "existing_casefolded_entry"
+    if k in NO_FILLS:
+        return "no_probe_fills"
+    if k in ONE_SIDE:
+        return "one_sided"
+    if not r["ta"]:
+        return "undefined_or_early_signal_review"
+    if k in {"ROC", "ROCP", "ROCR", "ROCR100", "PPO", "LINEARREG_ANGLE"}:
+        return "equivalent_direction"
+    if k in {"CDLTASUKIGAP", "CDLMARUBOZU"}:
+        return "sparse"
+    return "overlap_or_unselected_signal"
+
+
+def queue(root, followup=False):
     # Decisions apply only to the pinned revision. No downloaded function is called.
     from collections import Counter
 
@@ -211,11 +335,11 @@ def queue(root):
                 "path": recipe["path"],
                 "sha256": recipe["source"],
                 "recipeSha256": digest(recipe["code"].encode()),
-                "reason": reason(k),
+                "reason": disposition(recipe) if followup else reason(k),
                 "id": entry(REPO, COMMIT, recipe["path"], "Ampy_" + k, "", "MIT", "", "AmpyFin")[
                     "id"
                 ]
-                if k in RULES
+                if k in (FOLLOWUP if followup else RULES)
                 else None,
             }
         )
@@ -228,18 +352,20 @@ def queue(root):
     }
 
 
-def collect(root):
+def collect(root, rules=None):
+    if rules is None:
+        rules = RULES | FOLLOWUP
     notice = indent(read(root, LICENSE).decode().strip(), "# ")
     control = read(root, "control.py")
     if digest(control) != "1d1fb36881c8f0def54683339cd9050a17057c241811699954683e89cb7cc5ee":
         raise ValueError("Wrong sizing source")
     result = []
-    for r in inventory(root):
+    for r in inventory(root, include_excluded=True):
         k = r["key"]
-        if k not in RULES:
+        if k not in rules:
             continue
         ta = r["ta"]
-        title = RULES[k]
+        title = rules[k]
         start = START.get(k, 1)
         name = "Ampy_" + k
         source_files = {LICENSE: MIT}
@@ -248,6 +374,10 @@ def collect(root):
             note = "单独使用原买卖函数及 simulate_strategy，每次最多净值10%买入，卖出持股的一半（至少一股），可连续调仓。"
         else:
             note = f"上游归档函数 {r['name']}，保留原强弱分档及返回股数，单次买入以净值10%为基数，允许重复申报。"
+        if k.startswith("CDL"):
+            note += "原版形态值为正买、为负卖、为零不操作，不另加趋势过滤。"
+        if k == "VAR":
+            note += "方差阈值为绝对价格平方，受价格单位影响。"
         if start > 1:
             note += f"历史不足{start}根时等待。"
         note += " 按日线收盘可见前缀判断，下一开盘市价、工作台费用，跳空或费用可拒单。未复现组合排名、实盘账户或其收益。"
@@ -296,7 +426,7 @@ class {name}(bt.Strategy):
 {body}""",
         )
         result.append(row)
-    if len(result) != len(RULES):
+    if len(result) != len(rules):
         raise ValueError("Missing upstream function")
     return {"entries": result}
 
@@ -305,8 +435,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--followup", action="store_true")
     parser.add_argument("--inventory", type=Path)
     a = parser.parse_args()
     if a.inventory:
-        a.inventory.write_text(json.dumps(queue(a.root), indent=2), encoding="utf8")
-    a.output.write_text(json.dumps(collect(a.root), ensure_ascii=False))
+        a.inventory.write_text(json.dumps(queue(a.root, a.followup), indent=2), encoding="utf8")
+    a.output.write_text(
+        json.dumps(collect(a.root, FOLLOWUP if a.followup else RULES), ensure_ascii=False)
+    )

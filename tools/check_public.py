@@ -30,6 +30,7 @@ ROOT_FILES = {
     "tools/verify_daily_ui.cjs",
     "tools/web/tests/daily_tapes.txt",
     "tools/web/tests/ampyfin_orders.txt",
+    "tools/web/tests/ampyfin_followup.txt",
     "tools/web/static/dependencies.js",
     "tools/web/static/hub.html",
     "tools/web/static/hub.css",

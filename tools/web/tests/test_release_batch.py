@@ -11,7 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import release_batch as batch
 import verify_ampyfin as ampy
-from import_ampyfin import COMMIT, LICENSE, MIT, REPO, RULES, START
+from import_ampyfin import COMMIT, FOLLOWUP, LICENSE, MIT, REPO, RULES, START
 from verify_causal_ports import digest, market
 
 
@@ -112,8 +112,10 @@ class AmpyTests(unittest.TestCase):
             for r in batch.oss_catalog.load()["entries"]
             if r["framework"] == "AmpyFin"
         }
-        self.assertEqual(len(rows), 49)
-        self.assertEqual(set(rows), set(RULES))
+        self.assertEqual(len(RULES), 49)
+        self.assertEqual(len(FOLLOWUP), 24)
+        self.assertFalse(RULES.keys() & FOLLOWUP.keys())
+        self.assertEqual(set(rows), set(RULES) | set(FOLLOWUP))
         self.assertEqual(len({r["fingerprint"] for r in rows.values()}), len(rows))
         requests = {m: market(m, 768) for m in ampy.MODES}
         for key, row in rows.items():
@@ -128,7 +130,23 @@ class AmpyTests(unittest.TestCase):
                 names,
                 {key + "_indicator", "simulate_strategy"} if key.isupper() else {key + "_strategy"},
             )
-        for (key, mode), tape in ampy.orders().items():
+        both = ampy.orders() | ampy.orders(FOLLOWUP, ampy.FOLLOWUP_TAPES)
+        seen = set()
+        for key in sorted(rows):
+            signature = tuple(tuple(both[key, mode]) for mode in ampy.MODES)
+            self.assertNotIn(signature, seen)
+            seen.add(signature)
+            if key in FOLLOWUP:
+                self.assertEqual(
+                    {
+                        f[1] > 0
+                        for mode in ampy.MODES
+                        for f in ampy.ledger(requests[mode], both[key, mode])["fills"]
+                    },
+                    {True, False},
+                    key,
+                )
+        for (key, mode), tape in both.items():
             with self.subTest(key=key, mode=mode):
                 self.assertFalse(any(tape[: START.get(key, 1) - 1]))
                 result = ampy.ledger(requests[mode], tape)
@@ -138,6 +156,12 @@ class AmpyTests(unittest.TestCase):
                 self.assertEqual(
                     digest([(f[0], f[1] > 0) for f in result["fills"]]), check["directions"]
                 )
+
+    def test_reject_swapped_batches(self):
+        with self.assertRaises(ValueError):
+            ampy.orders(FOLLOWUP, ampy.TAPES)
+        with self.assertRaises(ValueError):
+            ampy.orders(RULES, ampy.FOLLOWUP_TAPES)
 
     def test_no_missing_or_extra_warmup(self):
         data = {m: {"tape": [0] * 768, "errors": []} for m in ampy.MODES}
