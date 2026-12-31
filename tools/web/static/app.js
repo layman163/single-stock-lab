@@ -943,7 +943,7 @@ function drawOpenSourceRows(q){
     const usable=ossRunnable(item);
     const row=document.createElement('a');row.className='strategy-row python-row';
     if(usable)row.href=studioLink({opensource:item.id});
-    else if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean)\/blob\/[a-f0-9]{40}\//.test(item.sourceUrl)){
+    else if(/^https:\/\/github\.com\/(?:mementum\/backtrader|freqtrade\/freqtrade-strategies|QuantConnect\/Lean|davidzr\/freqtrade-strategies|jesse-ai\/example-strategies|gbeced\/pyalgotrade|je-suis-tm\/quant-trading|jasgin\/backtrader-backtests|codfish-zz\/cn-trader|fasiondog\/hikyuu)\/blob\/[a-f0-9]{40}\//.test(item.sourceUrl)){
       row.href=item.sourceUrl;row.target='_blank';row.rel='noopener noreferrer';
     }
     const fields=add(row,'library-fields',''),name=add(fields,'choice-name','');

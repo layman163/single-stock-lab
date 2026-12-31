@@ -26,16 +26,19 @@ class CatalogTests(unittest.TestCase):
                          validated=counts["validated"], noTrades=counts["no_trades"],
                          excluded=counts["excluded"]))
         self.assertEqual(Counter(r["framework"] for r in rows),
-                         {"Backtrader": 73, "Freqtrade": 34, "LEAN": 3})
+                         {"Backtrader": 73, "Freqtrade": 41, "LEAN": 5,
+                          "Freqtrade 社区": 21, "Jesse": 11, "PyAlgoTrade": 6,
+                          "quant-trading": 12, "Backtrader 社区": 2,
+                          "cn-trader": 1, "Hikyuu": 5})
         self.assertEqual(DATA["scannedFiles"], 86)
-        self.assertEqual(len(DATA["sources"]), 4)
+        self.assertEqual(len(DATA["sources"]), 12)
         for r in rows:
             with self.subTest(entry=r["entry"], path=r["path"]):
                 self.assertRegex(r["id"], r"^[0-9a-f]{16}$")
                 self.assertNotIn("lookahead_bias", r["path"])
                 self.assertTrue(r["reason"])
                 self.assertTrue(r["note"])
-                self.assertIn(r["license"], {"GPL-3.0-only", "GPL-3.0-or-later", "Apache-2.0"})
+                self.assertIn(r["license"], {"GPL-3.0-only", "GPL-3.0-or-later", "Apache-2.0", "MIT"})
                 matches = [s for s in DATA["sources"] if
                            r["sourceUrl"] == s["repository"] + "/blob/" + s["commit"] + "/" + r["path"]]
                 self.assertEqual(len(matches), 1)
@@ -51,7 +54,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(r["status"] == "validated", r["fills"] > 0)
                 self.assertGreater(r["bars"], 0)
                 self.assertIsInstance(r["params"], dict)
-        self.assertGreaterEqual(counts["validated"], 45)
+        self.assertGreaterEqual(counts["validated"], 100)
 
     def test_catalog_is_served_as_json(self):
         with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as httpd:
@@ -71,7 +74,7 @@ class CatalogTests(unittest.TestCase):
 
     @unittest.skipUnless(studio.available(), "requires the original safe studio runtime")
     def test_representative_strategies_run_in_actual_sandbox(self):
-        for framework in ("Backtrader", "Freqtrade", "LEAN"):
+        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu"):
             row = next(r for r in DATA["entries"] if r["framework"] == framework
                        and r["status"] == "validated")
             with self.subTest(framework=framework, entry=row["entry"]):

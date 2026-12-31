@@ -187,12 +187,12 @@ def clean_method(node):
     return node
 
 
-def ft_port(root, rel, title, commit, tech_commit):
-    path=root/"user_data/strategies"/rel
-    actual="user_data/strategies/"+rel
+def ft_port(root, rel, title, commit, tech_commit, repo=FT, path_prefix="user_data/strategies", extra_helpers="", framework="Freqtrade"):
+    path=root/path_prefix/rel
+    actual=path_prefix+"/"+rel
     clsname=path.stem
     name="FT_"+clsname
-    row=entry(FT,commit,actual,name,"Freqtrade · "+title,"GPL-3.0-only",NOTE,"Freqtrade")
+    row=entry(repo,commit,actual,name,"Freqtrade · "+title,"GPL-3.0-only",NOTE,framework)
     try:
         source=path.read_text(encoding="utf-8-sig")
         tree=ast.parse(source)
@@ -273,7 +273,7 @@ def ft_port(root, rel, title, commit, tech_commit):
             "# QTPyLib subset: Copyright 2016-2018 Ran Aroussi; modified by freqtrade/technical contributors.\n"
             f"# Apache-2.0: {TECH}/blob/{tech_commit}/technical/vendor/qtpylib/indicators.py\n"
             "# Port: causal single-stock daily signal adapter. Not an exchange/ROI/trailing simulator.\n"
-            + HELPERS + "\n" + helpers_src + "\n" + logic + "\n"
+            + HELPERS + "\n" + (extra_helpers + "\n" if extra_helpers else "") + helpers_src + "\n" + logic + "\n"
             + f"class {name}(bt.Strategy):\n"
             + f"    params = {ps!r}\n"
             + "    def __init__(self):\n"
