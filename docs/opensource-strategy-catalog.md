@@ -67,3 +67,35 @@ python tools/import_expanded_catalog.py /path/to/freqtrade-strategies /path/to/t
 ```
 
 生成器保留第一批记录及 ID，第二批通过 expansion=2 标记并支持重建而不重复。标准数据验证仍在原隔离工作器执行。
+
+## 第三批与复核口径
+
+工作台从同源接口 `/opensource-strategies.json` 读取合并目录。磁盘上的同名文件保留最初的 177 条来源及原 ID，并记录后续分片的 SHA-256。分片不得有重复 ID 或待验证条目。每份最多 1,000,000 字节，最多 32 份。单独复制主文件会遗漏新策略。
+
+`summary` 按来源统计，`rules` 按去除注释、空白和位置信息的可执行 Python AST 统计。原始 Backtrader annual-return 和 writer 示例分别保留 `b64ec597530c8ecb` 与 `61ae17106dc51034`，两份默认参数相同、各 145 笔，规则数只计一次。原 125 条可运行记录对应 124 组 AST。AST 差异不能证明交易逻辑独立。新导入还做按数值归一化的 Freqtrade 信号指纹筛查，并人工比对开平仓条件和依赖。历史示例中的相似均线、订单演示和随机交易仍可访问，因此规则数只代表此口径的上限。
+
+- [Freqtrade 官方](https://github.com/freqtrade/freqtrade-strategies/tree/0e5ccccd543c2b1311b6efe829f419237cb5a26f)和[社区](https://github.com/davidzr/freqtrade-strategies/tree/9623c1f3d8c7f60c8b411010fa26377e6ca99ab9)沿用上述 GPL 单股信号适配。首轮 15 + 184 份候选在工作台实际验证。后续工具会提前拦截单文件另列许可的来源，已有目录也会参与去重，因此再次扫描时待测数量会下降。
+- [PyneCore 策略库](https://github.com/theonetrade/pynecore-strategies/tree/13f6388d7d95144bb828f8881bede77cf2008ea7) 的 449 份原始 Pine 文件中有 242 份匹配 MPL 标记。排除外部数据请求、导入、lookahead 并要求存在 entry 或 order 调用后剩 181 份。这个文本筛查仅用于排队。9 份人工选取的原始脚本按默认信号逐根移植，保留作者和 [MPL-2.0](licenses/MPL-2.0.txt) 声明。采用工作台的预热、指标初始化、下单和成交规则，未运行上游编译器、脚本或插件，未核对 TradingView 逐笔一致性。
+- [vn.py CTA](https://github.com/vnpy/vnpy_ctastrategy/tree/da83e29f765fafd919ebb84f66c04614586d0d61) 的 ATR/RSI、布林通道、King Keltner 用最近 100 根已到达日线及 Backtrader 的限价、停止和 OCO 订单移植。各适配文件含 MIT 全文。布林通道在本次样本上没有成交。
+
+### 在隔离工作台复核
+
+在已安装 studio 依赖和 Bubblewrap 的 Linux 环境运行。所有上游路径指向表中固定提交的干净检出。候选文件和检查点留在仓库外。不要在已有分片的目录直接运行前两批的重建脚本，以免覆盖主文件。
+
+```sh
+python tools/import_pine_signals.py /path/to/pynecore-strategies /tmp/pine.json
+python tools/import_vnpy_signals.py /path/to/vnpy_ctastrategy /tmp/vn.json
+python tools/import_bulk_freqtrade_catalog.py --source /path/to/davidzr \
+  --repo https://github.com/davidzr/freqtrade-strategies --prefix strategies \
+  --technical-commit f843a2eee3e3d4dca72ddc023c85cae2f1961b4b --output /tmp/community.json
+python tools/import_bulk_freqtrade_catalog.py --source /path/to/freqtrade-strategies \
+  --repo https://github.com/freqtrade/freqtrade-strategies --prefix user_data/strategies \
+  --technical-commit f843a2eee3e3d4dca72ddc023c85cae2f1961b4b --output /tmp/official.json
+python tools/validate_bulk_strategy_catalog.py validate /tmp/pine.json /tmp/vn.json \
+  /tmp/official.json /tmp/community.json --results /tmp/intake.jsonl --workers 2
+python -m unittest discover -s tools/web/tests -p 'test_*catalog.py'
+```
+
+检查点包含候选摘要。只有相同输入可续跑。逐项核验许可、署名、信号差异、历史前缀和执行语义，将通过审核的完整行单独写入 reviewed.jsonl。使用 `python tools/validate_bulk_strategy_catalog.py publish --results /tmp/reviewed.jsonl` 在独立分支创建分片。发布会再次执行 inspect 和 run，核对状态、参数、成交笔数和日线数。发布工具不能替代人工许可或信号复核。
+
+详见[云端实测记录](oss-intake-audit.md)。
