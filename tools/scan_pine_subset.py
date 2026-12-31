@@ -1,4 +1,4 @@
-"""Reproduce round-three static screening. Never run upstream scripts."""
+"""Reproduce round-three and round-four static screening. Never run upstream scripts."""
 
 import argparse
 import json
@@ -9,6 +9,7 @@ from pathlib import Path
 
 import import_fmz_signals as fmz
 import import_pine_signals as pine
+from pine_stateful import parse
 from pine_subset import compile_signals, require
 
 SKIP = re.compile(
@@ -39,15 +40,15 @@ def blobs(root, commit, paths):
         require(git.wait() == 0, "Git read failed")
 
 
-def classify(script):
+def classify(script, compiler=compile_signals):
     try:
-        compile_signals(script)
+        compiler(script)
     except (ValueError, SyntaxError, TypeError) as err:
         return str(err).split(" (")[0]
     return "syntax pass only"
 
 
-def scan(pine_root, fmz_root):
+def scan(pine_root, fmz_root, stateful=False):
     reference = (Path(__file__).resolve().parents[1] / "docs/oss-round2.md").read_text(
         encoding="utf8"
     )
@@ -57,7 +58,7 @@ def scan(pine_root, fmz_root):
             path = line.split(pine.COMMIT + "/")[1].split(")")[0]
             pending[path] = "signal" if "待逐条" in line else "order"
     for path, source in blobs(pine_root, pine.COMMIT, pending):
-        yield pending[path], path, classify(source)
+        yield pending[path], path, classify(source, parse if stateful else compile_signals)
     names = (
         subprocess.check_output(
             ["git", "-C", str(fmz_root), "ls-tree", "-z", "--name-only", fmz.COMMIT]
@@ -70,6 +71,13 @@ def scan(pine_root, fmz_root):
             if not all(
                 marker in block for marker in ("Mozilla Public License 2.0", "©", "strategy.entry(")
             ):
+                continue
+            if stateful:
+                header, sep, script = block.partition("*/")
+                if not sep or "/*backtest" not in header:
+                    yield "fmz", path, "Unknown header"
+                else:
+                    yield "fmz", path, classify(script, parse)
                 continue
             source = re.sub(r"/\*.*?\*/", "", block, flags=re.DOTALL)
             if SKIP.search(source):
@@ -84,17 +92,19 @@ if __name__ == "__main__":
     parser.add_argument("fmz", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--candidates", type=Path)
+    parser.add_argument("--stateful", action="store_true")
     args = parser.parse_args()
     if args.candidates:
         entries = [
             r
-            for r in pine.collect(args.pine)["entries"]
+            for r in ([] if args.stateful else pine.collect(args.pine)["entries"])
             if r["entry"].removeprefix("Pine_") in pine.SUBSET
         ]
-        entries.extend(fmz.collect(args.fmz)["entries"])
+        selected = fmz.STATEFUL if args.stateful else fmz.REVIEWED
+        entries.extend(r for r in fmz.collect(args.fmz)["entries"] if r["path"] in selected)
         args.candidates.write_text(
             json.dumps({"entries": entries}, ensure_ascii=False), encoding="utf8"
         )
-    rows = list(scan(args.pine, args.fmz))
+    rows = list(scan(args.pine, args.fmz, args.stateful))
     args.output.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf8")
     print(Counter((kind, result == "syntax pass only") for kind, _, result in rows))

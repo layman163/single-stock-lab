@@ -186,8 +186,12 @@ def compile_signals(source):
     c.block(ast.parse("\n".join(lines)).body)
     require(c.ids and len(c.orders) >= 2, "Incomplete")
 
+    return c.orders, c.percent, family_key(c.orders)
+
+
+def family_key(orders, extra=()):
     # Bound the expanded tree before serializing shared expressions.
-    pending = [expr for _, _, expr in c.orders]
+    pending = [expr for _, _, expr in orders] + list(extra)
     budget = 2048
     while pending:
         budget -= 1
@@ -201,12 +205,13 @@ def compile_signals(source):
             return tuple(map(shape, x))
         return "#" if type(x) is int and x >= 0 else x
 
-    family = tuple((entry, str(side), shape(expr)) for entry, side, expr in c.orders)
-    fingerprint = hashlib.sha256(repr(family).encode()).hexdigest()
-    return c.orders, c.percent, fingerprint
+    family = tuple((entry, str(side), shape(expr)) for entry, side, expr in orders)
+    if extra:
+        family += tuple(shape(item) for item in extra)
+    return hashlib.sha256(repr(family).encode()).hexdigest()
 
 
-def render(source, row):
+def render(source, row, *, stateful=False):
     notices = [
         l.strip()[2:].strip()
         for l in source.splitlines()
@@ -225,7 +230,20 @@ def render(source, row):
         ),
         "Mixed license",
     )
-    orders, percent, fp = compile_signals(source)
+    size = "目标一股。"
+    if stateful:
+        from pine_state_runtime import STATE_TEMPLATE
+        from pine_stateful import parse
+
+        orders, percent, states, layers, quantity, bracket = parse(source)
+        fp = family_key(orders, states + (bracket or ()))
+        template = STATE_TEMPLATE.replace("EXTRA_GRAPH", repr((states, layers, quantity, bracket)))
+        size = f"每次{quantity}股，最多{layers}笔同向持仓。"
+        if bracket:
+            size += "持仓确认后挂互斥止损与止盈限价单，同日双触发按工作台先检查止损。"
+    else:
+        template = TEMPLATE
+        orders, percent, fp = compile_signals(source)
     require(re.fullmatch(r"Pine_[a-zA-Z0-9_]+", row["entry"]), "Invalid identifier")
     header = [
         "SPDX-License-Identifier: MPL-2.0",
@@ -235,12 +253,14 @@ def render(source, row):
     ]
     code = "".join("# " + line + "\n" for line in header)
     code += (
-        TEMPLATE.replace("PineAdapter", row["entry"])
+        template.replace("PineAdapter", row["entry"])
         .replace("ORDER_GRAPH", repr(orders))
         .replace("PERCENT_SIZE", repr(percent))
     )
     row.update(code=code, fingerprint=fp)
-    row["note"] += (
-        "目标权益100%，跳空或费用可能导致拒单。" if percent else "目标一股。"
-    ) + "日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。"
+    row["note"] += ("目标权益100%，跳空或费用可能导致拒单。" if percent else size) + (
+        "日线收盘判断，次日开盘执行市价单，使用工作台费率。"
+        if stateful
+        else "日线收盘判断，下一开盘按工作台费率撮合，不复制图表或原资金设置。"
+    )
     return row
