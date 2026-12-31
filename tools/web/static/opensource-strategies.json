@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 245,
-    "validated": 162,
-    "noTrades": 31,
+    "total": 249,
+    "validated": 165,
+    "noTrades": 32,
     "excluded": 52
   },
   "verification": {
@@ -3679,6 +3679,11 @@
       "repository": "https://github.com/vnpy/vnpy_ctastrategy",
       "commit": "da83e29f765fafd919ebb84f66c04614586d0d61",
       "license": "MIT"
+    },
+    {
+      "repository": "https://github.com/ta4j/ta4j",
+      "commit": "12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f",
+      "license": "MIT"
     }
   ],
   "chunks": [
@@ -3709,6 +3714,10 @@
     {
       "file": "opensource-strategies-007.json",
       "sha256": "9053ce701dcbaec715d6ceb142f56fec0affd1a20c4f4a83130a917004368648"
+    },
+    {
+      "file": "opensource-strategies-008.json",
+      "sha256": "86b1b2d5bb9bb7b0b4d51fb9334343b0c81749b183e70d6a5a59aa26a60e4d49"
     }
   ]
 }

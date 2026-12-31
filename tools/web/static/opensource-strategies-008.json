@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "698da9d5b86a97b0",
+      "title": "EWO RSI exhaustion filter",
+      "entry": "Pine_B7MQqWes",
+      "path": "assets/strategy/bit-exact/ewo_rsi_advanced_signals_strategy_exhaustion_filter_B7MQqWes.pine",
+      "sourceUrl": "https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/ewo_rsi_advanced_signals_strategy_exhaustion_filter_B7MQqWes.pine",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "记忆RSI低于30的超卖状态。上穿40且满足资金流、量能、EWO上升与突破或超卖条件做多。下穿60且资金流转弱、EWO下降并放量时做空。信号严格交替。每次目标一股。日线收盘判断，下一开盘按工作台费率撮合，忽略原绘图及滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0\n# © Pridarasx\n# Source: https://github.com/theonetrade/pynecore-strategies/blob/13f6388d7d95144bb828f8881bede77cf2008ea7/assets/strategy/bit-exact/ewo_rsi_advanced_signals_strategy_exhaustion_filter_B7MQqWes.pine\n# Modified for StockLab daily Backtrader execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_B7MQqWes(bt.Strategy):\n    def __init__(self):\n        self.oversold = False\n        self.rsi = bt.ind.RSI_Safe(self.data.close,period=14)\n        self.last_signal = 0\n        self.previous = None\n\n    def target(self, direction):\n        current = (self.position.size > 0) - (self.position.size < 0)\n        if direction != current:\n            self.order_target_size(target=direction)\n\n    def prenext(self):\n        self.next()\n\n    def next(self):\n        if len(self)<15:\n            return\n        d = self.data\n        rsi = self.rsi[0]\n        if rsi<30:\n            self.oversold = True\n        if len(self)<34:\n            return\n        mid = [(d.high[-i]+d.low[-i])/2 for i in range(34)]\n        ewo = sum(mid[:5])/5-sum(mid)/34\n        before,self.previous = self.previous,ewo\n        if before is None or d.volume[0]<=0.8*sum(d.volume.get(size=20))/20:\n            return\n        typical = [(d.high[-i]+d.low[-i]+d.close[-i])/3 for i in range(15)]\n        pos = sum(typical[i]*d.volume[-i] for i in range(14) if typical[i]>typical[i+1])\n        neg = sum(typical[i]*d.volume[-i] for i in range(14) if typical[i]<typical[i+1])\n        if pos+neg==0:\n            return\n        mfi = 100*pos/(pos+neg)\n        breakout = d.close[0]>max(d.high.get(ago=-1,size=10))\n        if self.rsi[-1]<=40<rsi and mfi>30 and ewo>before and (breakout or self.oversold):\n            self.oversold = False\n            if self.last_signal!=1:\n                self.target(1)\n                self.last_signal = 1\n        elif self.rsi[-1]>=60>rsi and mfi<70 and ewo<before and self.last_signal!=-1:\n            self.target(-1)\n            self.last_signal = -1\n",
+      "fingerprint": "45ae63d5e28851d0024d02eacff9bd5544e24f2de2b2d5fd086f605996669a90",
+      "sourceSha256": "46e4cebe1c7fd16325ba88d67d6a18300ee7ccdce252399b695541fd6f9c89c1",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 635,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "f8bf187f86e7e58eabd0d6e99612426406371d641b644850458f464fd033cb3d",
+          "directions": "a5bd156c2ca57347c4fc5181aead25acdf371dad3772f4a58c3784052ecd9f2b"
+        },
+        "cycle": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "10adca3b472ebd2e3ab0627bc5ad779f76284e3a7e701109cce3fe4d06e80792",
+          "directions": "1a2e901672fff8dbbf14833acf67bf99af258c723384e602f3ab77179e6bcbdc"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "7e664c40b39c264c1c14030e249db686034de76af38a3c3d345b499b71e778b6",
+          "directions": "5b70d180dc1963bc57e2437cc4823e0b7ce30018649ca340057436bb65e3c880"
+        }
+      }
+    },
+    {
+      "id": "00bcdf051d161a13",
+      "title": "ta4j · CCICorrectionStrategy",
+      "entry": "TA4J_CCICorrectionStrategy",
+      "path": "ta4j-examples/src/main/java/ta4jexamples/strategies/CCICorrectionStrategy.java",
+      "sourceUrl": "https://github.com/ta4j/ta4j/blob/12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f/ta4j-examples/src/main/java/ta4jexamples/strategies/CCICorrectionStrategy.java",
+      "framework": "ta4j",
+      "license": "MIT",
+      "note": "200根CCI高于100且5根CCI低于-100买入，反向条件平仓。前5根不交易，均值与平均绝对偏差使用已有窗口。 单股日线，每笔一股，下一开盘按工作台费率成交。采用浮点计算。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ta4j/ta4j/blob/12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f/ta4j-examples/src/main/java/ta4jexamples/strategies/CCICorrectionStrategy.java\n# Python daily port of the original long-only rules.\n# MIT License\n# Attribution: ta4j contributors (see AUTHORS at the pinned revision).\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass TA4J_CCICorrectionStrategy(bt.Strategy):\n    def __init__(self):\n        self.prices = []\n\n    def next(self):\n        d = self.data\n        self.prices = (self.prices+[(d.high[0]+d.low[0]+d.close[0])/3])[-200:]\n        if len(self)<=5:\n            return\n        def cci(xs):\n            mean = sum(xs)/len(xs)\n            deviation = sum(abs(x-mean) for x in xs)/len(xs)\n            return (xs[-1]-mean)/(.015*deviation) if deviation else 0\n        slow,fast = cci(self.prices),cci(self.prices[-5:])\n        enter = slow>100 and fast< -100\n        leave = slow< -100 and fast>100\n        if not self.position and enter:\n            self.buy(size=1)\n        elif self.position and leave:\n            self.close()\n",
+      "sourceSha256": "36ebaf4428da06f8d3e9881df2e5c9793cebcee7d77c54af0e5b88361b86aa9f",
+      "fingerprint": "96b270c3881f91f45f0122131108f4fb5ed0dc16d34a44f9ed985a87aa7d145f",
+      "fills": 3,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "22009cfc7a492cb117052e8e508042b68538a15f4187dbbd5af64522da9c3378",
+          "directions": "9217d179ccac9ec10a2af08460a8ec0b0ed35af2ce8b5831357b79d39f806752"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "e03152718741b37397b6e8b7190aa5fd9b30f612c8cadc359f9c618759b64df4",
+          "directions": "7f52764ecdc9fa76f7854dd481c306161c0a190a398405e013f8d63ea052df04"
+        },
+        "shock": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "10c29c8a9db193d94b71534b5fb52598bb356f562dcf76d678bdf2ec96235723",
+          "directions": "77140998ebefc01d64e65b05c000f6552f0e645f83eba98b20679273833ef0f8"
+        }
+      }
+    },
+    {
+      "id": "de4cdced41e3835f",
+      "title": "ta4j · ADXStrategy",
+      "entry": "TA4J_ADXStrategy",
+      "path": "ta4j-examples/src/main/java/ta4jexamples/strategies/ADXStrategy.java",
+      "sourceUrl": "https://github.com/ta4j/ta4j/blob/12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f/ta4j-examples/src/main/java/ta4jexamples/strategies/ADXStrategy.java",
+      "framework": "ta4j",
+      "license": "MIT",
+      "note": "ADX高于20时，正DI上穿负DI且收盘高于50根均线买入，下穿且低于均线平仓。按源码Wilder均值预热。 单股日线，每笔一股，下一开盘按工作台费率成交。采用浮点计算。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ta4j/ta4j/blob/12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f/ta4j-examples/src/main/java/ta4jexamples/strategies/ADXStrategy.java\n# Python daily port of the original long-only rules.\n# MIT License\n# Attribution: ta4j contributors (see AUTHORS at the pinned revision).\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass TA4J_ADXStrategy(bt.Strategy):\n    def __init__(self):\n        self.plus = self.minus = self.adx = None\n        self.previous = None\n\n    def next(self):\n        d = self.data\n        i = len(self)-1\n        if i<14:\n            return\n        up,down = d.high[0]-d.high[-1], d.low[-1]-d.low[0]\n        p = up if up>max(0,down) else 0\n        m = down if down>max(0,up) else 0\n        if self.plus is None:\n            self.plus,self.minus = p,m\n        else:\n            self.plus += (p-self.plus)/14\n            self.minus += (m-self.minus)/14\n        # The same positive ATR divides both DM values and cancels in DX and ordering.\n        total = self.plus+self.minus\n        delta = self.plus-self.minus\n        dx = 100*abs(delta)/total if total else 0\n        self.adx = dx if self.adx is None else self.adx+(dx-self.adx)/14\n        if i<15:\n            return\n        prev = self.previous\n        if delta:\n            self.previous = delta\n        if prev is None or self.adx<=20:\n            return\n        xs = d.close.get(size=min(len(self),50))\n        avg = sum(xs)/len(xs)\n        enter = prev<0<delta and d.close[0]>avg\n        leave = prev>0>delta and d.close[0]<avg\n        if not self.position and enter:\n            self.buy(size=1)\n        elif self.position and leave:\n            self.close()\n",
+      "sourceSha256": "d7db6feeafb1cbe23ac900726e38ad59a5df278f8290d86c09165936649d6544",
+      "fingerprint": "40dd6d40948372842156cd6e0654635822712978fbb94c7f5a9858f2b75d040a",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "f4706c54b84bbb950f7eb7fedf5bfdd7c31797f5d09517267f400d4b9585ce42",
+          "directions": "0f0525485d9e9fee81153e70707e02c2339cde69cf9ae14f439837bb46ab5547"
+        },
+        "cycle": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "601b21df37254a576cb21a346e6b0b7e9c07114cdf46a8e874faab647388c987",
+          "directions": "eedbe17d7c28f4339df0b5dd2dec81995d41f55630eff2ad755263a6776b3861"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "38e63267e9675a38eadb82496a073e286e04c7cb308a934a2b0e37dae67bb655",
+          "directions": "d87e44c40bf6a31429691ca3d47da35b7560fb8780cae9b7dee3bf4bb854744c"
+        }
+      }
+    },
+    {
+      "id": "a8978699f55ad905",
+      "title": "ta4j · MovingMomentumStrategy",
+      "entry": "TA4J_MovingMomentumStrategy",
+      "path": "ta4j-examples/src/main/java/ta4jexamples/strategies/MovingMomentumStrategy.java",
+      "sourceUrl": "https://github.com/ta4j/ta4j/blob/12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f/ta4j-examples/src/main/java/ta4jexamples/strategies/MovingMomentumStrategy.java",
+      "framework": "ta4j",
+      "license": "MIT",
+      "note": "9根EMA高于26根EMA、14根随机指标K下穿20且MACD高于18根信号线买入。反向且K上穿80时退出。 单股日线，每笔一股，下一开盘按工作台费率成交。采用浮点计算。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ta4j/ta4j/blob/12621a2e4e9b2f962ab4ebc4c0dde233068c0e1f/ta4j-examples/src/main/java/ta4jexamples/strategies/MovingMomentumStrategy.java\n# Python daily port of the original long-only rules.\n# MIT License\n# Attribution: ta4j contributors (see AUTHORS at the pinned revision).\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass TA4J_MovingMomentumStrategy(bt.Strategy):\n    def __init__(self):\n        self.fast = self.slow = self.signal = None\n        self.k20 = self.k80 = None\n\n    def next(self):\n        d = self.data\n        i = len(self)-1\n        c = d.close[0]\n        if i>=9:\n            self.fast = c if self.fast is None else self.fast+2*(c-self.fast)/10\n        if i>=26:\n            self.slow = c if self.slow is None else self.slow+2*(c-self.slow)/27\n            macd = self.fast-self.slow\n            self.signal = macd if self.signal is None else self.signal+2*(macd-self.signal)/19\n        if i<13:\n            return\n        hi,lo = max(d.high.get(size=14)),min(d.low.get(size=14))\n        if hi==lo:\n            self.k20 = self.k80 = None\n            return\n        k = 100*(c-lo)/(hi-lo)\n        below = self.k20 is not None and self.k20>20>k\n        above = self.k80 is not None and self.k80<80<k\n        if k!=20:\n            self.k20 = k\n        if k!=80:\n            self.k80 = k\n        if self.signal is None:\n            return\n        enter = self.fast>self.slow and below and macd>self.signal\n        leave = self.fast<self.slow and above and macd<self.signal\n        if not self.position and enter:\n            self.buy(size=1)\n        elif self.position and leave:\n            self.close()\n",
+      "sourceSha256": "111c4e705e15805ac255eb88adc753ec3ee19c6f05fdb446ee3fdba7b888db8d",
+      "fingerprint": "d27367367295b27ac85aca37dae7fd868c087c6a816ea9e27ed043a6609450b7",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "444d4e5db4340e45d62c5c5366bb3bb90d74cd42003969e011dd53642f0024ed",
+          "directions": "154619518cbcd006263f28e0302326b90ba60a96976629912d608eb81b5ad6b5"
+        },
+        "shock": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "ccc7257e15378dc0e1cdbb1629c8506474586efbc54fa4bccb9be656371f36e5",
+          "directions": "5a80c6eab9a182198d3f736a83ee760129b5582c6c909e0475d39ae218a8c620"
+        }
+      }
+    }
+  ]
+}

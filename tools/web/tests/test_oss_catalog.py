@@ -92,7 +92,7 @@ class ShardedCatalogTests(unittest.TestCase):
         directions = set()
         for row in rows:
             self.assertRegex(row["sourceSha256"], r"^[0-9a-f]{64}$")
-            self.assertEqual(row["status"], "validated")
+            self.assertIn(row["status"], {"validated", "no_trades"})
             traces = row["prefixChecks"]
             self.assertEqual(set(traces), {"trend", "cycle", "shock"})
             self.assertGreater(sum(t["fills"] for t in traces.values()), 0)
@@ -105,5 +105,5 @@ class ShardedCatalogTests(unittest.TestCase):
             if row["framework"] == "Pine":
                 self.assertIn("Mozilla Public License 2.0", row["code"])
                 self.assertIn("©", row["code"])
-            elif row["framework"] == "vn.py":
+            elif row["framework"] in ("vn.py", "ta4j"):
                 self.assertIn("Permission is hereby granted", row["code"])

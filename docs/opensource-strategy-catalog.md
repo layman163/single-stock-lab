@@ -99,3 +99,5 @@ python -m unittest discover -s tools/web/tests -p 'test_*catalog.py'
 检查点包含候选摘要。只有相同输入可续跑。逐项核验许可、署名、信号差异、历史前缀和执行语义，将通过审核的完整行单独写入 reviewed.jsonl。使用 `python tools/validate_bulk_strategy_catalog.py publish --results /tmp/reviewed.jsonl` 在独立分支创建分片。发布会再次执行 inspect 和 run，核对状态、参数、成交笔数和日线数。发布工具不能替代人工许可或信号复核。
 
 详见[云端实测记录](oss-intake-audit.md)。
+
+后续新增来源、逐条交易规则映射、分行情验证及未纳入候选见[第二批云端复核](oss-round2.md)。

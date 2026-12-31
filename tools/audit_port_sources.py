@@ -1,0 +1,62 @@
+"""Regenerate reviewed second-round candidates from pinned Git objects and compare them."""
+
+import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+
+import import_pine_signals
+import import_ta4j_signals
+import import_vnpy_signals
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "web"))
+import oss_catalog
+
+
+def audit(root, importer, published):
+    candidates = {r["id"]: r for r in importer.collect(root)["entries"]}
+    count = 0
+    for row in published:
+        if not row["sourceUrl"].startswith(importer.REPO + "/blob/"):
+            continue
+        expected = candidates[row["id"]]
+        for key in (
+            "entry",
+            "code",
+            "path",
+            "sourceUrl",
+            "sourceSha256",
+            "license",
+            "fingerprint",
+            "framework",
+        ):
+            if expected[key] != row[key]:
+                raise ValueError(f"{row['entry']} differs from generated {key}")
+        raw = subprocess.check_output(
+            ["git", "-C", str(root), "show", importer.COMMIT + ":" + row["path"]]
+        )
+        if hashlib.sha256(raw).hexdigest() != row["sourceSha256"]:
+            raise ValueError("Source digest mismatch")
+        count += 1
+    print(importer.REPO, importer.COMMIT, count)
+    return count
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pine", type=Path)
+    parser.add_argument("vnpy", type=Path)
+    parser.add_argument("ta4j", type=Path)
+    a = parser.parse_args()
+    rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
+    total = sum(
+        audit(root, importer, rows)
+        for root, importer in (
+            (a.pine, import_pine_signals),
+            (a.vnpy, import_vnpy_signals),
+            (a.ta4j, import_ta4j_signals),
+        )
+    )
+    if total != len(rows) or total == 0:
+        raise SystemExit("Unmapped published source")

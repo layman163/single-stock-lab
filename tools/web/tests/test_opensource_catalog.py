@@ -162,7 +162,7 @@ assert.equal(dom.cards.children.filter(row => row.href.startsWith('https://githu
 
     @unittest.skipUnless(studio.available(), "requires the original safe studio runtime")
     def test_representative_strategies_run_in_actual_sandbox(self):
-        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu", "Pine"):
+        for framework in ("Backtrader", "Freqtrade", "LEAN", "Freqtrade 社区", "Jesse", "PyAlgoTrade", "quant-trading", "Backtrader 社区", "cn-trader", "Hikyuu", "Pine", "ta4j", "vn.py"):
             row = next(r for r in DATA["entries"] if r["framework"] == framework
                        and r["status"] == "validated")
             with self.subTest(framework=framework, entry=row["entry"]):
