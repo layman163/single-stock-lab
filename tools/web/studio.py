@@ -48,7 +48,14 @@ class StudioError(ValueError):
     pass
 
 
-def available():
+_remote = None
+
+def configure_remote(broker):
+    global _remote
+    _remote = broker
+
+
+def local_available():
     return (
         sys.platform == "linux"
         and BWRAP.is_file()
@@ -56,8 +63,24 @@ def available():
     )
 
 
+def available():
+    return _remote.available() if _remote is not None else local_available()
+
+
 def sandbox(payload):
     if not available():
+        raise StudioError("Studio unavailable: isolated Linux/Bubblewrap worker is not ready.")
+    if _remote is not None:
+        from remote_studio import BrokerError
+        try:
+            return _remote.submit(payload)
+        except BrokerError as exc:
+            raise StudioError(str(exc)) from None
+    return local_sandbox(payload)
+
+
+def local_sandbox(payload):
+    if not local_available():
         raise StudioError("策略编辑器需要 Linux、Bubblewrap 和 studio 依赖。未启动任何策略。")
     # Mount only the interpreter, runtime libraries, explicitly supported packages
     # and the shared calculation modules. No repository, home, token, sockets or /proc.

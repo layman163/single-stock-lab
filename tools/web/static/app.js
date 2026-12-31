@@ -938,7 +938,7 @@ function drawOpenSourceRows(q){
   if(!openSourceCatalog){
     $('libraryContext').textContent='正在加载 开源策略目录…';
     add(cards,'empty-library','正在读取开源策略清单。');
-    if(!openSourceLoading)openSourceLoading=fetch('/opensource-strategies.json?v=oss-20261231',{redirect:'error'})
+    if(!openSourceLoading)openSourceLoading=fetch('/opensource-strategies.json?v=oss-remote-20261231',{redirect:'error'})
       .then(r=>{if(!r.ok)throw Error('读取失败');return r.json();})
       .then(data=>{
         if(data.schema!==1||!Array.isArray(data.entries))throw Error('目录格式不正确');
@@ -982,6 +982,7 @@ function drawCards() {
   const python=category===pythonCategory,oss=category===openSourceCategory;
   $('library').classList.toggle('python-library',python||oss);
   $('pythonHint').hidden=!python;$('opensourceHint').hidden=!oss;
+  if($('opensourceBatch'))$('opensourceBatch').hidden=!oss||!studioSignals;
   $('opensourceHint').querySelector('span').textContent=studioSignals?
     '开源平台及社区策略 · 源码与出处可追溯。通过隔离回测的条目可在单股日线编辑器运行；未兼容示例仅供查阅。':
     '当前环境不支持 Python 安全隔离，仅提供完整开源目录、兼容性和源码链接；请在支持隔离执行的工作台运行。';

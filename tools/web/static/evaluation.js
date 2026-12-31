@@ -107,7 +107,10 @@ function populate(data){
       return {engine:"studio",id:"saved:"+row.id,title:row.name,code:v.code,entry:v.entry,params:v.params||{},modules,framework:"本地保存版本 "+v.version};
     });
   }catch{/* Browser storage may be unavailable. */}
-  for(const id of ["w75","ma200","vol","rsi"]) {
+  if(new URLSearchParams(location.search).get("source")==="opensource"){
+    activeType="opensource";
+    document.querySelectorAll("[data-type]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.type===activeType)));
+  }else for(const id of ["w75","ma200","vol","rsi"]) {
     const r=types.native.find(x=>x.id===id);if(r)selected.set(key(r),r);
   }
   if(!data.studio)$("progressDetail").textContent="当前环境无 Python 隔离执行器，仅原生策略可运行。";
