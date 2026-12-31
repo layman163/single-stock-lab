@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 548,
-    "validated": 433,
-    "noTrades": 63,
+    "total": 551,
+    "validated": 435,
+    "noTrades": 64,
     "excluded": 52
   },
   "verification": {
@@ -3882,6 +3882,12 @@
       "commit": "02d4ddf939376169df60edd4836aa8b3a0b6a95a",
       "license": "MIT",
       "scope": "Just0sAnd1s · independent Backtrader classes and original sizing"
+    },
+    {
+      "repository": "https://github.com/samLeung24/alpaca-market-data-terminal",
+      "commit": "decf24cc717288eade686f13155ba4bcb54b8976",
+      "license": "MIT",
+      "scope": "samLeung24 · daily pandas target weights"
     }
   ],
   "chunks": [
@@ -4000,6 +4006,10 @@
     {
       "file": "opensource-strategies-029.json",
       "sha256": "867fd1afe957e170aea190e3078c00995427f28f648495b877af27a0561d115b"
+    },
+    {
+      "file": "opensource-strategies-030.json",
+      "sha256": "07e8db191669d40751d71f5c400a23796a976a74d1083e06baf82d1ab55b6ef5"
     }
   ]
 }

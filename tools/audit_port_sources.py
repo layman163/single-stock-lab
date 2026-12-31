@@ -8,6 +8,7 @@ from pathlib import Path
 
 import import_ampyfin
 import import_bt_batch20 as batch20
+import import_pandas21 as pandas21
 import import_bt_cohort as cohort
 import import_bt_selection as selection
 import import_daily_bt as daily_bt
@@ -74,7 +75,7 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
-    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS):
+    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS):
         parser.add_argument(owner, type=Path)
     parser.add_argument("ampyfin", type=Path)
     a = parser.parse_args()
@@ -86,6 +87,7 @@ if __name__ == "__main__":
             *((getattr(a, owner), cohort.importer(owner)) for owner in cohort.PROJECTS),
             *((getattr(a, owner), selection.importer(owner)) for owner in selection.PROJECTS),
             *((getattr(a, owner), batch20.importer(owner)) for owner in batch20.PROJECTS),
+            *((getattr(a, owner), pandas21.importer(owner)) for owner in pandas21.PROJECTS),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),

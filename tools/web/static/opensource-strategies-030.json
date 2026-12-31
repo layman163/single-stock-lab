@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "1594ae9fb8e040d9",
+      "title": "Terminal · 长均线上方动量",
+      "entry": "Terminal_trend",
+      "path": "src/strategies.py",
+      "sourceUrl": "https://github.com/samLeung24/alpaca-market-data-terminal/blob/decf24cc717288eade686f13155ba4bcb54b8976/src/strategies.py",
+      "framework": "Terminal",
+      "license": "MIT",
+      "note": "MACD 高于信号且收盘在200日线上买入，任一反向退出。 原版0/1收盘权重，工作台日线用现金除收盘价取整，次日开盘按平台费率成交，拒单后目标仍为1会重试，不复现原收益。 合成回测中出现 44 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "samLeung24",
+      "sourceSha256": "fd37200bcba060bd1ae11832883215c7156ec189a62c96b764060b65ec8d3ba7",
+      "sourceFiles": {
+        "LICENSE": "5015b060f77c80de6b32aac4e092b4d4e34d08e3876682a3b46e7be7931359cd",
+        "src/indicators.py": "53b1b6f8c922c64db5ec306d12841ae68dbb81439f1b46dd92c4cf0d4ecb47df",
+        "src/backtester.py": "1075ea268911d63e8cd307d09d94fb362043022df33454e5c56dfe5d8dcc5f61"
+      },
+      "fingerprint": "63c4367c25cf6c439c7cf3916477ec0db79feae72270a1be7aaaaefe5b6e17fe",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/samLeung24/alpaca-market-data-terminal/blob/decf24cc717288eade686f13155ba4bcb54b8976/src/strategies.py\n# Modified for StockLab: generate_macd_sma_trend_signals, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 samLeung24\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.fast=s.slow_price=c\n            s.line=0\n        s.fast=2/13*c+11/13*s.fast\n        s.slow_price=2/27*c+25/27*s.slow_price\n        macd=s.fast-s.slow_price\n        s.line=0.2*macd+0.8*s.line\n        ma=sum(C[-200:])/200 if i>=199 else float('nan')\n\n        enter=macd>s.line and c>ma\n        leave=macd<s.line or c<ma\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Terminal_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,0,0,0,c,0)\n        if w and not self.position:\n            qty=int(self.broker.getcash()/c)\n            if qty:\n                self.buy(size=qty)\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 46,
+      "rejected": 44,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 19,
+          "rejected": 22,
+          "sha256": "c07245e0f6b6f63b5e54ab1a366170f6a8873af22a6d2541e0fddc8925927643",
+          "directions": "9d3c43af1a012ffc38a6bdc7eb10eb4e04e65745be684956f008252349ba8b24"
+        },
+        "cycle": {
+          "fills": 9,
+          "rejected": 44,
+          "sha256": "b92dbb34468827925c460a189595df2cc143ccf90cc552b0bf232450c735374b",
+          "directions": "2975887fdc588c1806efc5a4ae491bde9f31c409306ad992ea9a3b7a435ffebe"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 61,
+          "sha256": "adaf340ee1c71a010a6367fec514e4466b9dc6629542c4f7c9297f6d073a9b85",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "5af7b70708f6911d",
+      "title": "Terminal · 双极值反转",
+      "entry": "Terminal_mean_reversion",
+      "path": "src/strategies.py",
+      "sourceUrl": "https://github.com/samLeung24/alpaca-market-data-terminal/blob/decf24cc717288eade686f13155ba4bcb54b8976/src/strategies.py",
+      "framework": "Terminal",
+      "license": "MIT",
+      "note": "简单滚动RSI14低于30且跌破20日两倍样本标准差下轨进入，高于70且越上轨退出。 原版0/1收盘权重，工作台日线用现金除收盘价取整，次日开盘按平台费率成交，拒单后目标仍为1会重试，不复现原收益。 合成回测中出现 102 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "samLeung24",
+      "sourceSha256": "fd37200bcba060bd1ae11832883215c7156ec189a62c96b764060b65ec8d3ba7",
+      "sourceFiles": {
+        "LICENSE": "5015b060f77c80de6b32aac4e092b4d4e34d08e3876682a3b46e7be7931359cd",
+        "src/indicators.py": "53b1b6f8c922c64db5ec306d12841ae68dbb81439f1b46dd92c4cf0d4ecb47df",
+        "src/backtester.py": "1075ea268911d63e8cd307d09d94fb362043022df33454e5c56dfe5d8dcc5f61"
+      },
+      "fingerprint": "525a3f98288afd8c8d3b16e873bc270ee2d7d083c36ebfa8759d1915ead4949f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/samLeung24/alpaca-market-data-terminal/blob/decf24cc717288eade686f13155ba4bcb54b8976/src/strategies.py\n# Modified for StockLab: generate_rsi_bollinger_mean_reversion_signals, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 samLeung24\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<19:\n            return 0\n        delta=[a-b for a,b in zip(C[-14:], C[-15:-1])]\n        gain=sum(max(0,x) for x in delta)\n        loss=sum(max(0,-x) for x in delta)\n        rsi=100*gain/(gain+loss) if gain+loss else 50\n        mid=sum(C[-20:])/20\n        width=2*(sum((x-mid)**2 for x in C[-20:])/19)**0.5\n\n        enter=rsi<30 and c<mid-width\n        leave=rsi>70 and c>mid+width\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Terminal_mean_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,0,0,0,c,0)\n        if w and not self.position:\n            qty=int(self.broker.getcash()/c)\n            if qty:\n                self.buy(size=qty)\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 9,
+      "rejected": 102,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 2,
+          "sha256": "738739ed40382bb89fccca626ac7ef453f63da9331621cd1c03fdd64efdcd0e6",
+          "directions": "dc5ee239805389496cadd1f6b73b40635fb6127ef741397776142bfb7e005320"
+        },
+        "cycle": {
+          "fills": 12,
+          "rejected": 231,
+          "sha256": "ff357e992091799809972104a4481fb386c6e9255f9a4b28226fde19c2297dbd",
+          "directions": "229ef6ad0c0224cadbf6c80108830fc32def1bb135356f81e8ca02df96fe6a0c"
+        },
+        "shock": {
+          "fills": 8,
+          "rejected": 212,
+          "sha256": "4101c20a87bd238925c033fc4b5b8f4016e16ba211387d23477aa8c06d74ea22",
+          "directions": "3bfee470a3df53a8e2ccaf5cc6872ba60563f6aacf51b7f3bf99dee11c6b4f14"
+        }
+      }
+    },
+    {
+      "id": "632c6a5c8b01b8ef",
+      "title": "Terminal · 中等动量突破",
+      "entry": "Terminal_custom",
+      "path": "src/strategies.py",
+      "sourceUrl": "https://github.com/samLeung24/alpaca-market-data-terminal/blob/decf24cc717288eade686f13155ba4bcb54b8976/src/strategies.py",
+      "framework": "Terminal",
+      "license": "MIT",
+      "note": "收盘在200日线上、EMA20高于SMA50、MACD多头、RSI在50至70且突破上轨。跌破EMA20或中轨、MACD转弱或RSI低于45离场。 原版0/1收盘权重，工作台日线用现金除收盘价取整，次日开盘按平台费率成交，拒单后目标仍为1会重试，不复现原收益。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "samLeung24",
+      "sourceSha256": "fd37200bcba060bd1ae11832883215c7156ec189a62c96b764060b65ec8d3ba7",
+      "sourceFiles": {
+        "LICENSE": "5015b060f77c80de6b32aac4e092b4d4e34d08e3876682a3b46e7be7931359cd",
+        "src/indicators.py": "53b1b6f8c922c64db5ec306d12841ae68dbb81439f1b46dd92c4cf0d4ecb47df",
+        "src/backtester.py": "1075ea268911d63e8cd307d09d94fb362043022df33454e5c56dfe5d8dcc5f61"
+      },
+      "fingerprint": "ef1a5d05ddd35db51638be39e23a8e4ec6cf4dbcfe0d8f373191575449422317",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/samLeung24/alpaca-market-data-terminal/blob/decf24cc717288eade686f13155ba4bcb54b8976/src/strategies.py\n# Modified for StockLab: generate_custom_multifactor_signals, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 samLeung24\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.fast=s.slow_price=c\n            s.line=0\n        s.fast=2/13*c+11/13*s.fast\n        s.slow_price=2/27*c+25/27*s.slow_price\n        macd=s.fast-s.slow_price\n        s.line=0.2*macd+0.8*s.line\n        ma=sum(C[-200:])/200 if i>=199 else float('nan')\n\n        s.ema=c if not i else 2/21*c+19/21*s.ema\n\n        if i<19:\n            return 0\n        delta=[a-b for a,b in zip(C[-14:], C[-15:-1])]\n        gain=sum(max(0,x) for x in delta)\n        loss=sum(max(0,-x) for x in delta)\n        rsi=100*gain/(gain+loss) if gain+loss else 50\n        mid=sum(C[-20:])/20\n        width=2*(sum((x-mid)**2 for x in C[-20:])/19)**0.5\n\n        enter=c>ma and s.ema>sum(C[-50:])/50 and macd>s.line and 50<rsi<70 and c>mid+width\n        leave=c<s.ema or macd<s.line or rsi<45 or c<mid\n        s.active=(s.active or enter) and not leave\n        return int(s.active)\n\nclass Terminal_custom(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,0,0,0,c,0)\n        if w and not self.position:\n            qty=int(self.broker.getcash()/c)\n            if qty:\n                self.buy(size=qty)\n        elif not w and self.position:\n            self.close()\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 2,
+          "sha256": "d1bbbf0fbe75629f5f7d3b401d32beb8058d7d7536b836b7406dfa48d6f7d1fb",
+          "directions": "4cdcd939f00fb243bbd2f854f3067c4becfba21e6eb49390993d0b900a233701"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 2,
+          "sha256": "b500ec10845e9849af2300d4d0d514ff1d143d3b118b570581aefce4434d270b",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    }
+  ]
+}
