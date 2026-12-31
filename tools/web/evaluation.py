@@ -372,18 +372,33 @@ def summarize(rows, strategy, expected=None):
     return out
 
 
-def compute(plan, cancel, progress, *, execute=None):
+def check_window(tape, start, end):
+    # A truncated stock history is not silently treated as the requested period.
+    if (len(tape) < 60 or (date.fromisoformat(tape[0].day) - date.fromisoformat(start)).days > 14
+            or (date.fromisoformat(end) - date.fromisoformat(tape[-1].day)).days > 14):
+        raise EvaluationError("区间行情不完整或不足 60 个交易日。")
+
+
+def requires_reference(plan):
+    return any(
+        s["engine"] == "native"
+        and any(k == "market" for k, _ in strategy_params.leaves({s["id"]: s["params"]}))
+        for s in plan["strategies"]
+    )
+
+
+def compute(plan, cancel, progress, *, execute=None, frozen=None):
     rows, provenance = [], {}
     total = sum(len(plan["symbols"]) * len(plan["periods"]) * (3 if s["engine"] == "native" else 2)
                 for s in plan["strategies"])
-    needs_reference = any(s["engine"] == "native" and
-                          any(k == "market" for k, _ in strategy_params.leaves({s["id"]: s["params"]}))
-                          for s in plan["strategies"])
+    needs_reference = requires_reference(plan)
     for symbol in plan["symbols"]:
         if cancel.is_set():
             break
         try:
-            bars, ref, prices, provenance[symbol] = load_data(plan, symbol, needs_reference)
+            bars, ref, prices, provenance[symbol] = (
+                frozen[symbol] if frozen is not None else load_data(plan, symbol, needs_reference)
+            )
             data_error = None
         except (ValueError, OSError, ArithmeticError) as exc:
             data_error = str(exc)[:300] or "行情读取失败。"
@@ -401,10 +416,7 @@ def compute(plan, cancel, progress, *, execute=None):
                     try:
                         if data_error:
                             raise EvaluationError(data_error)
-                        # A truncated stock history is not silently treated as the requested period.
-                        if (len(tape) < 60 or (date.fromisoformat(tape[0].day) - date.fromisoformat(start)).days > 14
-                                or (date.fromisoformat(end) - date.fromisoformat(tape[-1].day)).days > 14):
-                            raise EvaluationError("区间行情不完整或不足 60 个交易日。")
+                        check_window(tape, start, end)
                         row.update(actual_start=tape[0].day, actual_end=tape[-1].day, sessions=len(tape))
                         m, b = (native_case(strategy, plan, tape, ref, scenario) if strategy["engine"] == "native"
                                 else studio_case(strategy, plan, prices, tape, scenario, execute=execute, audit=window == "full" and scenario == "base"))

@@ -223,6 +223,7 @@ s.stdout.once("data", async (port) => {
       null,
       { timeout: 60000 },
     );
+    assert.match(await p.locator("#meta").innerText(), /行情快照 [a-f0-9]{16}/);
     for (const k of ["studio", "native"]) {
       await p.selectOption("#ranking", k);
       assert.equal(await p.locator("#scores button").count(), 1);

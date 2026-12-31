@@ -681,7 +681,9 @@ async function poll(id) {
       paused: "已暂停",
       offline: "隔离器不可用，重新同步后可恢复",
       complete: "已完成",
-      failed: "中断，请检查版本或行情是否变更",
+      failed: cfg.inputVersion && !cfg.inputSha256
+        ? "行情预检未完成，请检查区间、基准覆盖或存储空间后重试"
+        : "中断，请检查策略版本或行情快照完整性",
     }[job.state] +
     " · " +
     job.summaries.length +
@@ -690,7 +692,7 @@ async function poll(id) {
   $("bar").max = job.total;
   $("bar").value = job.summaries.length;
   $("cancel").disabled = !active;
-  $("resume").disabled = active || job.state === "complete";
+  $("resume").disabled = active || job.state === "complete" || !cfg.inputVersion;
   $("run").disabled = active;
   $("results").hidden = false;
   $("meta").textContent =
@@ -707,6 +709,11 @@ async function poll(id) {
     Object.entries(cfg.weights)
       .map(([k, v]) => labels[k] + v + "%")
       .join(" / ");
+  $("meta").textContent += cfg.inputSha256
+    ? " · 行情快照 " + cfg.inputSha256.slice(0, 16)
+    : cfg.inputVersion
+      ? " · 行情尚未冻结"
+      : " · 旧任务无完整行情快照，仅可查看原结果";
   display();
   if (active)
     timer = setTimeout(

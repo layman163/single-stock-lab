@@ -13,6 +13,7 @@ from pathlib import Path
 import evaluation
 import evaluation_v2
 import hub_execution as execution
+import hub_inputs
 import strategy_params
 import studio
 
@@ -114,16 +115,24 @@ def label(s, n):
 def open_db(root, subject):
     require(isinstance(subject, str) and 0 < len(subject) <= 256)
     directory = Path(root) / "strategy-hub" / digest(subject)
+    require(not directory.parent.is_symlink() and not directory.is_symlink())
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    require(not directory.parent.is_symlink())
+    if os.name == "posix":
+        directory.chmod(0o700)
     path = directory / "library.sqlite3"
     require(not directory.is_symlink() and not path.is_symlink())
+    require(not path.exists() or (path.is_file() and path.stat().st_nlink == 1))
+    if os.name == "posix":
+        if not path.exists():
+            path.touch(mode=0o600, exist_ok=True)
+        path.chmod(0o600)
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA max_page_count=524288")
     db.executescript("""
     CREATE TABLE IF NOT EXISTS revisions(uid TEXT, rev INTEGER, body TEXT, PRIMARY KEY(uid,rev));
     CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, config TEXT, state TEXT, created INTEGER DEFAULT (unixepoch()));
+    CREATE TABLE IF NOT EXISTS job_inputs(job TEXT PRIMARY KEY, payload BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS tasks(job TEXT, seq INTEGER, uid TEXT, rev INTEGER, hash TEXT, result TEXT, summary TEXT,
         PRIMARY KEY(job,seq), UNIQUE(job,uid));
     """)
@@ -333,6 +342,8 @@ def prepare(db, req):
         weights=evaluation_v2.weights(req.get("weights")),
         version=evaluation_v2.VERSION,
         runtime=native_hash_cached(),
+        inputVersion=hub_inputs.VERSION,
+        needsReference=False,
     )
     require(len(pack(config).encode()) <= 8192)
     job = secrets.token_hex(12)
@@ -347,7 +358,8 @@ def prepare(db, req):
                 "存在重复或已变更的策略，请刷新。",
             )
             seen.add(row["uid"])
-            plan_for(row, config)
+            plan = plan_for(row, config)
+            config["needsReference"] |= evaluation.requires_reference(plan)
             db.execute(
                 "INSERT INTO tasks(job,seq,uid,rev,hash) VALUES(?,?,?,?,?)",
                 (job, i, row["uid"], row["revision"], row["hash"]),
@@ -366,6 +378,7 @@ def run_job(root, subject, job, event):
             require(
                 cfg["version"] == evaluation_v2.VERSION and cfg["runtime"] == native_hash_cached()
             )
+            frozen = None
             for task in db.execute(
                 "SELECT seq,uid,rev,hash FROM tasks WHERE job=? AND result IS NULL ORDER BY seq",
                 (job,),
@@ -374,13 +387,19 @@ def run_job(root, subject, job, event):
                     break
                 row = lookup(db, task["uid"], task["rev"])
                 require(row["hash"] == task["hash"])
+                plan = plan_for(row, cfg)
+                require(not evaluation.requires_reference(plan) or cfg["needsReference"])
+                if frozen is None:
+                    frozen = hub_inputs.freeze(db, job, cfg, plan, event)
+                    if event.is_set():
+                        break
                 execute = None
                 if row["engine"] == "studio":
                     if cfg.get("executor") != "local" and is_private(row):
                         require(cfg.get("privateRemote") is True)
                     execute = execution.execute_for(cfg["executor"], row, private=is_private(row))
                 report = evaluation.compute(
-                    plan_for(row, cfg), event, lambda *_: None, execute=execute
+                    plan, event, lambda *_: None, execute=execute, frozen=frozen
                 )
                 report["executor"] = cfg["executor"] if execute else "native"
                 if event.is_set() or report["cancelled"]:
@@ -388,14 +407,16 @@ def run_job(root, subject, job, event):
                 evaluation_v2.score(report)
                 # Do not merge results computed on different price histories.
                 stamps = {k: v["prices_sha256"] for k, v in report["provenance"].items()}
-                if "prices" in cfg:
-                    require(cfg["prices"] == stamps)
-                cfg["prices"] = stamps
-                ref = cfg.setdefault("reference", {})
-                for symbol, data in report["provenance"].items():
-                    stamp = data["reference_sha256"]
-                    if stamp:
-                        require(ref.setdefault(symbol, stamp) == stamp)
+                require(cfg["prices"] == stamps)
+                require(
+                    cfg["reference"]
+                    == {
+                        k: v["reference_sha256"]
+                        for k, v in report["provenance"].items()
+                        if v["reference_sha256"]
+                    }
+                )
+                report["inputSha256"] = cfg["inputSha256"]
                 summary = report["summaries"][0]
                 summary.update(uid=task["uid"], hash=task["hash"], revision=task["rev"])
                 with db:
@@ -403,11 +424,18 @@ def run_job(root, subject, job, event):
                         "UPDATE tasks SET result=?,summary=? WHERE job=? AND seq=?",
                         (pack(report), pack(summary), job, task["seq"]),
                     )
-                    db.execute("UPDATE jobs SET config=? WHERE id=?", (pack(cfg), job))
             state = "paused" if event.is_set() else "complete"
         except studio.WorkerUnavailable:
             state = "offline"
-        except (ValueError, OSError, RuntimeError, sqlite3.Error):
+        except (
+            ValueError,
+            OSError,
+            RuntimeError,
+            sqlite3.Error,
+            KeyError,
+            ArithmeticError,
+            TypeError,
+        ):
             state = "failed"
         finally:
             try:
@@ -539,7 +567,12 @@ def dispatch(root, subject, req):
                     active.set()
                 return {"id": job}
             if action == "resume":
-                if json.loads(r["config"]).get("privateRemote"):
+                cfg = json.loads(r["config"])
+                require(
+                    cfg.get("inputVersion") == hub_inputs.VERSION,
+                    "旧任务没有完整行情快照，保留原结果，请新建任务。",
+                )
+                if cfg.get("privateRemote"):
                     execution.consent(req, "resume")
                 require(not RUNNING and r["state"] != "complete", "任务已完成或有任务运行。")
                 start(db, root, subject, job)
