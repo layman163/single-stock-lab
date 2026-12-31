@@ -565,7 +565,10 @@ class Handler(BaseHTTPRequestHandler):
                     authenticate = getattr(self.server, "hub_auth", strategy_hub.identity)
                     subject = authenticate(self.headers)
                     root = getattr(self.server, "hub_root", os.environ.get("STOCKLAB_DATA_DIR") or HERE.parents[1] / "private")
-                    return self.respond(strategy_hub.dispatch(root, subject, obj))
+                    result = strategy_hub.dispatch(root, subject, obj)
+                    if obj.get("action") == "public":
+                        result["localLogin"] = not hasattr(self.server, "hub_auth")
+                    return self.respond(result)
                 except PermissionError:
                     return self.respond({"error":"请先登录或提供个人访问凭证。"},401)
                 except (ValueError, minute_store.PeriodError) as exc:

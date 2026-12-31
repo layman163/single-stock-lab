@@ -12,6 +12,7 @@ from pathlib import Path
 
 import evaluation
 import evaluation_v2
+import hub_execution as execution
 import strategy_params
 import studio
 
@@ -143,9 +144,25 @@ def lookup(db, uid, rev=None):
     return row
 
 
-def custom_names(code):
-    require(local_worker(), "需要可用的本地 Studio 隔离环境。")
-    return studio.handle({"action": "inspect", "code": code})["custom"]
+def target_for(private):
+    if local_worker():
+        return "local"
+    if execution.ready(private):
+        return execution.TARGET
+    raise studio.WorkerUnavailable("隔离器离线或当前策略未获远端权限。")
+
+
+def is_private(row):
+    return originals()[0].get(row["uid"]) is not row
+
+
+def custom_names(code, req):
+    target = target_for(True)
+    if target != "local":
+        execution.consent(req, req["action"])
+    return studio.handle(
+        {"action": "inspect", "code": code}, execute=execution.execute_for(target, private=True)
+    )["custom"]
 
 
 def freeze_dependencies(row, req, code):
@@ -153,8 +170,8 @@ def freeze_dependencies(row, req, code):
     previous = row.get("dependencies", {})
     versions = req.get("moduleVersions", {k: v["version"] for k, v in previous.items()})
     require(isinstance(modules, dict) and isinstance(versions, dict))
-    if modules or "stocklab" in code:
-        names = custom_names(code)
+    if (modules or "stocklab" in code) and (row.get("code") != code or row["modules"] != modules):
+        names = custom_names(code, req)
         require(set(names) == set(modules), "引用和快照不一致，请重新解析所需指标。")
     require(not versions.keys() - modules.keys())
     for v in versions.values():
@@ -271,17 +288,25 @@ def plan_for(row, config):
             row["codeHash"] == native_hash_cached(), "原生引擎版本已变更，请核对参数并另存新版本。"
         )
     if row["engine"] == "studio":
-        require(local_worker(), "V2 只允许本地隔离工作进程。")
-        item.update(
-            id="saved:" + row["uid"],
-            code=row["code"],
-            modules=row["modules"],
-            entry=row["entry"],
-            title=row["title"],
-        )
+        private = is_private(row)
+        target = target_for(private)
+        require(config.setdefault("executor", target) == target, "执行器已变更，请新建任务。")
+        if private:
+            if target != "local":
+                config["privateRemote"] = True
+            item.update(
+                id="saved:" + row["uid"],
+                code=row["code"],
+                modules=row["modules"],
+                entry=row["entry"],
+                title=row["title"],
+            )
+        else:
+            item["id"] = row["uid"].removeprefix("oss:")
     public, entries = originals()[1]
     plan = evaluation.validate(
-        {**config, "strategies": [item]}, snapshot=({**public, "studio": local_worker()}, entries)
+        {**config, "strategies": [item]},
+        snapshot=({**public, "studio": "executor" in config}, entries),
     )
     plan.update(v2=True, weights=config["weights"])
     plan["strategies"][0].update(
@@ -327,6 +352,9 @@ def prepare(db, req):
                 "INSERT INTO tasks(job,seq,uid,rev,hash) VALUES(?,?,?,?,?)",
                 (job, i, row["uid"], row["revision"], row["hash"]),
             )
+        if config.get("privateRemote"):
+            execution.consent(req, "start")
+        db.execute("UPDATE jobs SET config=? WHERE id=?", (pack(config), job))
     return job
 
 
@@ -346,7 +374,15 @@ def run_job(root, subject, job, event):
                     break
                 row = lookup(db, task["uid"], task["rev"])
                 require(row["hash"] == task["hash"])
-                report = evaluation.compute(plan_for(row, cfg), event, lambda *_: None)
+                execute = None
+                if row["engine"] == "studio":
+                    if cfg.get("executor") != "local" and is_private(row):
+                        require(cfg.get("privateRemote") is True)
+                    execute = execution.execute_for(cfg["executor"], row, private=is_private(row))
+                report = evaluation.compute(
+                    plan_for(row, cfg), event, lambda *_: None, execute=execute
+                )
+                report["executor"] = cfg["executor"] if execute else "native"
                 if event.is_set() or report["cancelled"]:
                     break
                 evaluation_v2.score(report)
@@ -369,6 +405,8 @@ def run_job(root, subject, job, event):
                     )
                     db.execute("UPDATE jobs SET config=? WHERE id=?", (pack(cfg), job))
             state = "paused" if event.is_set() else "complete"
+        except studio.WorkerUnavailable:
+            state = "offline"
         except (ValueError, OSError, RuntimeError, sqlite3.Error):
             state = "failed"
         finally:
@@ -387,18 +425,22 @@ def dispatch(root, subject, req):
     if action == "public":
         return {
             "rows": [metadata(x) for x in originals()[0].values()],
-            "worker": local_worker(),
+            "worker": local_worker() or execution.ready(),
+            "remote": execution.capabilities(),
             "weights": evaluation_v2.WEIGHTS,
         }
     if not subject:
         raise PermissionError
     with closing(open_db(root, subject)) as db:
         if action == "imports":
-            return {"names": custom_names(req.get("code"))}
+            return {"names": custom_names(req.get("code"), req)}
         if action == "studio":
-            require(local_worker(), "需要本地 Studio 隔离环境。")
             row = lookup(db, req.get("uid"), req.get("revision"))
             require(row["engine"] == "studio" and row["hash"] == req.get("hash"))
+            private = is_private(row)
+            target = target_for(private)
+            if private and target != "local":
+                execution.consent(req, "studio")
             outcome = studio.handle(
                 {
                     "action": "run",
@@ -411,9 +453,11 @@ def dispatch(root, subject, req):
                     "cash": 100000,
                     "stake": 1,
                     "fee": 0.05,
-                }
+                },
+                execute=execution.execute_for(target, row, private=private),
             )
             return {
+                "executor": target,
                 "hash": row["hash"],
                 "dependencies": row.get("dependencies", {}),
                 "fills": len(outcome["fills"]),
@@ -444,7 +488,11 @@ def dispatch(root, subject, req):
                         "errors": last["errors"],
                         "eligible": last["eligible"],
                     }
-            return {"rows": rows}
+            return {
+                "rows": rows,
+                "worker": local_worker() or execution.ready(),
+                "remote": execution.capabilities(),
+            }
         if action == "get":
             row = lookup(db, req.get("uid"), req.get("revision"))
             records = [
@@ -491,6 +539,8 @@ def dispatch(root, subject, req):
                     active.set()
                 return {"id": job}
             if action == "resume":
+                if json.loads(r["config"]).get("privateRemote"):
+                    execution.consent(req, "resume")
                 require(not RUNNING and r["state"] != "complete", "任务已完成或有任务运行。")
                 start(db, root, subject, job)
                 return {"id": job}

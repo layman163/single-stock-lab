@@ -2,19 +2,34 @@
 
 入口为 `/strategies`。工作台策略库、策略编辑器和原评判中心均提供入口。原生、开源和私有记录使用同一个列表，支持按来源、引擎、标签、哈希、名称和 ID 搜索。公开目录只展示元数据。连接个人库后可查看来源、参数、代码、修订和最近 20 份单策略报告。原生分叉保留原引擎并编辑参数，开源分叉保留来源和许可并可编辑代码。上游和内置记录始终只读。未通过验证的私人代码标为未验证，回测记录只对相同版本有效。
 
-## 认证与部署
+## 生产站点会话与隔离执行
 
-仓库没有生产 cloud_server.py。可使用随仓库提供的适配器。入口须复用现有站点的 HTTPS、认证和数据目录。禁止将整个本地工作台反向代理到公网。
+仓库不含线上 `cloud_server.py`。仅在已有单用户 `PrivateHandler` 的同一进程中，在原来的 `studio.configure_remote(BROKER)` 和创建 `http` 之后、`serve_forever()` 之前加入如下代码。沿用相同的 DATA、监听地址、登录会话和 worker 密钥。
 
-- 单用户模式使用环境变量 STOCKLAB_HUB_TOKEN_SHA256，仅填一枚随机高熵个人凭证的 SHA-256 小写十六进制摘要。建议由密钥管理器生成 32 字节以上随机数并编码为十六进制，摘要对编码后的文本计算。客户端通过密码框输入原文，凭证仅驻留页面内存。未配置时默认不能写入或查看私人记录。单用户模式的所有持证人共用一个库。
-- 本地工作台读取 STOCKLAB_DATA_DIR，默认写入仓库下被忽略的 private 目录。独立适配器的 --data 传入部署数据目录，限制目录权限、备份权限并使用加密卷。SQLite 不提供应用层静态加密。
-- 代理只转发 GET /strategies、/hub.js、/dependencies.js、/hub.css 及 POST /api/hub。保留真实 Host、Origin 和认证信息。回环上游只接受配置的域名，不信任来自浏览器的身份字段。跨域、配对服务和额外路径不能访问私有 API。代理不得记录请求体或 Authorization。
-- 多用户接入使用 `hub_adapter.upstream(data_dir, origin, auth=resolve_session, port=8838)`。resolve_session(headers) 必须由已有认证服务验证会话，返回稳定的非空账号标识字符串，未认证时返回 None。不能直接返回请求头中的账号名。适配器按身份哈希分库，拒绝未认证的私有请求。测试使用两个模拟已知会话。没有连接真实生产会话。
-- 单进程、单活跃 V2 批任务。每次只运行一条策略。Studio 要求同一服务器安装 Linux Bubblewrap、seccomp 和依赖，不将私人代码发给远程执行器。禁止把本目录的 SQLite、凭证或用户代码打包为静态资源。
+```python
+import hub_execution
+
+http.hub_root = DATA
+# Only inside PrivateHandler, after authorized() has verified the session on every request.
+http.hub_auth = lambda _headers: "site-owner"
+hub_execution.configure(BROKER)  # private execution off
+```
+
+- 固定主体只适用于所有进入父类的请求均已认证的单用户服务。必须保留精确 Host 校验、Cookie 的 HMAC 与有效期校验、POST 的公网 Origin 和 Sec-Fetch-Site 校验，再执行原有 translate() 和 super()。禁止把该常量回调用在裸 Handler 或多用户服务中。多用户服务应由已有会话验证器返回稳定账号 ID。主体决定私有库路径，不接受浏览器指定身份。
+- 保持 `GET /strategies`、`/hub.js`、`/hub.css`、`/dependencies.js` 及 `POST /api/hub` 在该边界内。保留 `X-StockLab-Hub: 2`。不要在此模式配置 `http.hub_origin`，父类检查 translate 后的回环 Origin，页面从 location.origin 读取真实公网来源。站点会话模式不显示或使用本地口令。禁止记录请求体、Cookie 或 Authorization。
+- 仅两个精确路径 `/api/worker/poll` 和 `/api/worker/result` 在校验 Host 后交给 BROKER.http，继续使用原有独立 Bearer 鉴权。不要另起一个无法共享该 Broker 的服务。密钥只给指定的 Devsky warm-120。生产 worker 保持 HTTPS、拒绝重定向，启动时实际运行 Bubblewrap 自检。协议验证持有密钥的工作进程与新鲜心跳，无法远程证明机器身份或环境版本。部署时需独立确认 worker 与前端代码和运行依赖相容。
+- 仅原版目录策略可默认远端运行。前端从固定目录按 ID 和版本哈希取代码、入口、参数与依赖。自建、分叉和重新导入的 Python 都属于私有策略。默认不能远传，纯管理与原生策略无需 worker。确实允许该目标接收私有数据时，部署者才可改用 `hub_execution.configure(BROKER, allow_private=True)`。浏览器仍逐操作确认依赖解析、保存复核、回放、启动或恢复。解析仅发送策略正文，回测发送已保存版本、引用模块、参数及规范化行情。用户不能传入目标 URL。授权范围仅为 V2，原 Studio 和 V1 入口沿用已有执行路径。
+- 批任务按策略落盘。连接中断、忙或超时后显示隔离器不可用。同步并恢复时重做未保存的策略，已完成的结果保留。恢复前检查服务代码、行情与策略快照，不从远端回退到本地。隔离器正常返回的策略错误仍记录为错误。执行器、私有依赖版本和哈希随报告保存。旧报告没有的字段不可推断。
+
+### 本地测试
+
+本地工作台可单独配置 STOCKLAB_HUB_TOKEN_SHA256 作为测试凭证摘要，凭证只留在页面内存。线上无需新增凭证。独立回环适配器 `hub_adapter.upstream(data_dir, origin, auth=resolve_session)` 用于不做 translate 的代理测试。数据目录使用 STOCKLAB_DATA_DIR，默认写入仓库下被忽略的 private 目录。SQLite 不提供应用层静态加密，请限制目录与备份权限，禁止将其打包为静态资源。
 
 ```sh
-python tools/web/hub_adapter.py --data "$STOCKLAB_DATA_DIR" --origin "$PUBLIC_HTTPS_ORIGIN" --port 8838
+STOCKLAB_TEST_REMOTE_UI=1 python -m unittest discover -s tools/web/tests -p test_hub_remote.py -v
 ```
+
+该测试使用临时证书、模拟单用户 Cookie、实际 HTTPS 拉取进程与隔离执行器。可选浏览器检查需要 Node、Playwright 和 Chromium。仅测试浏览器上下文允许该回环临时证书，worker 使用独立临时信任库。没有访问真实站点。
 
 ## 数据与迁移
 
@@ -24,7 +39,7 @@ python tools/web/hub_adapter.py --data "$STOCKLAB_DATA_DIR" --origin "$PUBLIC_HT
 
 - 每个浏览器配置、协议、域名和端口都有独立存储。迁移窗口显示当前 origin、记录来源、策略和指标数量。Altare 无法读取 localhost、其他域名或另一浏览器配置的记录。当前来源为空不代表用户从未保存策略。
 - 在有记录的原来源打开同版本的策略管理，选择「导入浏览器记录」和「导出本浏览器私有文件」。下载文件包含私有源码，须自行保护。在目标来源的迁移窗口选择该文件，本地浏览并逐个确认。选择文件本身不会写入服务器或覆盖本地库。文件中的来源和版本号只作为用户提供的线索。
-- 第一次确认将策略源码发送给同源隔离检查器。Studio、V1 和 V2 共用实际 import 名称解析，包括别名与合并导入。只选择匹配的指标，一个名称对应多条记录时停止。指标不能继续嵌套导入其他私有模块。存在指标时再次显示名称、版本和 SHA-256，确认后上传所需代码。服务器复查依赖集合并按内容计算哈希。单次最多 32 个被引用模块及 256 KiB 参数和依赖。
+- 含 stocklab 引用时先经同源 API 交给获授权的隔离检查器。Studio、V1 和 V2 共用实际 import 名称解析，包括别名与合并导入。只选择匹配的指标，一个名称对应多条记录时停止。指标不能继续嵌套导入其他私有模块。存在指标时再次显示名称、版本和 SHA-256，确认后上传所需代码。服务器复查依赖集合并按内容计算哈希。单次最多 32 个被引用模块及 256 KiB 参数和依赖。
 - 浏览器新保存的版本保留所引用指标的副本。旧版缺依赖信息时，迁移界面与记录明确原历史依赖未知。当前可见的指标版本只用于新的执行快照，不能推断旧交易结果。若缺失所需模块，先在来源库补齐或整合代码。云端私有版本按内容冻结。修改指标后可显式「从浏览器更新依赖并另存新版本」。同名不同版本不会静默覆盖，冲突时可选择另存副本。
 - Studio 回放已保存版本使用演示数据、100000 初始资金、默认一股、单边费用 0.05%。该操作从个人数据库读指定修订，与批评判使用相同依赖。任务已入队后新增的修订不改变原始快照。旧记录仅在完整来源链接、代码、入口和依赖与固定目录精确相符时关联上游。仅名称相似或 ID 片段匹配不足以确认。
 
@@ -45,6 +60,6 @@ PYTHON=.venv/bin/python node tools/verify_strategy_hub.cjs
 python tools/check_public.py
 ```
 
-浏览器脚本需 Node 可加载 Playwright，并提供 CHROMIUM 路径，默认 /usr/bin/chromium。脚本仅启动临时回环服务和两个隔离浏览器上下文。生产代理、真实用户登录、跨物理设备和实时行情未测试。云端 29 条原生和 311 个开源来源全部通过计划预检。201 份临时原生配置的批量演示在第 3 条后暂停，恢复后共执行 1809 个情景且无错误，保留已完成摘要。容量测试使用参数变体，不增加策略计数。
+浏览器脚本需 Node 可加载 Playwright，并提供 CHROMIUM 路径，默认 /usr/bin/chromium。脚本仅启动临时回环服务和两个隔离浏览器上下文。生产代理、真实用户登录、跨物理设备和实时行情未测试。合入第九批后的 29 条原生和 313 个开源来源通过远端计划预检。实际 HTTPS 回测覆盖 Pine_FMZ_DirectionalStop 和含单个自定义依赖的合成私有策略，另以原生策略验证断线前已落盘结果保持不变。201 份临时原生配置的批量演示在第 3 条后暂停，恢复后共执行 1809 个情景且无错误，保留已完成摘要。容量测试使用参数变体，不增加策略计数。
 
 依赖回归使用 1 条策略、1 个引用函数和 32 个无关指标。浏览器测试覆盖原 Studio、V1、当前 origin 计数、独立配置文件导出导入、服务器私有库和 V2 任务恢复。HTTP 测试在第 7 版依赖的任务已落盘后将依赖更新为第 8 版，旧版成交一笔，新版零成交，恢复后的评判仍使用第 7 版哈希。

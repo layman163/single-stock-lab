@@ -24,6 +24,10 @@ class BrokerError(ValueError):
     pass
 
 
+class WorkerRejected(BrokerError):
+    """The isolated executor returned a strategy error rather than losing contact."""
+
+
 def encode(obj):
     data = json.dumps(obj, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode()
     if len(data) > MAX_BODY:
@@ -39,6 +43,11 @@ class Broker:
         self.condition = threading.Condition()
         self.last_seen = float("-inf")
         self.job = None
+        self.authenticated_seen = float("-inf")
+
+    def authenticated_available(self):
+        with self.condition:
+            return time.monotonic() - self.authenticated_seen < HEARTBEAT and self.available()
 
     def authenticate(self, headers):
         if len(headers) != 1 or not headers[0].startswith("Bearer "):
@@ -71,7 +80,7 @@ class Broker:
                     raise BrokerError("Remote Studio worker timed out")
                 result = job["result"]
                 if "error" in result:
-                    raise BrokerError(str(result["error"])[:600])
+                    raise WorkerRejected(str(result["error"])[:600])
                 return result
             finally:
                 self.job = None
@@ -121,12 +130,16 @@ class Broker:
             if len(raw) != int(lengths[0]):
                 raise BrokerError("Incomplete message")
             message = json.loads(raw)
-            if handler.path == "/api/worker/poll" and message == {}:
-                result = self.poll()
-            elif handler.path == "/api/worker/result":
-                result = self.finish(message)
-            else:
-                raise BrokerError("Invalid worker request")
+            # Publish the authenticated heartbeat before a waiting submitter can
+            # consume the result and start the next case after a long execution.
+            with self.condition:
+                if handler.path == "/api/worker/poll" and message == {}:
+                    result = self.poll()
+                elif handler.path == "/api/worker/result":
+                    result = self.finish(message)
+                else:
+                    raise BrokerError("Invalid worker request")
+                self.authenticated_seen = time.monotonic()
             return handler.respond(result)
         except (ValueError, OSError, OverflowError, RecursionError):
             return handler.respond({"error": "Invalid or expired worker message"}, 400)

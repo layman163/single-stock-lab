@@ -9,6 +9,7 @@ let credential = "",
   base = [],
   owned = [],
   available = false,
+  remote = {},
   job = null,
   timer = null;
 const chosen = new Map(),
@@ -48,7 +49,51 @@ function button(text, fn) {
   b.onclick = safe(fn);
   return b;
 }
-async function api(action, args = {}) {
+function updateWorker(data) {
+  available = data.worker;
+  remote = data.remote;
+  $("workerInfo").textContent = remote.target
+    ? "开源原版 · " +
+      remote.target +
+      (remote.online ? " 在线" : " 离线，请稍后同步") +
+      (remote.privateEnabled
+        ? "。私有 Python 仅在逐次确认后发送。"
+        : "。私有 Python 远端执行已关闭。")
+    : available
+      ? "Studio · 本地隔离"
+      : "Studio 隔离器不可用";
+}
+function authorize(action, args) {
+  if (!remote.target) return;
+  const inspect =
+    action === "imports" ||
+    (action === "save" &&
+      (Object.keys(args.modules || {}).length ||
+        args.code?.includes("stocklab")));
+  const needsConsent =
+    inspect ||
+    (action === "studio" && args.uid.startsWith("private:")) ||
+    (action === "start" &&
+      args.selection.some((x) =>
+        owned.some((r) => r.uid === x.uid && r.engine === "studio"),
+      )) ||
+    (action === "resume" && job.config.privateRemote);
+  if (!needsConsent) return;
+  if (!remote.privateEnabled || !remote.online)
+    throw Error("私有远端执行未开启或离线。");
+  const data = inspect
+    ? "私有策略源码用于解析依赖"
+    : "已保存的私有源码、已冻结的引用指标、参数及行情用于本次回测（含压力和前缀计算）";
+  if (
+    !confirm(
+      "仅此次允许向 " + remote.target + " 发送" + data + "？请先确认不含密钥。",
+    )
+  )
+    throw Error("已取消发送。");
+  args.remoteConsent = { action, target: remote.target };
+}
+async function api(action, args = {}, unchanged = false) {
+  if (!unchanged) authorize(action, args);
   const headers = { "Content-Type": "application/json", "X-StockLab-Hub": "2" };
   if (credential) headers.Authorization = "Bearer " + credential;
   const res = await fetch("/api/hub", {
@@ -74,7 +119,10 @@ function visible() {
         .includes(q),
   );
 }
-const runnable = (r) => r.engine === "native" || available;
+const runnable = (r) =>
+  r.engine === "native" ||
+  (available &&
+    (r.origin === "oss" || !remote.target || remote.privateEnabled));
 function draw() {
   const list = $("list"),
     rows = visible();
@@ -207,20 +255,24 @@ async function openRow(uid, revision) {
     if (body) noSecrets(body + params.value);
     const deps = refresh ? await snapshot(body, localRecords()) : {};
     if (!deps) return;
-    const data = await api("save", {
-      from: uid,
-      base: r.hash,
-      fork,
-      title: fork ? title.value.slice(0, 110) + " 副本" : title.value,
-      tags: tags.value
-        .split(/[,，]/)
-        .map((x) => x.trim())
-        .filter(Boolean),
-      params: JSON.parse(params.value),
-      entry: entry?.value,
-      code: body,
-      ...deps,
-    });
+    const data = await api(
+      "save",
+      {
+        from: uid,
+        base: r.hash,
+        fork,
+        title: fork ? title.value.slice(0, 110) + " 副本" : title.value,
+        tags: tags.value
+          .split(/[,，]/)
+          .map((x) => x.trim())
+          .filter(Boolean),
+        params: JSON.parse(params.value),
+        entry: entry?.value,
+        code: body,
+        ...deps,
+      },
+      !refresh && body === r.code,
+    );
     chosen.delete(uid);
     await sync();
     await openRow(data.uid);
@@ -315,7 +367,9 @@ function exportRecords(lib) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 async function snapshot(code, lib, frozen) {
-  const { names } = await api("imports", { code });
+  const { names } = code.includes("stocklab")
+    ? await api("imports", { code })
+    : { names: [] };
   const { modules, versions } = StockLabDependencies.resolve(
     names,
     lib,
@@ -406,7 +460,7 @@ function migrate(lib = localRecords(), origin = location.origin) {
             item.name + " · v" + v.version,
             "来源 " +
               origin +
-              "。确认后先向隔离工作进程发送策略正文解析依赖。只上传实际引用的指标，不迁移账户、CSV 或回测设置。",
+              "。需要解析自定义指标时会先向隔离工作进程发送策略正文。只上传实际引用的指标，不迁移账户、CSV 或回测设置。",
           );
           const code = field(preview, "待导入代码", v.code, 12);
           preview.append(
@@ -474,6 +528,7 @@ async function historyList() {
 }
 async function sync() {
   const data = await api("library");
+  updateWorker(data);
   owned = data.rows;
   for (const row of owned)
     if (chosen.has(row.uid) && chosen.get(row.uid) !== row.hash)
@@ -624,6 +679,7 @@ async function poll(id) {
     {
       running: "运行中",
       paused: "已暂停",
+      offline: "隔离器不可用，重新同步后可恢复",
       complete: "已完成",
       failed: "中断，请检查版本或行情是否变更",
     }[job.state] +
@@ -638,7 +694,8 @@ async function poll(id) {
   $("run").disabled = active;
   $("results").hidden = false;
   $("meta").textContent =
-    "V" +
+    (cfg.executor || "原生") +
+    " · V" +
     cfg.version +
     " · " +
     cfg.start +
@@ -710,7 +767,8 @@ $("load").onclick = safe(() => poll($("history").value));
 safe(async () => {
   const data = await api("public");
   base = data.rows;
-  available = data.worker;
+  updateWorker(data);
+  $("login").hidden = !data.localLogin;
   draw();
   for (const [k, v] of Object.entries(data.weights)) {
     const w = field($("weights"), labels[k], v);

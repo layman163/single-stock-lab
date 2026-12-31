@@ -48,6 +48,10 @@ class StudioError(ValueError):
     pass
 
 
+class WorkerUnavailable(StudioError):
+    """Transient isolation failure. Leave a V2 task pending."""
+
+
 _remote = None
 
 def configure_remote(broker):
@@ -252,7 +256,8 @@ def history(request):
     return symbol, rows[::-1], extra
 
 
-def handle(req):
+def handle(req, *, execute=None):
+    execute = sandbox if execute is None else execute
     action = req.get("action")
     code = req.get("code")
     if action not in ("inspect", "run"):
@@ -261,7 +266,7 @@ def handle(req):
         raise StudioError("请粘贴 Python 策略，代码上限为 128 KiB。")
     payload = {"action": action, "code": code}
     if action == "inspect":
-        result = sandbox(payload)
+        result = execute(payload)
         if not isinstance(result.get("classes"), list):
             raise StudioError("无法读取策略结构。")
         return result
@@ -285,7 +290,7 @@ def handle(req):
     if type(stake) is not int:
         raise StudioError("默认股数须为整数。")
     symbol, rows, extra = history(req)
-    result = sandbox(
+    result = execute(
         dict(
             payload,
             entry=entry,

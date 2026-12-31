@@ -257,11 +257,11 @@ def native_case(strategy, plan, bars, reference, scenario):
     return result, metrics("hold")
 
 
-def studio_case(strategy, plan, prices, bars, scenario, *, audit=False):
+def studio_case(strategy, plan, prices, bars, scenario, *, audit=False, execute=None):
     result = studio.handle(dict(action="run", code=strategy["code"], entry=strategy["entry"],
                                 modules=strategy["modules"], params=strategy["params"],
                                 cash=plan["capital"], stake=plan["stake"], fee=SCENARIOS[scenario].fee_bp / 100,
-                                source="csv", prices=prices, start=bars[0].day, end=bars[-1].day, years=0))
+                                source="csv", prices=prices, start=bars[0].day, end=bars[-1].day, years=0), execute=execute)
     equity, baseline, fills = result["equity"], result["baseline"], result["fills"]
     turnover = sum(abs(f[1] * f[2]) for f in fills) / max(1, statistics.mean(equity))
     price = result["rows"][1][1]
@@ -282,7 +282,7 @@ def studio_case(strategy, plan, prices, bars, scenario, *, audit=False):
         # End-of-series behavior on the final prefix bar is not compared.
         n = len(equity) * 2 // 3
         try:
-            prefix = studio.sandbox(dict(action="run", code=strategy["code"], entry=strategy["entry"],
+            prefix = (execute or studio.sandbox)(dict(action="run", code=strategy["code"], entry=strategy["entry"],
                                          modules=strategy["modules"], params=strategy["params"],
                                          cash=plan["capital"], stake=plan["stake"], fee=SCENARIOS[scenario].fee_bp / 10000,
                                          symbol=result["symbol"], rows=result["rows"][:n]))
@@ -293,6 +293,8 @@ def studio_case(strategy, plan, prices, bars, scenario, *, audit=False):
                     isinstance(prefix_fills, list) and
                     [f for f in prefix_fills if f[0] < n-1] == [f for f in fills if f[0] < n-1])
             result_metrics["prefix_audit"] = "consistent" if same else "mismatch"
+        except studio.WorkerUnavailable:
+            raise
         except (ValueError, TypeError, IndexError, ArithmeticError, RuntimeError):
             result_metrics["prefix_audit"] = "error"
     return (result_metrics, curve_metrics(baseline, plan["capital"], int(units > 0), baseline_turnover))
@@ -370,7 +372,7 @@ def summarize(rows, strategy, expected=None):
     return out
 
 
-def compute(plan, cancel, progress):
+def compute(plan, cancel, progress, *, execute=None):
     rows, provenance = [], {}
     total = sum(len(plan["symbols"]) * len(plan["periods"]) * (3 if s["engine"] == "native" else 2)
                 for s in plan["strategies"])
@@ -405,10 +407,12 @@ def compute(plan, cancel, progress):
                             raise EvaluationError("区间行情不完整或不足 60 个交易日。")
                         row.update(actual_start=tape[0].day, actual_end=tape[-1].day, sessions=len(tape))
                         m, b = (native_case(strategy, plan, tape, ref, scenario) if strategy["engine"] == "native"
-                                else studio_case(strategy, plan, prices, tape, scenario, audit=window == "full" and scenario == "base"))
+                                else studio_case(strategy, plan, prices, tape, scenario, execute=execute, audit=window == "full" and scenario == "base"))
                         row.update(status="ok", metrics=m, baseline=b,
                                    excess=m["ret"]-b["ret"], dd_gain=m["dd"]-b["dd"],
                                    **{k: m[k] for k in ("ret", "dd", "sharpe", "turnover", "downside")})
+                    except studio.WorkerUnavailable:
+                        raise
                     except (ValueError, ArithmeticError, RuntimeError, OSError) as exc:
                         row.update(status="error", error=str(exc)[:300] or "回测失败。")
                     except Exception:
