@@ -9,7 +9,7 @@ from io import StringIO
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from import_daily_systems import MR, NEAR, PROJECTS, QR
+from import_daily_systems import EXTENDED, MR, NEAR, PROJECTS, QR
 from verify_causal_ports import digest, market, oss_catalog, run, studio
 
 
@@ -77,7 +77,30 @@ class DailyTests(unittest.TestCase):
     def test_ledger(self):
         self.verify(None)
 
-    def verify(self, proof_dir):
+    def test_extended_rules(self):
+        tapes = json.loads(Path(__file__).with_name("daily_tapes.txt").read_text())
+        expected = {
+            "adx_trend": (741, 728, 613),
+            "trix_signal": (42, 39, 46),
+            "supertrend_follow": (425, 434, 279),
+            "kama_trend": (64, 67, 97),
+            "keltner_break": (344, 318, 198),
+        }
+        self.assertEqual(set(EXTENDED), set(expected))
+        rows = {r["entry"]: r for r in oss_catalog.load()["entries"]}
+        for key, counts in expected.items():
+            row = rows["MiniBT_" + key]
+            self.assertIn("Copyright (c) 2024-2026 VectorAlpha", row["code"])
+            self.assertIn("bc3d292bdd8cdd00b44443a0a31a95f4826ac409", row["code"])
+            self.assertGreater(row["fills"], 0)
+            self.assertEqual(row["rejected"], 0)
+            for mode, count in zip(("trend", "cycle", "shock"), counts, strict=True):
+                tape = tapes[mode][key]
+                self.assertEqual(len(tape), 768)
+                self.assertEqual(tape.count("+") + tape.count("-"), count)
+                self.assertEqual(row["prefixChecks"][mode]["rejected"], 0)
+
+    def verify(self, proof_dir, extended_only=False):
         rows = {r["entry"]: r for r in oss_catalog.load()["entries"]}
         signals = json.loads(Path(__file__).with_name("daily_tapes.txt").read_text())
         self.assertEqual(set(signals), {"trend", "cycle", "shock"})
@@ -85,6 +108,8 @@ class DailyTests(unittest.TestCase):
             request = market(mode, 768)
             self.assertEqual(set(tapes), set(map(str, QR)) | set(MR))
             for key, tape in tapes.items():
+                if extended_only and key not in EXTENDED:
+                    continue
                 if key in set(map(str, NEAR)):
                     continue
                 with self.subTest(key=key, mode=mode):
@@ -134,5 +159,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--proof-dir", type=Path, required=True)
-    DailyTests().verify(parser.parse_args().proof_dir)
-    print("All published daily signal tapes and cash ledgers match")
+    parser.add_argument("--extended-only", action="store_true")
+    args = parser.parse_args()
+    DailyTests().verify(args.proof_dir, args.extended_only)
+    print("Selected daily signal tapes and cash ledgers match")

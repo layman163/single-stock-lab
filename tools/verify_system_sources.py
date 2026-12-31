@@ -103,15 +103,8 @@ def reference():
                         ]
                         bad = np.flatnonzero(~np.isclose(actual, values, rtol=0, atol=1e-12))
                         if bad.size:
-                            print(
-                                mode,
-                                name,
-                                len(bad),
-                                bad[:5],
-                                values[bad[0]],
-                                actual[bad[0]],
-                                file=sys.stderr,
-                            )
+                            first = int(bad[0])
+                            raise ValueError((mode, name, first, values[first], actual[first]))
                 elif values != out[mode][name][:size]:
                     raise ValueError((name, mode, size))
     print(json.dumps(out, allow_nan=False))

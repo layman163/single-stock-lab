@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "61f2f20453b0f279",
+      "title": "minibt · 方向强度过滤反手",
+      "entry": "MiniBT_adx_trend",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "ADX14 超过20才按正负DI的相对大小设定多空，强度回落保持。 原配方 adx_trend 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "0dea97cdf0b05f28108f0972140a19d24c04d8ad68f472dfab884c758baad081",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\n# VectorTA\n# Copyright (c) 2024-2026 VectorAlpha\n\n# This product includes software developed by VectorAlpha as the VectorTA project.\n# Project homepage: https://vectoralpha.dev/projects/ta\n# Repository: https://github.com/VectorAlpha-dev/VectorTA\n\n# Licensed under the Apache License, Version 2.0.\n# Daily Python adaptation of vector-ta v0.2.8 (bc3d292bdd8cdd00b44443a0a31a95f4826ac409).\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if not i:\n            s.plus=s.minus=s.p=s.m=s.strength=0\n            return 0\n        u=h-H[-2]\n        d=L[-2]-l\n        pos=u if u>max(d,0) else 0\n        neg=d if d>max(u,0) else 0\n        decay=1-1/14\n        s.plus=s.plus*(decay if i>=14 else 1)+pos\n        s.minus=s.minus*(decay if i>=14 else 1)+neg\n        s.p=s.p*(decay if i>14 else 1)+pos\n        s.m=s.m*(decay if i>14 else 1)+neg\n        if i<14:\n            return 0\n        dx=100*abs(s.p-s.m)/(s.p+s.m) if s.p+s.m else 0\n        s.strength=s.strength*(decay if i>27 else 1)+dx/14\n        if i<27 or s.strength<=20:\n            return 0\n        return 1 if s.plus>s.minus else -1 if s.plus<s.minus else 0\n\nclass MiniBT_adx_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 40,
+      "rejected": 0,
+      "shortBars": 495,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "bbfcbae3111adb00fb37f55d9f3c020dec3e415b7c7ace4acc53e8df69b60b23",
+          "directions": "491ad61193aee9fc81453e136fdc729623f36e9f433c463ef88fa58300b32ccd"
+        },
+        "cycle": {
+          "fills": 42,
+          "rejected": 0,
+          "sha256": "ffdb4ef7953f640da0518889e1ab55b3903d1ebf3a846fe4e9a60f8313117faa",
+          "directions": "41bb0cc32918af2b0f93e09155cda7ea85020dd2ac7d8308b3b2eac02e7f988e"
+        },
+        "shock": {
+          "fills": 44,
+          "rejected": 0,
+          "sha256": "ed69f92b5fe6c18f92d49396974deea5885f4d4bc2556f149c14924a704b39ee",
+          "directions": "6e281363f7ac4fd67c78152a594353d0574d8fb3020c52cc8d215f78aa63fcd1"
+        }
+      }
+    },
+    {
+      "id": "a4a870086dd32c72",
+      "title": "minibt · 三重对数动量穿均线",
+      "entry": "MiniBT_trix_signal",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "对数收盘的三重十日指数平滑差分穿越自身十日均线，按原代码使用length而非signal。 原配方 trix_signal 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "93bc5cc835aa010fbcc7cf85d002a719a0e09ae9172c7cb87d73c24bbb0d3e7d",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\n# VectorTA\n# Copyright (c) 2024-2026 VectorAlpha\n\n# This product includes software developed by VectorAlpha as the VectorTA project.\n# Project homepage: https://vectoralpha.dev/projects/ta\n# Repository: https://github.com/VectorAlpha-dev/VectorTA\n\n# Licensed under the Apache License, Version 2.0.\n# Daily Python adaptation of vector-ta v0.2.8 (bc3d292bdd8cdd00b44443a0a31a95f4826ac409).\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        import math\n        if not i:\n            s.stages=[0,0,0]\n        x=math.log(c)\n        for k in range(3):\n            age=i-9*k\n            old=s.stages[k]\n            s.stages[k]=old+x/10 if age<10 else old+(x-old)*2/11\n            if age<9:\n                return 0\n            x=s.stages[k]\n        if i<28:\n            return 0\n        s.vols.append((x-old)*10000)\n        gap=s.vols[-1]-sum(s.vols[-10:])/10 if i>=37 else 0\n        side=1 if gap>0 else -1 if gap<0 else 0\n        signal=side if side!=s.side else 0\n        s.side=side\n        return signal\n\nclass MiniBT_trix_signal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 146,
+      "rejected": 0,
+      "shortBars": 495,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 42,
+          "rejected": 0,
+          "sha256": "079c81f6f38c41992215d8d94ffaf3bbbe8d69ffc64b2cddf30f1c1a3071f438",
+          "directions": "f2e9ebfed85df1cd28ca2dbb8c5f297094cdfb47631488d85f87c3354217c375"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "68bd4dba15d80df25f2bc6744beb79380f8769e6337713e47870a5bf51334dbb",
+          "directions": "0a217f23ee2eab2814310b0c99554eba4de697658341c1e17b6bd64d98c6bb49"
+        },
+        "shock": {
+          "fills": 45,
+          "rejected": 0,
+          "sha256": "f06050729f1e3f06145b8c131d6a48b13a8edec7846876a9b0ce256d799aed84",
+          "directions": "ea8d75b6c9400adf1a44d49d559c78fbd3ca07b06c94a191d0a73eacda1eb39e"
+        }
+      }
+    },
+    {
+      "id": "902bccb9b62ba3fa",
+      "title": "minibt · 超级趋势线斜率",
+      "entry": "MiniBT_supertrend_follow",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "十期ATR三倍递推通道，趋势线数值抬升做多、回落做空，持平不动。不是按趋势颜色交易。 原配方 supertrend_follow 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "1b9f02ca896c919f3e45f9512cbed240abc177f2263ad2d2b757bae0044b99fc",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\n# VectorTA\n# Copyright (c) 2024-2026 VectorAlpha\n\n# This product includes software developed by VectorAlpha as the VectorTA project.\n# Project homepage: https://vectoralpha.dev/projects/ta\n# Repository: https://github.com/VectorAlpha-dev/VectorTA\n\n# Licensed under the Apache License, Version 2.0.\n# Daily Python adaptation of vector-ta v0.2.8 (bc3d292bdd8cdd00b44443a0a31a95f4826ac409).\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        tr=max(h,C[-2])-min(l,C[-2]) if i else h-l\n        s.atr=s.atr+tr/10 if i<10 else s.atr+(tr-s.atr)/10\n        if i<9:\n            return 0\n        upper=(h+l)/2+3*s.atr\n        lower=(h+l)/2-3*s.atr\n        if i==9:\n            s.top,s.bottom=upper,lower\n            s.upper=c<=upper\n            s.prev=upper if s.upper else lower\n            return 0\n        s.top=min(s.top,upper) if C[-2]<=s.top else upper\n        s.bottom=max(s.bottom,lower) if C[-2]>=s.bottom else lower\n        s.upper=c<=s.top if s.upper else c<s.bottom\n        line=s.top if s.upper else s.bottom\n        change=line-s.prev\n        s.prev=line\n        return 1 if change>0 else -1 if change<0 else 0\n\nclass MiniBT_supertrend_follow(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 41,
+      "rejected": 0,
+      "shortBars": 525,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "6628e44dd001768ab3a7007555da2905ab7cc8f711ee5442d63aa6047122ea41",
+          "directions": "9e3e727e86fc4b2a78fa6404a13060e6f2a7b4e73094f16191de307c9604bbcf"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "512555271c20b61187da46880c35cba299a76a73efbec026d72a3e383efffc86",
+          "directions": "3a33e1627a5d229b4eb2f2e7a44cdc18e9e0d96cab5568377a81673c0f4f6429"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "0913afd7a5db4b325c74ddfc9b8d6be0117d718ddf03f18917ae7e7b09b6a46b",
+          "directions": "b76503d78b90eb3872b92950c05b8fe3fdaa8703a76a1a54ee289a33e404680d"
+        }
+      }
+    },
+    {
+      "id": "2d3af36598e47f4c",
+      "title": "minibt · 考夫曼穿越反手",
+      "entry": "MiniBT_kama_trend",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "十日效率比调节平滑速度，收盘上穿做多，下穿做空，触线后重新判断穿越。 原配方 kama_trend 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "5f83e11466d3bbb0fa697831702f9bdf0508e17fa8ff5c0a8e720a749e170c6c",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\n# VectorTA\n# Copyright (c) 2024-2026 VectorAlpha\n\n# This product includes software developed by VectorAlpha as the VectorTA project.\n# Project homepage: https://vectoralpha.dev/projects/ta\n# Repository: https://github.com/VectorAlpha-dev/VectorTA\n\n# Licensed under the Apache License, Version 2.0.\n# Daily Python adaptation of vector-ta v0.2.8 (bc3d292bdd8cdd00b44443a0a31a95f4826ac409).\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<10:\n            return 0\n        if i==10:\n            s.avg=c\n            return 0\n        distance=sum(abs(x-y) for x,y in zip(C[-10:],C[-11:-1]))\n        eff=abs(c-C[-11])/distance if distance else 0\n        s.avg+=(c-s.avg)*(2/31+eff*(2/3-2/31))**2\n        gap=c-s.avg\n        side=1 if gap>0 else -1 if gap<0 else 0\n        signal=side if side!=s.side else 0\n        s.side=side\n        return signal\n\nclass MiniBT_kama_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 139,
+      "rejected": 0,
+      "shortBars": 548,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 64,
+          "rejected": 0,
+          "sha256": "8e49cb3992c9acb22c568c3769f8d305d0a0ade57ae4934bfadf5f2a4497640f",
+          "directions": "3dd9ae16bd6317e4defb61eb5e1b23e266bc65ec28786437eabe481516ec7728"
+        },
+        "cycle": {
+          "fills": 67,
+          "rejected": 0,
+          "sha256": "9d963f11567dfeabf1ebb9b035afd2f5c76b2b53bedebcad4d8e582b450ee65e",
+          "directions": "1dd359be49fa16bb8ad34f273001cad088055fc9192cc1b1865d26f55e39c5ae"
+        },
+        "shock": {
+          "fills": 97,
+          "rejected": 0,
+          "sha256": "a677c336fb6ec91f0b7346541f512d41afe9aff850287f068e3394ba4ae9a489",
+          "directions": "3afd18c62fac1097849bc30a4bb7d8380d40f1719d68ba8dc78245aa96ccd9b8"
+        }
+      }
+    },
+    {
+      "id": "c922c9c1dcd59ec1",
+      "title": "minibt · 肯特纳收盘双向突破",
+      "entry": "MiniBT_keltner_break",
+      "path": "minibt/tradingsymtem/tradingsystem.py",
+      "sourceUrl": "https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py",
+      "framework": "minibt",
+      "license": "Apache-2.0",
+      "note": "收盘超出EMA20上下两倍ATR20的通道即持有相应方向，回到通道内保持。 原配方 keltner_break 仅给多空信号，按 vector-ta 0.2.8 口径，平台目标正负一股，无信号保持。 日线收盘判断，下一开盘按工作台费用执行，不复现原账户、现金利息或收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "owen9527 and minibt contributors",
+      "sourceSha256": "61cac09734cd3fdf4d094f320ff4d9cd6366f8ab158213362cb09b89c98953a3",
+      "sourceFiles": {
+        "LICENSE": "27b94531a62c735402989953e6c3e7789f6bb66a048e6f988ee5d06df1588d40",
+        "NOTICE": "f668419fd6ccb0e94c2f1940d30f62178e386e435b0904d1ebe2197b1958e1f2",
+        "minibt/tradingsymtem/base.py": "ef6fb8d74d340d3065211d2bf29b34e49ab30c90c0027581440eac7bd4384d3c",
+        "pyproject.toml": "7df39b948712c80f1ac49aea9a5a43bf59fb45c95bbcf70b979a9223c947c43a"
+      },
+      "fingerprint": "82d239c5157c1eef850bb126a9fe65ecd4b80421153fda2056d7fa17b17d445e",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/MiniBtMaster/minibt/blob/fa765e1c89568f8dba9747487265f73bd2c75dce/minibt/tradingsymtem/tradingsystem.py\n# Author: owen9527 and minibt contributors. Modified for Single Stock Lab: daily signal and next-open sizing.\n# minibt / minibt desk\n# Copyright 2025-2026 owen9527 and minibt contributors\n\n# This product is licensed under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n\n#     http://www.apache.org/licenses/LICENSE-2.0\n\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT\n# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the\n# License for the specific language governing permissions and limitations under\n# the License.\n# VectorTA\n# Copyright (c) 2024-2026 VectorAlpha\n\n# This product includes software developed by VectorAlpha as the VectorTA project.\n# Project homepage: https://vectoralpha.dev/projects/ta\n# Repository: https://github.com/VectorAlpha-dev/VectorTA\n\n# Licensed under the Apache License, Version 2.0.\n# Daily Python adaptation of vector-ta v0.2.8 (bc3d292bdd8cdd00b44443a0a31a95f4826ac409).\nimport backtrader as bt\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        tr=max(h,C[-2])-min(l,C[-2]) if i else h-l\n        s.atr=s.atr+tr/20 if i<20 else s.atr+(tr-s.atr)/20\n        if i<19:\n            return 0\n        s.avg=sum(C)/20 if i==19 else s.avg+(c-s.avg)*2/21\n        return 1 if c>s.avg+2*s.atr else -1 if c<s.avg-2*s.atr else 0\n\nclass MiniBT_keltner_break(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        d=self.data\n        c=d.close[0]\n        w=self.rule.step(d.datetime.date(0),d.open[0],d.high[0],d.low[0],c,d.volume[0])\n        if w:\n            self.order_target_size(target=w)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 483,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "150c3053253192d40850e2f539e697a1f51a87d6b09ee54198e3b36d1c4520af",
+          "directions": "9c22d56539d5109f2024a26b5b80aa18aad660f505a27cd7c2f88ffe8c54af0f"
+        },
+        "cycle": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "e8810edc20d3ad47550f5a1a217f9d65c9bf68971bd5f169d7ad1493cb25d280",
+          "directions": "3b019e9b7ec2df1620e42c336e6b25d4bc71647e20eb27737194e20d6270cfa7"
+        },
+        "shock": {
+          "fills": 18,
+          "rejected": 0,
+          "sha256": "cc2619a3a0ee95dcbea42c55dfaee42e5d7d74019c8f1720ca039a5bc7bfc7a2",
+          "directions": "2f8f907a3d52e972cfdd825422c727d707d941f01c4291b9836589e74f57c306"
+        }
+      }
+    }
+  ]
+}

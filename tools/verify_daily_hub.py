@@ -38,7 +38,7 @@ def check(site):
     if "--users" in sys.argv:
         frameworks, expected = ("Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket"), 14
     if "--systems" in sys.argv:
-        frameworks, expected = ("quant-100", "minibt"), 22
+        frameworks, expected = ("quant-100", "minibt"), 27
     from release_batch import selected
 
     items = selected()

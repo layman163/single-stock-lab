@@ -71,7 +71,7 @@ def check(conn, host):
         selected = {
             r[field] for r in catalog["entries"] if r["framework"] in ("quant-100", "minibt")
         }
-        if len(selected) != 22:
+        if len(selected) != 27:
             raise ValueError("Unexpected daily system set")
     if "--manifest" in sys.argv:
         from release_batch import selected as load_selection

@@ -291,6 +291,109 @@ gap=s.slow[-1]-sum(s.slow[-3:])/3 if i>=17 else 0""",
 NEAR = {31, "cci_zero", "stoch_cross"}
 
 
+# The pinned vector-ta backend uses separate DI (13 changes) and ADX
+# (14 changes) seeds. The common positive TR divisor cancels in comparisons.
+EXTENDED = {
+    "adx_trend": (
+        "方向强度过滤反手",
+        "ADX14 超过20才按正负DI的相对大小设定多空，强度回落保持。",
+        """if not i:
+    s.plus=s.minus=s.p=s.m=s.strength=0
+    return 0
+u=h-H[-2]
+d=L[-2]-l
+pos=u if u>max(d,0) else 0
+neg=d if d>max(u,0) else 0
+decay=1-1/14
+s.plus=s.plus*(decay if i>=14 else 1)+pos
+s.minus=s.minus*(decay if i>=14 else 1)+neg
+s.p=s.p*(decay if i>14 else 1)+pos
+s.m=s.m*(decay if i>14 else 1)+neg
+if i<14:
+    return 0
+dx=100*abs(s.p-s.m)/(s.p+s.m) if s.p+s.m else 0
+s.strength=s.strength*(decay if i>27 else 1)+dx/14
+if i<27 or s.strength<=20:
+    return 0
+return 1 if s.plus>s.minus else -1 if s.plus<s.minus else 0""",
+    ),
+    "trix_signal": (
+        "三重对数动量穿均线",
+        "对数收盘的三重十日指数平滑差分穿越自身十日均线，按原代码使用length而非signal。",
+        """import math
+if not i:
+    s.stages=[0,0,0]
+x=math.log(c)
+for k in range(3):
+    age=i-9*k
+    old=s.stages[k]
+    s.stages[k]=old+x/10 if age<10 else old+(x-old)*2/11
+    if age<9:
+        return 0
+    x=s.stages[k]
+if i<28:
+    return 0
+s.vols.append((x-old)*10000)
+gap=s.vols[-1]-sum(s.vols[-10:])/10 if i>=37 else 0""",
+    ),
+    "kama_trend": (
+        "考夫曼穿越反手",
+        "十日效率比调节平滑速度，收盘上穿做多，下穿做空，触线后重新判断穿越。",
+        """if i<10:
+    return 0
+if i==10:
+    s.avg=c
+    return 0
+distance=sum(abs(x-y) for x,y in zip(C[-10:],C[-11:-1]))
+eff=abs(c-C[-11])/distance if distance else 0
+s.avg+=(c-s.avg)*(2/31+eff*(2/3-2/31))**2
+gap=c-s.avg""",
+    ),
+    "supertrend_follow": (
+        "超级趋势线斜率",
+        "十期ATR三倍递推通道，趋势线数值抬升做多、回落做空，持平不动。不是按趋势颜色交易。",
+        """tr=max(h,C[-2])-min(l,C[-2]) if i else h-l
+s.atr=s.atr+tr/10 if i<10 else s.atr+(tr-s.atr)/10
+if i<9:
+    return 0
+upper=(h+l)/2+3*s.atr
+lower=(h+l)/2-3*s.atr
+if i==9:
+    s.top,s.bottom=upper,lower
+    s.upper=c<=upper
+    s.prev=upper if s.upper else lower
+    return 0
+s.top=min(s.top,upper) if C[-2]<=s.top else upper
+s.bottom=max(s.bottom,lower) if C[-2]>=s.bottom else lower
+s.upper=c<=s.top if s.upper else c<s.bottom
+line=s.top if s.upper else s.bottom
+change=line-s.prev
+s.prev=line
+return 1 if change>0 else -1 if change<0 else 0""",
+    ),
+    "keltner_break": (
+        "肯特纳收盘双向突破",
+        "收盘超出EMA20上下两倍ATR20的通道即持有相应方向，回到通道内保持。",
+        """tr=max(h,C[-2])-min(l,C[-2]) if i else h-l
+s.atr=s.atr+tr/20 if i<20 else s.atr+(tr-s.atr)/20
+if i<19:
+    return 0
+s.avg=sum(C)/20 if i==19 else s.avg+(c-s.avg)*2/21
+return 1 if c>s.avg+2*s.atr else -1 if c<s.avg-2*s.atr else 0""",
+    ),
+}
+MR.update(EXTENDED)
+VECTOR_NOTICE = """VectorTA
+Copyright (c) 2024-2026 VectorAlpha
+
+This product includes software developed by VectorAlpha as the VectorTA project.
+Project homepage: https://vectoralpha.dev/projects/ta
+Repository: https://github.com/VectorAlpha-dev/VectorTA
+
+Licensed under the Apache License, Version 2.0.
+Daily Python adaptation of vector-ta v0.2.8 (bc3d292bdd8cdd00b44443a0a31a95f4826ac409)."""
+
+
 def signal(key, step):
     if key in (5, 31, 32, 35, 85):
         step = "ma=sum(C[-200:])/200 if i>=199 else float('nan')\n" + step
@@ -447,6 +550,9 @@ class {name}(bt.Strategy):
 {indent(sizing, "        ")}
 """
         )
+        credit = notice
+        if key in EXTENDED:
+            credit += "\n" + indent(VECTOR_NOTICE, "# ")
         row.update(
             author=author,
             sourceSha256=source,
@@ -455,7 +561,7 @@ class {name}(bt.Strategy):
             code=f"""# SPDX-License-Identifier: {license}
 # Source: {row["sourceUrl"]}
 # Author: {author}. Modified for Single Stock Lab: daily signal and next-open sizing.
-{notice}
+{credit}
 import backtrader as bt
 
 {body}""",

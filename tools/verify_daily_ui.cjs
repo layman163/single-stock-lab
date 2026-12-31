@@ -69,7 +69,7 @@ s.stdout.once("data", async (port) => {
       });
     } else {
       selected = data.entries.filter((r) => frameworks.includes(r.framework));
-      assert.equal(selected.length, systems ? 22 : scale ? 4 : users || research ? 14 : 9);
+      assert.equal(selected.length, systems ? 27 : scale ? 4 : users || research ? 14 : 9);
     }
     for (const r of selected) {
       await p.fill("#search", r.entry);
