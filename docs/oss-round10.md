@@ -40,7 +40,8 @@ python tools/import_gekko_signals.py "$GEKKO" /tmp/g10.json
 python tools/import_quantstrat_signals.py "$QUANTSTRAT" /tmp/q10.json
 python tools/validate_bulk_strategy_catalog.py validate /tmp/g10.json /tmp/q10.json --results /tmp/round10.jsonl --workers 2
 python tools/verify_causal_ports.py /tmp/round10.jsonl
-python tools/audit_port_sources.py "$PYNE" "$VNPY" "$TA4J" "$FMZ" "$ARCHIVE" "$GEKKO" "$QUANTSTRAT" "$AI" "$PTS"
+# NAMUAN、CRYPTO49ER 见第十二批固定来源。
+python tools/audit_port_sources.py "$PYNE" "$VNPY" "$TA4J" "$FMZ" "$ARCHIVE" "$GEKKO" "$QUANTSTRAT" "$AI" "$PTS" "$NAMUAN" "$CRYPTO49ER"
 python tools/verify_fmz_http.py --daily10
 python tools/verify_daily_hub.py
 node tools/verify_daily_ui.cjs

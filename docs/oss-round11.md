@@ -50,7 +50,8 @@ python tools/import_research_signals.py "$AI" "$PTS" "$out/candidates.json"
 python tools/validate_bulk_strategy_catalog.py validate "$out/candidates.json" --results "$out/all.jsonl" --workers 2
 grep -v PTS_StrengthRecovery "$out/all.jsonl" > "$out/selected.jsonl"
 python tools/verify_causal_ports.py "$out/selected.jsonl"
-python tools/audit_port_sources.py "$PYNE" "$VNPY" "$TA4J" "$FMZ" "$ARCHIVE" "$GEKKO" "$QUANTSTRAT" "$AI" "$PTS"
+# NAMUAN、CRYPTO49ER 见第十二批固定来源。
+python tools/audit_port_sources.py "$PYNE" "$VNPY" "$TA4J" "$FMZ" "$ARCHIVE" "$GEKKO" "$QUANTSTRAT" "$AI" "$PTS" "$NAMUAN" "$CRYPTO49ER"
 python -m unittest discover -s tools/web/tests -p test_research_signals.py -v
 python tools/verify_fmz_http.py --research
 node tools/verify_daily_ui.cjs --research

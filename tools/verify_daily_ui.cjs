@@ -40,13 +40,16 @@ s.stdout.once("data", async (port) => {
       await p.request.get(url + "/opensource-strategies.json")
     ).json();
     const research = process.argv.includes("--research");
-    const frameworks = research
-      ? ["ai_quant_trade", "py-trade-signal"]
-      : ["Gekko", "quantstrat"];
+    const scale = process.argv.includes("--scale");
+    const frameworks = scale
+      ? ["trading-utils", "Gekko-Strategies"]
+      : research
+        ? ["ai_quant_trade", "py-trade-signal"]
+        : ["Gekko", "quantstrat"];
     const selected = data.entries.filter((r) =>
       frameworks.includes(r.framework),
     );
-    assert.equal(selected.length, research ? 14 : 9);
+    assert.equal(selected.length, scale ? 4 : research ? 14 : 9);
     for (const r of selected) {
       await p.fill("#search", r.entry);
       const anchor = p.locator('#cards a[href*="' + r.id + '"]');
@@ -64,7 +67,8 @@ s.stdout.once("data", async (port) => {
         await q.click('#range [data-years="0"]');
         const initial = await q.inputValue("#cash");
         const standard = String(data.verification.cash);
-        const budgets = research ? new Set([initial, standard]) : [standard];
+        const budgets =
+          scale || research ? new Set([initial, standard]) : [standard];
         for (const budget of budgets) {
           await q.fill("#cash", budget);
           const reply = q.waitForResponse(

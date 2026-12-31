@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 388,
-    "validated": 291,
+    "total": 392,
+    "validated": 295,
     "noTrades": 45,
     "excluded": 52
   },
@@ -3720,6 +3720,18 @@
       "commit": "d43fc119a223b3bba301c66c640bf689996b2754",
       "license": "MIT",
       "scope": "Reviewed single-frame buy/sell signals"
+    },
+    {
+      "repository": "https://github.com/namuan/trading-utils",
+      "commit": "595361fb2444660b19715144860f093686038e77",
+      "license": "MIT",
+      "scope": "Reviewed daily order logic"
+    },
+    {
+      "repository": "https://github.com/crypto49er/Gekko-Strategies",
+      "commit": "653ec5df3a57b751716856a5f9c2c19e6cfa53c3",
+      "license": "MIT",
+      "scope": "Fibonacci Trendlines advice only"
     }
   ],
   "chunks": [
@@ -3802,6 +3814,10 @@
     {
       "file": "opensource-strategies-020.json",
       "sha256": "94e0126595ef7d31afc82117cf18df09147570d54f9c29c4391f179ad301f131"
+    },
+    {
+      "file": "opensource-strategies-021.json",
+      "sha256": "b0583a19efba3d461e243270efcd3273a0b580458555b5bc02efd086a844fb30"
     }
   ]
 }

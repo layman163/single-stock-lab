@@ -47,6 +47,14 @@ def check(conn, host):
         }
         if len(selected) != 14:
             raise ValueError("Unexpected research source set")
+    if "--scale" in sys.argv:
+        selected = {
+            r["sourceUrl"]
+            for r in catalog["entries"]
+            if r["framework"] in ("trading-utils", "Gekko-Strategies")
+        }
+        if len(selected) != 4:
+            raise ValueError("Unexpected scaling source set")
     remaining = selected.copy()
     for row in catalog["entries"]:
         path = row["sourceUrl"]

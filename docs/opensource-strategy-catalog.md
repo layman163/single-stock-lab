@@ -1,5 +1,7 @@
 # 开源策略目录
 
+[第十二批的分批建仓、独立订单和 Gekko 信号](oss-round12.md) 记录两种资金档的实际成交。
+
 [第十一批的单股订单、方向信号与资金限制](oss-round11.md) 涵盖 ai_quant_trade 与 py-trade-signal。
 
 [第十批的来源、成交、授权与复验说明](oss-round10.md) 记录了 Gekko 与 quantstrat 两组日线移植。

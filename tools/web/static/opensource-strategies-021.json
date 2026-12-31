@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "10461738ee1c6b7e",
+      "title": "trading-utils · 均线顺序与剩余现金分批买入",
+      "entry": "Namuan_MovingScale",
+      "path": "bt_sma_scale_in_strategy.py",
+      "sourceUrl": "https://github.com/namuan/trading-utils/blob/595361fb2444660b19715144860f093686038e77/bt_sma_scale_in_strategy.py",
+      "framework": "trading-utils",
+      "license": "MIT",
+      "note": "收盘高于百日线且百日线高于两百日线时，每日用剩余现金一半按收盘价向下取整买入，收盘跌破百日线清仓。 保留 Backtrader 下单规则。使用工作台行情和费率，不沿用原 Yahoo 复权源与单边 0.1% 设置。 日线收盘决策，次日开盘市价执行。未复现上游收益或滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "namuan",
+      "sourceFiles": {
+        "LICENSE": "b405d276c04b4e75994050cc1fec2167c44498a5fa5716653af3c8a78fc2b615"
+      },
+      "sourceSha256": "9f4bd448be46a87268c38ddcae7f75732c3ceebde091ce63905ec6e307833373",
+      "fingerprint": "85063a8966e57dadc3e8e788cf94aa44d3631faa9d184246a6f8cdc35815dd1e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/namuan/trading-utils/blob/595361fb2444660b19715144860f093686038e77/bt_sma_scale_in_strategy.py\n# Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2021 namuan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Namuan_MovingScale(bt.Strategy):\n    def __init__(self):\n        self.a=bt.indicators.MovingAverageSimple(self.data,period=100)\n        self.b=bt.indicators.MovingAverageSimple(self.data,period=200)\n\n    def next(self):\n        c=self.data.close[0]\n        if self.b[0]<self.a[0]<c:\n            qty=int(self.broker.getcash()*0.5/c)\n            if qty>0:\n                self.buy(size=qty)\n        if self.position and c<self.a[0]:\n            self.sell(size=self.position.size)\n",
+      "fills": 64,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "dedda8f4e6c72bbf12412305af8d7e5688dbbe581e2387be4ac185f8e9a98ba5",
+          "directions": "ea4b4455da0f8fa2205761f52ff38349ce2ce57b5756d831a07de358a9549acf"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "eacb6df1822d06fd565adccb6d0d16749c06329b7acb29f136c8510c36e54944",
+          "directions": "1c63638f258ee8cbdd5314604113b11b23940d8949a3d601d89af6c7ec2d7b51"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "057b1bbc027c11d7c926337a01c3c4874b91ced055386e18a49d9a64ef2bd99a",
+          "directions": "ced4c4fb920384ca08ac03de2f45d799a3e2e4402dd8ccb5f88ed20ef7153d9f"
+        }
+      }
+    },
+    {
+      "id": "20594a8019e45207",
+      "title": "trading-utils · 四段现金比例与强弱极值",
+      "entry": "Namuan_StrengthScale",
+      "path": "bt_rsi_scale_in_strategy.py",
+      "sourceUrl": "https://github.com/namuan/trading-utils/blob/595361fb2444660b19715144860f093686038e77/bt_rsi_scale_in_strategy.py",
+      "framework": "trading-utils",
+      "license": "MIT",
+      "note": "保留原非优化入口 RSI10 的 20/90 严格阈值。按剩余现金的 5%、15%、30%、50% 买入，卖出累计申报量。原规则按申报推进，拒单或持仓发生公司行动后申报量可能与实际持仓不符。 保留 Backtrader 下单规则。使用工作台行情和费率，不沿用原 Yahoo 复权源与单边 0.1% 设置。 日线收盘决策，次日开盘市价执行。未复现上游收益或滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "namuan",
+      "sourceFiles": {
+        "LICENSE": "b405d276c04b4e75994050cc1fec2167c44498a5fa5716653af3c8a78fc2b615"
+      },
+      "sourceSha256": "0b3f801730bcd84a3e23b4e46e109bcfeb7584db452ef704be4e35ac99fd5e6c",
+      "fingerprint": "fffe16c81c636b2b29967bffea025bf18714696c2e8388994c16a290498040fa",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/namuan/trading-utils/blob/595361fb2444660b19715144860f093686038e77/bt_rsi_scale_in_strategy.py\n# Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2021 namuan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Namuan_StrengthScale(bt.Strategy):\n    def __init__(self):\n        self.r=bt.indicators.RSI(self.data,period=10,upperband=90,lowerband=20)\n        self.step=0\n        self.total=0\n\n    def next(self):\n        if self.step<4 and self.r[0]<20:\n            qty=int(self.broker.getcash()*[0.05,0.15,0.3,0.5][self.step]/self.data.close[0])\n            self.buy(size=qty)\n            self.step+=1\n            self.total+=qty\n        if self.step and self.r[0]>90:\n            self.sell(size=self.total)\n            self.total=0\n            self.step=0\n",
+      "fills": 14,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "84796ed14f0139acc015c729fa5414a3690c165ee7c5a53ad0990b7b52f9e4e9",
+          "directions": "5aaacb5565f66f2d48153d546f621e8e8551141f9bb0e90cb4a918e46272a77b"
+        },
+        "cycle": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "4f2f36291679600618f2f8a3837edeb84676c6e9c19fbf42893bc1a8e60b49fb",
+          "directions": "85b8bf4fb8faba08f55a590870a270271a58764c09b7fcb46cfd4230de289128"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "cb78084f83dc02d4dde4996273b7c1559be6ab3d2ff29e437d601e56c276abfa",
+          "directions": "6a4ca0c3f2d83241121cf5bb9cf17f94a1e46a6d180fa57fbd766f5c32cb45c1"
+        }
+      }
+    },
+    {
+      "id": "2a6efc449abbc72f",
+      "title": "trading-utils · 十档均线独立锁存",
+      "entry": "Namuan_Ladder",
+      "path": "backtest-scale-in-out.py",
+      "sourceUrl": "https://github.com/namuan/trading-utils/blob/595361fb2444660b19715144860f093686038e77/backtest-scale-in-out.py",
+      "framework": "trading-utils",
+      "license": "MIT",
+      "note": "第 201 根起按 20 至 200 每隔 20 根逐档判断，每档独立记忆最近一次有效买卖。共用零至十股信号仓位，允许同日多笔。仅移植订单序列，原收盘记账改为下一开盘执行，未成交不修改信号账本。 日线收盘决策，次日开盘市价执行。未复现上游收益或滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "namuan",
+      "sourceFiles": {
+        "LICENSE": "b405d276c04b4e75994050cc1fec2167c44498a5fa5716653af3c8a78fc2b615"
+      },
+      "sourceSha256": "570fe2348412dee91493eccbad921cccd754ed987b247b85e4fa84598026cd2f",
+      "fingerprint": "7ddca15ae1092b4e616533c8383a613c28aef6ea11992cb8860fd0feef2c8941",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/namuan/trading-utils/blob/595361fb2444660b19715144860f093686038e77/backtest-scale-in-out.py\n# Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2021 namuan\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Namuan_Ladder(bt.Strategy):\n    def __init__(self):\n        self.side={}\n        self.units=0\n\n    def next(self):\n        if len(self)<=200:\n            return\n        c=self.data.close[0]\n        for width in range(20,201,20):\n            avg=sum(self.data.close.get(size=width))/width\n            if c>avg and self.side.get(width)!=1 and self.units<10:\n                self.buy(size=1)\n                self.units+=1\n                self.side[width]=1\n            elif c<avg and self.side.get(width)!=-1 and self.units>0:\n                self.sell(size=1)\n                self.units-=1\n                self.side[width]=-1\n",
+      "fills": 200,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 94,
+          "rejected": 0,
+          "sha256": "539b9196988c0782d3dccb89c48fdbda781e4f085fb47d94ea2a43004a24bbbc",
+          "directions": "7b96b0d6d1c1b1aa7547cb0d4a8f6b96bd3d63af623c1bdfb80b1ade6e85fcfa"
+        },
+        "cycle": {
+          "fills": 110,
+          "rejected": 0,
+          "sha256": "d179da7e127b580a2b25d94fd7c9f01583411f6a69d4ce44560e00fab0703175",
+          "directions": "45de41c6052e0cca58c8393445adbd6b1a3743ca03d6c343acf69f7b5300276f"
+        },
+        "shock": {
+          "fills": 93,
+          "rejected": 0,
+          "sha256": "89bf93dca587a40e4d4483d2e3ae92603f3fcc70a8246d446595fa2c91f47cfa",
+          "directions": "218073375a8a9774c0fbc458d148d9cafe79a95ec56b5700893abcb082d56971"
+        }
+      }
+    },
+    {
+      "id": "295cd576ded93a1c",
+      "title": "Gekko-Strategies · 三线排列与中长线退出",
+      "entry": "Crypto49er_EmaStack",
+      "path": "Fibonacci Trendlines.js",
+      "sourceUrl": "https://github.com/crypto49er/Gekko-Strategies/blob/653ec5df3a57b751716856a5f9c2c19e6cfa53c3/Fibonacci Trendlines.js",
+      "framework": "Gekko-Strategies",
+      "license": "MIT",
+      "note": "按同名 TOML 的 8、21、55 期 EMA，以简单均值初始化。快线高于中线且中线高于慢线时发多头建议，中线低于慢线发退出建议。仅移植 Gekko 信号，工作台映射为一股做多及清仓。 日线收盘决策，次日开盘市价执行。未复现上游收益或滑点。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "crypto49er",
+      "sourceFiles": {
+        "LICENSE": "02ec4f4c113d62f05280f4eaa4424fd1b7946c8f02bd8679ca7c65f3bc845951",
+        "Fibonacci Trendlines.toml": "98e7ee5e43c723cb9118570182647b2384783224f0c1c0dc4848baa98c1f69d0"
+      },
+      "sourceSha256": "713d291fc012dd5d403f1d0cb9d6e947914f5209332a12991cdef17ff45b09ba",
+      "fingerprint": "cfe7dd88df0d1b6cf26d36936ed184a9fd5d51fedf6cfdddc2be8f6f79378125",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/crypto49er/Gekko-Strategies/blob/653ec5df3a57b751716856a5f9c2c19e6cfa53c3/Fibonacci Trendlines.js\n# Daily adaptation for Single Stock Lab.\n# MIT License\n\n# Copyright (c) 2018 Jack Crypto49er\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\n\nclass Crypto49er_EmaStack(bt.Strategy):\n    def __init__(self):\n        self.fast=bt.indicators.EMA(self.data,period=8)\n        self.mid=bt.indicators.EMA(self.data,period=21)\n        self.slow=bt.indicators.EMA(self.data,period=55)\n        self.advised=False\n\n    def next(self):\n        if self.fast[0]>self.mid[0]>self.slow[0] and not self.advised:\n            self.advised=True\n            self.buy(size=1)\n        if self.advised and self.mid[0]<self.slow[0]:\n            self.advised=False\n            self.close()\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "8c6db180163aa0c04999a55ae87a5009eb10f5f38efd39ec61b68ffe0807bf1b",
+          "directions": "14bf3329e30d189d46f4f292ffc54ceba6de64b7ac4c393114045808ef4e7e41"
+        },
+        "cycle": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "51a66a90ab33bebd6e40bffa3b64cd8fa2a9f549f7d87d6f112432984a6d1e45",
+          "directions": "311783aa4c0f8b9f8750bc8c8c10f9db0935e928efc3fd5a3fe80008fc5f3f95"
+        },
+        "shock": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "eca1c38508a059aca93577158454371efedcfcfe0851c9aca888b886100dc5ad",
+          "directions": "8447bf24d52d2fd7905c33df94d14e45b4742168c81c6701fefbdb3950196b6b"
+        }
+      }
+    }
+  ]
+}

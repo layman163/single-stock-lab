@@ -32,8 +32,11 @@ def check(site):
     site.assertFalse(public["remote"]["privateEnabled"])
     research = "--research" in sys.argv
     frameworks = ("ai_quant_trade", "py-trade-signal") if research else ("Gekko", "quantstrat")
+    expected = 14 if research else 9
+    if "--scale" in sys.argv:
+        frameworks, expected = ("trading-utils", "Gekko-Strategies"), 4
     rows = [x for x in public["rows"] if x["origin"] == "oss" and x["tags"][0] in frameworks]
-    site.assertEqual(len(rows), 14 if research else 9)
+    site.assertEqual(len(rows), expected)
     selection = [{"uid": x["uid"], "hash": x["hash"]} for x in rows]
     job = site.post({**CFG, "action": "start", "selection": selection})
     deadline = time.monotonic() + 600

@@ -12,6 +12,7 @@ import import_pine_archive
 import import_pine_signals
 import import_quantstrat_signals
 import import_research_signals as research
+import import_scale_signals as scale
 import import_ta4j_signals
 import import_vnpy_signals
 
@@ -66,6 +67,8 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
+    for owner in scale.PROJECTS:
+        parser.add_argument(owner, type=Path)
     a = parser.parse_args()
     rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
     total = sum(
@@ -80,6 +83,7 @@ if __name__ == "__main__":
             (a.quantstrat, import_quantstrat_signals),
             (a.ai, research.importer(research.AI)),
             (a.pts, research.importer(research.PTS)),
+            *((getattr(a, owner), scale.importer(owner)) for owner in scale.PROJECTS),
         )
     )
     if total != len(rows) or total == 0:
