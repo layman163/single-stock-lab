@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 689,
-    "validated": 559,
+    "total": 704,
+    "validated": 574,
     "noTrades": 78,
     "excluded": 52
   },
@@ -4002,6 +4002,12 @@
       "commit": "c2096e8ef7a4b7b5d7ae53152152a13b316a9492",
       "license": "MIT",
       "scope": "LolStar123 · QuantiHack daily weights"
+    },
+    {
+      "repository": "https://github.com/Saraid10/Comprehensive-Stock-Backtester",
+      "commit": "da3cdda81a1846ab5acfa53178fda92c7a110816",
+      "license": "MIT",
+      "scope": "Saraid10 · single-symbol daily events and default Portfolio orders"
     }
   ],
   "chunks": [
@@ -4180,6 +4186,10 @@
     {
       "file": "opensource-strategies-044.json",
       "sha256": "962364ea851c50a5daceeee6c8470be3d7fa79b1ef00d14eb153fe5b6b667b99"
+    },
+    {
+      "file": "opensource-strategies-045.json",
+      "sha256": "50c2dfc7759c8c1011e24361504abfde5cf3f921eac785bc336638a2cbb823d0"
     }
   ]
 }

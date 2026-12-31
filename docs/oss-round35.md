@@ -45,17 +45,17 @@
 | [QSP_rsi_reversion](https://github.com/4realinsane300/quant-strategies-playbook/blob/eac8e05b11e05d162dc55dfb67da5ee932bef9bb/qsp/mean_reversion.py) | 253/2 | 393/4 | 264/0 | 184/206 | 150/189 |
 | [QSP_atr_breakout](https://github.com/4realinsane300/quant-strategies-playbook/blob/eac8e05b11e05d162dc55dfb67da5ee932bef9bb/qsp/regime.py) | 441/36 | 417/392 | 349/213 | 383/174 | 302/171 |
 | [QSP_ou_reversion](https://github.com/4realinsane300/quant-strategies-playbook/blob/eac8e05b11e05d162dc55dfb67da5ee932bef9bb/qsp/mean_reversion.py) | 55/2 | 57/22 | 44/9 | 156/11 | 308/8 |
-| [QuantiHack_s08_media_pessimism_reversal](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 73/17 | 27/101 | 3/4 | 6/18 | 0/5 |
-| [QuantiHack_s10_attention_decay](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 1/3 | 2/11 | 28/17 | 27/27 | 19/13 |
-| [QuantiHack_s14_monday_reversal](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 98/35 | 18/75 | 40/48 | 22/64 | 16/66 |
-| [QuantiHack_s27_amihud_premium](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 3/0 | 3/0 | 15/34 | 17/54 | 3/134 |
-| [QuantiHack_s28_odd_lot_proxy](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 0/0 | 0/0 | 27/17 | 55/37 | 14/247 |
-| [QuantiHack_s30_vol_weighted_rsi](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 0/0 | 0/0 | 6/0 | 3/3 | 0/10 |
-| [QuantiHack_s31_mfi_divergence](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 29/2 | 27/27 | 15/12 | 0/21 | 0/0 |
-| [QuantiHack_s32_range_compression](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 2/0 | 3/8 | 3/1 | 2/3 | 4/19 |
-| [QuantiHack_s34_parkinson_regime](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 165/11 | 70/352 | 93/88 | 81/33 | 50/160 |
-| [QuantiHack_s38_round_number](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 104/19 | 95/274 | 107/123 | 87/95 | 84/60 |
-| [QuantiHack_s39_payday_effect](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py) | 111/27 | 75/154 | 71/91 | 41/134 | 90/65 |
+| [QuantiHack_s08_media_pessimism_reversal](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L497-L512) | 73/17 | 27/101 | 3/4 | 6/18 | 0/5 |
+| [QuantiHack_s10_attention_decay](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L541-L555) | 1/3 | 2/11 | 28/17 | 27/27 | 19/13 |
+| [QuantiHack_s14_monday_reversal](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L618-L630) | 98/35 | 18/75 | 40/48 | 22/64 | 16/66 |
+| [QuantiHack_s27_amihud_premium](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L935-L943) | 3/0 | 3/0 | 15/34 | 17/54 | 3/134 |
+| [QuantiHack_s28_odd_lot_proxy](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L951-L961) | 0/0 | 0/0 | 27/17 | 55/37 | 14/247 |
+| [QuantiHack_s30_vol_weighted_rsi](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L984-L992) | 0/0 | 0/0 | 6/0 | 3/3 | 0/10 |
+| [QuantiHack_s31_mfi_divergence](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L998-L1007) | 29/2 | 27/27 | 15/12 | 0/21 | 0/0 |
+| [QuantiHack_s32_range_compression](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L1014-L1022) | 2/0 | 3/8 | 3/1 | 2/3 | 4/19 |
+| [QuantiHack_s34_parkinson_regime](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L1049-L1069) | 165/11 | 70/352 | 93/88 | 81/33 | 50/160 |
+| [QuantiHack_s38_round_number](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L1140-L1149) | 104/19 | 95/274 | 107/123 | 87/95 | 84/60 |
+| [QuantiHack_s39_payday_effect](https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py#L1155-L1164) | 111/27 | 75/154 | 71/91 | 41/134 | 90/65 |
 
 ## 验收记录
 

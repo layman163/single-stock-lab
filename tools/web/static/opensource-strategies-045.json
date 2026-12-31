@@ -1,0 +1,750 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "461960609d97a05a",
+      "title": "Saraid · 25日高低点先后，26根起算",
+      "entry": "Saraid_AroonIndicator",
+      "path": "strategies/aroon_indicator_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/aroon_indicator_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。25日高低点先后，26根起算。1万、10万演示及趋势、周期、冲击的成交/拒单分别为12/0、12/0、11/0、39/0、27/0。两档演示最低权益约9997、99968，三组10万探针最低约95714。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "4f46805280d5314e6efe5f99a9552912d378a9695e290ba6660d463390e3170e",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/aroon_indicator_strategy.py": "4f46805280d5314e6efe5f99a9552912d378a9695e290ba6660d463390e3170e"
+      },
+      "fingerprint": "71dcabe2e49f2c2c85f1d52e8a22176359d26d37449d6679ee966ee9dfc3e18f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/aroon_indicator_strategy.py\n# Modified for StockLab: AroonIndicator, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<25: return 0\n\n        x=np.argmax(H[-25:])-np.argmin(L[-25:])\n        buy,sell=x>0,x<0\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_AroonIndicator(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "887ad0d02a9034ad5676019468c5721f9e75b030ce41e4e7cf85413e10cf6d66",
+          "directions": "b14d09dab2ff33eeb8bb5073e57fb1411ad4c23934c11191d3b1651b26e5c75f"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "45d7486da453f6a81f0680e88957a3d6fd181de65817e99e438b5b39b56a9959",
+          "directions": "c0d032834dcde7ed4ae399ea4706ff98a368ebbec7988de8031417b9a5fe8b51"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "1bf8333d0c113c33e5d82f8958c1a48c0fdb798ccfda801a0ffa3984f581b5bf",
+          "directions": "844ed1ad7cf2dc4e0f6fad2a46a23f2f09ef8afd624ff8f17b3f4b7f90fee969"
+        }
+      }
+    },
+    {
+      "id": "b8718e8d98056ce8",
+      "title": "Saraid · 20根内重算EMA和10期真幅，上破两倍真幅买、下穿中线出",
+      "entry": "Saraid_KeltnerChannel",
+      "path": "strategies/keltner_channel_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/keltner_channel_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。20根内重算EMA和10期真幅，上破两倍真幅买、下穿中线出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为42/0、42/0、19/0、37/0、21/0。两档演示最低权益约9984、99840，三组10万探针最低约99557。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "3bcacc5eb4a24b3e3ce37567731a1e7cd6fab1626a984b34ca6e74044436ed0f",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/keltner_channel_strategy.py": "3bcacc5eb4a24b3e3ce37567731a1e7cd6fab1626a984b34ca6e74044436ed0f"
+      },
+      "fingerprint": "7e9d5d6d57afafe61afc14343b9c5ddc2f4a8e7a7df0958c51afd24da384cfd0",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/keltner_channel_strategy.py\n# Modified for StockLab: KeltnerChannel, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<19: return 0\n        def ema(x,n):\n            a=2/(n+1)\n            out=[x[0]]\n            for z in x[1:]:\n                out.append((1-a)*out[-1]+a*z)\n            return np.array(out)\n\n        a=H[-20]-L[-20]\n        for j in range(-19,0):\n            a=0.9*a+0.1*max(H[j]-L[j],abs(H[j]-C[j-1]),abs(L[j]-C[j-1]))\n        mid=ema(C[-20:],20)[-1]\n        buy,sell=c>mid+2*a,c<mid\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_KeltnerChannel(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 42,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "3ff1bc3321ad7580c14436a0c8478f4654b637299ab6949e57e237b03d20c45c",
+          "directions": "56634b909a5c5ab17d4fb89da71e27a3a801c5294924895b04d524218f329d93"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "b4c8fd48ea6def1ba74a15c054e7ee86ff87c98461d70900935552844c2302fc",
+          "directions": "2cae38b473ea15bbe008a43acdc878d4e4b20d89937ecd08b665982d5ff63bb7"
+        },
+        "shock": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "d4f807bab83f95145d192596df88c85da15eb34dc752229fada2ceffe4086ae6",
+          "directions": "1015b39e051d0f94f3a694a30815dd053f749cbd78cfeded4a1e6f5cde2f04b7"
+        }
+      }
+    },
+    {
+      "id": "9391be1d93c0133d",
+      "title": "Saraid · 中线高于长线时5日上穿10日买，下穿即出",
+      "entry": "Saraid_MARibbon",
+      "path": "strategies/ma_ribbon_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/ma_ribbon_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。中线高于长线时5日上穿10日买，下穿即出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为64/0、64/0、13/0、0/0、22/0。两档演示最低权益约9987、99867，三组10万探针最低约99633。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "7e1e7800b0e9118365f6f96a2d411dd9350c8563db08ad588ee52d5ef4053fb2",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/ma_ribbon_strategy.py": "7e1e7800b0e9118365f6f96a2d411dd9350c8563db08ad588ee52d5ef4053fb2"
+      },
+      "fingerprint": "dccffd0d201e9a0c3148849003522310120d7d49942bd1228596b55fb59cbd7e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/ma_ribbon_strategy.py\n# Modified for StockLab: MARibbon, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<19: return 0\n\n        m=np.mean(C[-10:])\n        x=np.mean(C[-5:])-m\n        y=np.mean(C[-6:-1])-np.mean(C[-11:-1])\n        buy,sell=x>0 and y<=0 and m>np.mean(C[-20:]),x<0 and y>=0\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_MARibbon(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 64,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "dccb1a34e80e789b6528a0021e90eba2047aa7bb1d9713fc4098bb90237ad446",
+          "directions": "7149745abd5aa8ccda946cd742b3cfa8cc21fc2410acdde10cb979272b40cff0"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "0ad7e983737dcb0f8e4a677f4317de3bf9d6db9c51d8533c62cf5f9720dcc322",
+          "directions": "9cb3e0e873a0d80bc57c855129e03e1f026e08699d8834ba3e00c7997f3ce465"
+        }
+      }
+    },
+    {
+      "id": "a3a276db71f21d87",
+      "title": "Saraid · 截取最近35根重置双指数差及信号线，26根起判交叉",
+      "entry": "Saraid_MACD",
+      "path": "strategies/macd_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/macd_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。截取最近35根重置双指数差及信号线，26根起判交叉。1万、10万演示及趋势、周期、冲击的成交/拒单分别为132/0、132/0、31/0、27/0、38/0。两档演示最低权益约9841、98095，三组10万探针最低约99897。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "cd5a66873d781630817365c17210be821c254a4192ad4df149f3cce3caf76c3a",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/macd_strategy.py": "cd5a66873d781630817365c17210be821c254a4192ad4df149f3cce3caf76c3a"
+      },
+      "fingerprint": "7f39c60267e7fd24e69cd987e9fabfd4f81cd7b837bb695e38cf79d16b79bdac",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/macd_strategy.py\n# Modified for StockLab: MACD, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<25: return 0\n        def ema(x,n):\n            a=2/(n+1)\n            out=[x[0]]\n            for z in x[1:]:\n                out.append((1-a)*out[-1]+a*z)\n            return np.array(out)\n\n        d=ema(C[-35:],12)-ema(C[-35:],26)\n        x=d-ema(d,9)\n\n        buy=x[-1]>0 and x[-2]<=0\n        sell=x[-1]<0 and x[-2]>=0\n\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_MACD(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 132,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "7a5aa3e42ae8afbfd2a1943928c3163fa906efe8b2e4631fbd5cc23abb137a4d",
+          "directions": "7ddab5c6834e9ac1bdd4d4cd07152433d72242b78d5c330987b8f3069aa2b33a"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "c27422b8a09009592705bebf69f404ed5e6c76450780335b2882b04a09d869e5",
+          "directions": "94f69720bf0c33c2b14f898ead11e431a62762c448678bcef19ca87b6b05414e"
+        },
+        "shock": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "b11d6f88daf35186a1eda1de4b03428cf31901efb9168db7c49e7f9758bd0b29",
+          "directions": "8df723aa704af3e0f07d01c95c5eee60fa7eae302662735c549e96fcf44dc0ab"
+        }
+      }
+    },
+    {
+      "id": "0f04f8a67fc69513",
+      "title": "Saraid · 21根重置能量潮与20期均线交叉",
+      "entry": "Saraid_OnBalanceVolume",
+      "path": "strategies/on_balance_volume_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/on_balance_volume_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。21根重置能量潮与20期均线交叉。1万、10万演示及趋势、周期、冲击的成交/拒单分别为124/0、124/0、60/0、56/0、54/0。两档演示最低权益约9990、99894，三组10万探针最低约98897。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "4b43c64ff9bd05ef2340067c44e357488e69267dae9b0659cc44991d2b5cadf6",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/on_balance_volume_strategy.py": "4b43c64ff9bd05ef2340067c44e357488e69267dae9b0659cc44991d2b5cadf6"
+      },
+      "fingerprint": "1a191bde5f0cc52bb5cccec7bd163243a6d76ee92f32f0bfd683d435a602161f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/on_balance_volume_strategy.py\n# Modified for StockLab: OnBalanceVolume, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<0: return 0\n\n        s.vols.append(v)\n        if i<20: return 0\n        q=np.cumsum([0]+list(np.sign(np.diff(C[-21:]))*s.vols[-20:]))\n        x=[q[-2]-np.mean(q[:-1]),q[-1]-np.mean(q[1:])]\n\n        buy=x[-1]>0 and x[-2]<=0\n        sell=x[-1]<0 and x[-2]>=0\n\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_OnBalanceVolume(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 124,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 60,
+          "rejected": 0,
+          "sha256": "ba54ebde723cbfefc6feff79cfbbb1b91705504ff6a883f06d113e5059dbd644",
+          "directions": "617d6e275831ac7244136573f5ca1a0ea8c462f0ca9e9a0ab15434c892b7cd0c"
+        },
+        "cycle": {
+          "fills": 56,
+          "rejected": 0,
+          "sha256": "f27d4d8e16ec0c01657e6db8285ddb993cc8b84c55d3cdfa436f47a384b12a90",
+          "directions": "ff7db2600b1af7f7e733a225b6d8a07e289ba69cab2b05c2418a0d0a45c30390"
+        },
+        "shock": {
+          "fills": 54,
+          "rejected": 0,
+          "sha256": "7e7510b213022610d2ff42d63ca2b78f2720d326004b6283426024df47894de2",
+          "directions": "824405b3b7d79c8c2af6bfa21ebe61fb59e0f792f2746192340c88e7cf4f9375"
+        }
+      }
+    },
+    {
+      "id": "24c792d1a1532f15",
+      "title": "Saraid · 抛物线反转，第二根初始化趋势不下单，日终判断",
+      "entry": "Saraid_ParabolicSAR",
+      "path": "strategies/parabolic_sar_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/parabolic_sar_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。抛物线反转，第二根初始化趋势不下单，日终判断。1万、10万演示及趋势、周期、冲击的成交/拒单分别为122/0、122/0、75/0、52/0、64/0。两档演示最低权益约9889、98643，三组10万探针最低约99266。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "19748abc913fe0fa8612fc3145eb6421945c162f22cb7d49f658f948cba74d49",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/parabolic_sar_strategy.py": "19748abc913fe0fa8612fc3145eb6421945c162f22cb7d49f658f948cba74d49"
+      },
+      "fingerprint": "ccbaac42827e3e902ea15b0a431c76ece3dbae31feac20122516ff346d43cae6",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/parabolic_sar_strategy.py\n# Modified for StockLab: ParabolicSAR, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<1: return 0\n\n        if i==1:\n            s.active=c>C[-2]\n            s.prev=L[-2] if s.active else H[-2]\n            s.top=h if s.active else l\n            s.atr=0.02\n            return 0\n        s.prev+=s.atr*(s.top-s.prev)\n        if (s.active and h>s.top) or (not s.active and l<s.top):\n            s.top=h if s.active else l\n            s.atr=min(s.atr+0.02,0.2)\n        buy,sell=not s.active and s.prev<h,s.active and s.prev>l\n        if buy or sell:\n            s.prev=s.top\n            s.top=h if buy else l\n            s.atr=0.02\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_ParabolicSAR(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 122,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 75,
+          "rejected": 0,
+          "sha256": "9a7c4faf1feaed3fc08543564d58045a0c2f1462ce13adbe2db76f6986db16cf",
+          "directions": "6d7ad9b2f83b60f2d3ee02297b04b0b9fc6ea748397d24b75e40b3882af8779f"
+        },
+        "cycle": {
+          "fills": 52,
+          "rejected": 0,
+          "sha256": "21019905585bcdc0b0352086a3a28ab1c6ff573888535cd11347a1ecf5280bdd",
+          "directions": "bdbdb44b2515e9854077a880413dc020ee2bc66e48c50d25a5f352a3846ec872"
+        },
+        "shock": {
+          "fills": 64,
+          "rejected": 0,
+          "sha256": "2afbaa6a72d1869c20e99197aab4e6a9deb93740415d950323c759d5e94ac155",
+          "directions": "b8235d982e48f1e9f1a72d4757bfd82a2248f732e6c96870a9fad76d0f4c55a6"
+        }
+      }
+    },
+    {
+      "id": "a462ce8b4acb7d5a",
+      "title": "Saraid · 每15根重置指数加权涨跌，低于30买、高于70出",
+      "entry": "Saraid_RSI",
+      "path": "strategies/rsi_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/rsi_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。每15根重置指数加权涨跌，低于30买、高于70出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为11/0、11/0、10/0、40/0、24/0。两档演示最低权益约9806、97649，三组10万探针最低约97088。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "37ddad3aa1eccef015d51c2c341e5109540886e0c9350a541568235a7659bc02",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/rsi_strategy.py": "37ddad3aa1eccef015d51c2c341e5109540886e0c9350a541568235a7659bc02"
+      },
+      "fingerprint": "048e8a65c2d78e0dd923373ff1a617a971a147a956a5f5e8285520bc35a3d887",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/rsi_strategy.py\n# Modified for StockLab: RSI, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<14: return 0\n\n        d=np.diff(C[-15:])*(13/14)**np.arange(13,-1,-1)\n        a,b=sum(d[d>0]),-sum(d[d<0])\n        if a+b==0: return 0\n        x=100*a/(a+b)\n        buy,sell=x<30,x>70\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_RSI(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "85d2af9892fed11c8f66447c0ac61dabe5b3f4f3f6918c548f7e7fb75539174c",
+          "directions": "d39555cba084309b230e617195340d541eda59e28bc36d0ca9105a6830d5377f"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "659bf200462af3068a0c30efa7a5b40045fad26b203eacbe9769667f18d873f5",
+          "directions": "b2d974ab0b3dbc359ddea06b9c337d395ddf938755ea6aa42b97e897a7f3778e"
+        },
+        "shock": {
+          "fills": 24,
+          "rejected": 0,
+          "sha256": "45a873d1d47a5b256e559757c9d6807631d5d82f7fed92d44366740445701a92",
+          "directions": "b0ad3743f3155f6f405fdea87a01434a10b3d2d24fb277af478b2afb4f0d519a"
+        }
+      }
+    },
+    {
+      "id": "6aeb3aab65b1ab7e",
+      "title": "Saraid · 45根重算三重指数变动率交叉9期信号线",
+      "entry": "Saraid_Trix",
+      "path": "strategies/trix_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/trix_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。45根重算三重指数变动率交叉9期信号线。1万、10万演示及趋势、周期、冲击的成交/拒单分别为32/0、32/0、21/0、33/0、19/0。两档演示最低权益约9983、99823，三组10万探针最低约98602。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "1385c57b0431c04af217cd285708d59dcd59230543596b09c99883090611bbb9",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/trix_strategy.py": "1385c57b0431c04af217cd285708d59dcd59230543596b09c99883090611bbb9"
+      },
+      "fingerprint": "1117e034c5d64fa6b4084e1a9eb072cfa3d7dd55f072481833af5b03bf217c4c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/trix_strategy.py\n# Modified for StockLab: Trix, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<44: return 0\n        def ema(x,n):\n            a=2/(n+1)\n            out=[x[0]]\n            for z in x[1:]:\n                out.append((1-a)*out[-1]+a*z)\n            return np.array(out)\n\n        p=ema(ema(ema(C[-45:],15),15),15)\n        d=np.diff(p)/p[:-1]*100\n        x=d-ema(d,9)\n\n        buy=x[-1]>0 and x[-2]<=0\n        sell=x[-1]<0 and x[-2]>=0\n\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_Trix(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 32,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "ae434ef4292f3c7fb3a725cbfc5bd29eba394523144b9841db2a8d2df0f532bb",
+          "directions": "8baf1ac7f7892597bdbe4b0ffec3ee41a5237e4583994d7dc7ced0b117fb237c"
+        },
+        "cycle": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "2d071d79c5cec6f800a34e1817f51c69e988a2299ae8ce183f041ac63ca674bc",
+          "directions": "ca115ea55a2d6295915f3607f99a414112924ecd7130c698ddc468d5ba9a4f8b"
+        },
+        "shock": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "0e20262d1c243035f3f85016b1acd09214e9f36a21a7338e745416a2dd5fcc49",
+          "directions": "6694d97377e0233fb3dd8b4c0932c583fe9d3c69b6fa8f988d13c2acddb14e07"
+        }
+      }
+    },
+    {
+      "id": "4a0be4fff3c9a4a0",
+      "title": "Saraid · 200根重算50与200双重去滞后均线交叉",
+      "entry": "Saraid_DEMACrossover",
+      "path": "strategies/dema_crossover_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/dema_crossover_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。200根重算50与200双重去滞后均线交叉。1万、10万演示及趋势、周期、冲击的成交/拒单分别为8/0、8/0、3/0、5/0、5/0。两档演示最低权益约9997、99964，三组10万探针最低约98877。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "62d29c017c7ac294a8fab8a5764042a2eff7286931ffc30448ea00a4b55bdd44",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/dema_crossover_strategy.py": "62d29c017c7ac294a8fab8a5764042a2eff7286931ffc30448ea00a4b55bdd44"
+      },
+      "fingerprint": "7a8097407c3b843f781f53d5ca6dfcf7d8c64c3b262faa31446aae7c9e252103",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/dema_crossover_strategy.py\n# Modified for StockLab: DEMACrossover, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<199: return 0\n        def ema(x,n):\n            a=2/(n+1)\n            out=[x[0]]\n            for z in x[1:]:\n                out.append((1-a)*out[-1]+a*z)\n            return np.array(out)\n\n        def dema(n):\n            a=ema(C[-200:],n)\n            return 2*a-ema(a,n)\n        x=dema(50)-dema(200)\n\n        buy=x[-1]>0 and x[-2]<=0\n        sell=x[-1]<0 and x[-2]>=0\n\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_DEMACrossover(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 8,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "e2d9d88280824ab5338bf56fc63004c5c967914d82a6c71fc97f1df7b7409ca3",
+          "directions": "da9be54fdfddc755e09fd937349cf9f769d9f16aea182d7307473d3f25916bad"
+        },
+        "cycle": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "72e61386c567317f93d8dd5e8b56553d3b8aa4039deb22bc71c42e37bfca9f9e",
+          "directions": "e9fefe7df909dba0fcd1a5a1f68da57f4c74d38173137518d28ecf480552bcb5"
+        },
+        "shock": {
+          "fills": 5,
+          "rejected": 0,
+          "sha256": "97df72b6dea6f7d76189956b2a8a3884df6757571a935f1962097fbff78ae0c5",
+          "directions": "10c340f9344536d72b447c8d283ed29bebc72f0f2d761d5699ea85571a9a0881"
+        }
+      }
+    },
+    {
+      "id": "46816ecf6680b3d6",
+      "title": "Saraid · 200根重算50与200三重去滞后均线交叉",
+      "entry": "Saraid_TEMACrossover",
+      "path": "strategies/tema_crossover_strategy.py",
+      "sourceUrl": "https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/tema_crossover_strategy.py",
+      "framework": "Saraid",
+      "license": "MIT",
+      "note": "标准化研究回放。原版收盘零费账本独立算股，取组合类默认初始资金2%（网页默认5%），受原现金上限约束且至少1股。平台次开市价、单边0.05%，不模拟滑点。原成本及收益不可直接比较。低资金或跳空可拒单，不补单，实际持仓可能偏离原版，不代表可投资业绩。200根重算50与200三重去滞后均线交叉。1万、10万演示及趋势、周期、冲击的成交/拒单分别为6/0、6/0、3/0、14/0、6/0。两档演示最低权益约10000、100000，三组10万探针最低约97742。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Saraid10",
+      "sourceSha256": "1e73e9485689df33283dbe264248724773e461cf22651403f5d3cacae6be536a",
+      "sourceFiles": {
+        "LICENSE": "a657996b4c7b8b53346cacc7c5c0420bb0cb1a8b2dba0183e70f4e98c30a7376",
+        "app.py": "020b12675c8f526607feae0d59d9fc5a5b181b3f82b5e69e5bbf99075ceb4a87",
+        "backtest/strategy.py": "5ed9496995aaa3960eb62606e699aa722c05b5dec136375996395990e65066d7",
+        "backtest/event.py": "ca0da62f73612cbf160e20d4246594a4f17d037b3aa9542314f471533900d68d",
+        "backtest/engine.py": "43c496946f6105a13e2073fbde76c62e5b412250f15bfe0b73a93e00fc4c903c",
+        "backtest/data.py": "250834f5712962631a13a59d1f3e743d2ad89f4ee0cf21cb90191e755b1b6d09",
+        "backtest/execution.py": "d8bae6b19d46087b073f6cb5142891df8a20338146084efa414c6b00fd2d50fe",
+        "backtest/portfolio.py": "14788499ad4d8ef798015e49374a435f57ad0503f5e0caaa245b5eab51716b86",
+        "strategies/tema_crossover_strategy.py": "1e73e9485689df33283dbe264248724773e461cf22651403f5d3cacae6be536a"
+      },
+      "fingerprint": "29a851ccdb8eb9f91096977b13908b38930b65ab37a2ae09b94ff264b5938f46",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Saraid10/Comprehensive-Stock-Backtester/blob/da3cdda81a1846ab5acfa53178fda92c7a110816/strategies/tema_crossover_strategy.py\n# Modified for StockLab: TEMACrossover, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Saraid10\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<199: return 0\n        def ema(x,n):\n            a=2/(n+1)\n            out=[x[0]]\n            for z in x[1:]:\n                out.append((1-a)*out[-1]+a*z)\n            return np.array(out)\n\n        def tema(n):\n            a=ema(C[-200:],n)\n            b=ema(a,n)\n            return 3*a-3*b+ema(b,n)\n        x=tema(50)-tema(200)\n\n        buy=x[-1]>0 and x[-2]<=0\n        sell=x[-1]<0 and x[-2]>=0\n\n        if buy and not s.active:\n            s.active=True\n            return 1\n        if sell and s.active:\n            s.active=False\n            return -1\n        return 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        action=s.step(day,o,h,l,c,v)\n        if action==1 and not s.qty:\n            s.qty=max(1,min(int(initial*0.02/c),int(s.cash/c)))\n            s.cash-=s.qty*c\n            return s.qty\n        if action==-1 and s.qty:\n            q=s.qty\n            s.cash+=q*c\n            s.qty=0\n            return -q\n        return 0\n\nclass Saraid_TEMACrossover(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.close()\n\n",
+      "fills": 6,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "0b02d32bd8e64fb59b80df56f2268297fd0b0cd170954035ecc078671eca3a09",
+          "directions": "bc9a764907bcb18f71ee0e8aadb77db0b6e451013fce36f09dd4f50fa5ac61fb"
+        },
+        "cycle": {
+          "fills": 14,
+          "rejected": 0,
+          "sha256": "ce7889ed44e758f7a67839f1f6eee23d9e239f6848ea5329ec99e467cdd66015",
+          "directions": "8cad20c366dc56889b2bebec645ce7d4ffa83339c2b0e7fa0bc5be112998b34e"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "32db374e43d8dc30c923b5160e6675820a59525cdd79520249d3ab7d5df58ea2",
+          "directions": "9801c03c0746d767850f92fa1dc2d448b64de50e280bba6a6893c6eb260a6320"
+        }
+      }
+    },
+    {
+      "id": "482d069d152007a2",
+      "title": "HackDaily · 高波动率变动叠加放量避险",
+      "entry": "HackDaily_s03_wiki_edit_proxy",
+      "path": "quantihack_alt_data_50.py",
+      "sourceUrl": "https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py",
+      "framework": "HackDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。按收盘权益与目标权重逐日折整股，次开市价、单边0.05%，不模拟滑点、借券和强平。原成本及收益不可直接比较。满仓可能因跳空或费用拒单，实际仓位可能持续偏离目标，不代表可投资业绩。将原版单一SPY输入替换为所选标的，原版按收盘收益，目标变化当日扣1基点。仅用价格成交量代理，无外部编辑数据。1万、10万演示及趋势、周期、冲击的成交/拒单分别为1/3、2/11、18/13、19/25、16/16。两档演示最低权益约8035、78205，三组10万探针最低约32682。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 11 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "LolStar123",
+      "sourceSha256": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9",
+      "sourceFiles": {
+        "LICENSE": "3404e599675935610e036552b1472162e78165a05f2ef0b7529e1c9d0588e6ad",
+        "quantihack_alt_data_50.py": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9"
+      },
+      "fingerprint": "cf5207f1317f766c79e944140b25f11e10100ad1527a49e2dba9a83a7108dc27",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py\n# Modified for StockLab: s03_wiki_edit_proxy, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 LolStar123\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        s.vols.append(v)\n        if i<21: return 1\n        p=np.array(C[-22:])\n        s.slow.append(np.std(p[1:]/p[:-1]-1,ddof=1)*np.sqrt(252))\n        if i<83: return 1\n        if i==83: s.vov=[]\n        s.vov.append(np.std(s.slow[-63:],ddof=1))\n        return int(not (i>=334 and s.vov[-1]>np.quantile(s.vov[-252:],0.8) and v>2*np.mean(s.vols[-20:])))\n\n\nclass HackDaily_s03_wiki_edit_proxy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 2,
+      "rejected": 11,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 18,
+          "rejected": 13,
+          "sha256": "60e679c22a0ebe307edbe91fdac304033a9c038ffa538dc1068ee0a0a299c30c",
+          "directions": "f842efbb6dc15a88255169d15e118e86c1e0350903c01a53cab92281bc6e2740"
+        },
+        "cycle": {
+          "fills": 19,
+          "rejected": 25,
+          "sha256": "40be5f419557c452222e1ecf3feed2f3b76965e89360fd9db827432beafc7454",
+          "directions": "83df463a10ee067890b2c341995fe8f99e13e58c6ea7ed0d9a1c9956a84cb089"
+        },
+        "shock": {
+          "fills": 16,
+          "rejected": 16,
+          "sha256": "504d45063ad2eb1ef330a181c337d914adb087cacbd54dde14db7004e250b52b",
+          "directions": "3f3728e8a1ea64eda0d73f8dbeda4005d57021f5ea52f9a5a32440bb150b5399"
+        }
+      }
+    },
+    {
+      "id": "954966f0fe816eef",
+      "title": "HackDaily · 开盘正跳空后次日持仓",
+      "entry": "HackDaily_s11_intraday_momentum",
+      "path": "quantihack_alt_data_50.py",
+      "sourceUrl": "https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py",
+      "framework": "HackDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。按收盘权益与目标权重逐日折整股，次开市价、单边0.05%，不模拟滑点、借券和强平。原成本及收益不可直接比较。满仓可能因跳空或费用拒单，实际仓位可能持续偏离目标，不代表可投资业绩。将原版单一SPY输入替换为所选标的，原版按收盘收益，目标变化当日扣1基点。开盘相对昨收涨逾0.1%才做多，按源码移位到下一日，不做盘中交易。1万、10万演示及趋势、周期、冲击的成交/拒单分别为272/177、58/418、158/221、137/231、80/260。两档演示最低权益约4389、86124，三组10万探针最低约72387。部分场景拒单多于成交，结果受执行限制影响大。换手频繁，成本敏感。 合成回测中出现 418 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "LolStar123",
+      "sourceSha256": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9",
+      "sourceFiles": {
+        "LICENSE": "3404e599675935610e036552b1472162e78165a05f2ef0b7529e1c9d0588e6ad",
+        "quantihack_alt_data_50.py": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9"
+      },
+      "fingerprint": "5dd0feddd7d9bf33500b1ef287f1c645eb8df275dbe0c29cb52e4ad88118776d",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py\n# Modified for StockLab: s11_intraday_momentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 LolStar123\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        return int(i>0 and o/C[-2]-1>0.001)\n\nclass HackDaily_s11_intraday_momentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 58,
+      "rejected": 418,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 158,
+          "rejected": 221,
+          "sha256": "d59919913bde8eb6efb980cda565acd3fbc7bc6f8a43068c7479be0ceaac4c23",
+          "directions": "18b6aef37cfa0b85ef0b5e085e66dcd37076778672cfe078e49458a01e022b4e"
+        },
+        "cycle": {
+          "fills": 137,
+          "rejected": 231,
+          "sha256": "de8653ba7de781d5054d34fe2486b3e68c36bff810aa0cff71a1d94f0a921088",
+          "directions": "4e09adc3a3cac9b538d4824e33bd1fe9d2bbeddddc016c2fc31f5da2bd892bae"
+        },
+        "shock": {
+          "fills": 80,
+          "rejected": 260,
+          "sha256": "eaaf6a3dc93ac495d01abd25b49ebd44b6655193efb6ff023f451b92ee35cb1d",
+          "directions": "e2afd0dc5e1c4304643cbdddb3108ec477a29c8cfd56d95dc37a8539467e0e9f"
+        }
+      }
+    },
+    {
+      "id": "c0a8200bd706bbcb",
+      "title": "HackDaily · 高低开收波动对收盘波动避险",
+      "entry": "HackDaily_s29_stealth_vol",
+      "path": "quantihack_alt_data_50.py",
+      "sourceUrl": "https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py",
+      "framework": "HackDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。按收盘权益与目标权重逐日折整股，次开市价、单边0.05%，不模拟滑点、借券和强平。原成本及收益不可直接比较。满仓可能因跳空或费用拒单，实际仓位可能持续偏离目标，不代表可投资业绩。将原版单一SPY输入替换为所选标的，原版按收盘收益，目标变化当日扣1基点。21日GK与收盘收益波动率比大于1.5时离场。1万、10万演示及趋势、周期、冲击的成交/拒单分别为1/3、2/11、40/22、22/25、18/29。两档演示最低权益约8035、78205，三组10万探针最低约36122。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 11 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "LolStar123",
+      "sourceSha256": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9",
+      "sourceFiles": {
+        "LICENSE": "3404e599675935610e036552b1472162e78165a05f2ef0b7529e1c9d0588e6ad",
+        "quantihack_alt_data_50.py": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9"
+      },
+      "fingerprint": "dbbe07b34b2af7eb095d3c3cd31dd5db36f1561b08afd75fde34cee4b8466c10",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py\n# Modified for StockLab: s29_stealth_vol, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 LolStar123\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        u,d=np.log(h/o),np.log(l/o)\n        s.vols.append(0.5*(u-d)**2-(2*np.log(2)-1)*np.log(c/o)**2)\n        if i<21: return 1\n        p=np.array(C[-22:])\n        b=np.std(p[1:]/p[:-1]-1,ddof=1)\n        return int(not (b and np.sqrt(np.mean(s.vols[-21:]))/b>1.5))\n\n\nclass HackDaily_s29_stealth_vol(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 2,
+      "rejected": 11,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 40,
+          "rejected": 22,
+          "sha256": "6a5f717738636e0b0231a320ea6e96640d13af4063b68fd98ba1e85697a12d3d",
+          "directions": "bf2170aed2edd5e42222dc78075ae4caf939a49fcddf473fb064dd3bd496e795"
+        },
+        "cycle": {
+          "fills": 22,
+          "rejected": 25,
+          "sha256": "bfd32c9c5f960b19a4460af8acfa8ad28617ecba7cdfeb13794d8c28d528f1bd",
+          "directions": "abbffb1db2a7d829dac8314af1b19343510c02d9c55e7dc9022274b5d6dad314"
+        },
+        "shock": {
+          "fills": 18,
+          "rejected": 29,
+          "sha256": "528deafb56710a0d0e9f862904ba6fea75e0a406a30e7bc0be7d127c60ab828f",
+          "directions": "496bb6c8daaa0abc731526276442f6329e0f7e328cf83e5a356708c536cde7b5"
+        }
+      }
+    },
+    {
+      "id": "bd5ebe260a153df9",
+      "title": "HackDaily · 高峰度顺势持仓",
+      "entry": "HackDaily_s48_kurtosis_premium",
+      "path": "quantihack_alt_data_50.py",
+      "sourceUrl": "https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py",
+      "framework": "HackDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。按收盘权益与目标权重逐日折整股，次开市价、单边0.05%，不模拟滑点、借券和强平。原成本及收益不可直接比较。满仓可能因跳空或费用拒单，实际仓位可能持续偏离目标，不代表可投资业绩。将原版单一SPY输入替换为所选标的，原版按收盘收益，目标变化当日扣1基点。21日超额峰度年内排名超过90%且站上200日均线买，低于中位退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为39/7、26/46、3/2、0/17、0/36。两档演示最低权益约9615、100000，三组10万探针最低约79969。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 46 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "LolStar123",
+      "sourceSha256": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9",
+      "sourceFiles": {
+        "LICENSE": "3404e599675935610e036552b1472162e78165a05f2ef0b7529e1c9d0588e6ad",
+        "quantihack_alt_data_50.py": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9"
+      },
+      "fingerprint": "e898996ee467a478c1cef81f278d1822a4febb36c3b2178aaac223a92886f7ea",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py\n# Modified for StockLab: s48_kurtosis_premium, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 LolStar123\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i<21: return 0\n        p=np.array(C[-22:])\n        r=p[1:]/p[:-1]-1\n        d=r-np.mean(r)\n        a=sum(d**2)\n        k=21*22*20/19/18*sum(d**4)/a**2-3*20**2/19/18 if a>0 else 0\n        s.vols.append(k)\n        if i<272: return 0\n        z=np.array(s.vols[-252:])\n        rank=(sum(z<k)+(sum(z==k)+1)/2)/252\n        buy=rank>0.9 and c>np.mean(C[-200:])\n        sell=rank<0.5\n\n        if not s.active and buy:\n            s.active=True\n        elif s.active and sell:\n            s.active=False\n        return int(s.active)\n\n\nclass HackDaily_s48_kurtosis_premium(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 26,
+      "rejected": 46,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 2,
+          "sha256": "68a98e6e03a0cb12ac28f6629f07a2a5c322befb713a799c6faaa9fe8edde2ca",
+          "directions": "929c156a193f1813f5fdbe6638251455feda473cbff4b0b990674be4d55ca52a"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 17,
+          "sha256": "85b691dd941a06f865b193caab87e35596ed3751a1873ce3b14c15b7b46d73f5",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 36,
+          "sha256": "0f0585a3b3d164afef2a8f2cc71e2c55204d7a67eb4a550281f5d2af52318e7c",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "04f60525400e8889",
+      "title": "HackDaily · 指定月份中旬周二、周三持仓",
+      "entry": "HackDaily_s12_fomc_drift",
+      "path": "quantihack_alt_data_50.py",
+      "sourceUrl": "https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py",
+      "framework": "HackDaily",
+      "license": "MIT",
+      "note": "标准化研究回放。按收盘权益与目标权重逐日折整股，次开市价、单边0.05%，不模拟滑点、借券和强平。原成本及收益不可直接比较。满仓可能因跳空或费用拒单，实际仓位可能持续偏离目标，不代表可投资业绩。将原版单一SPY输入替换为所选标的，原版按收盘收益，目标变化当日扣1基点。原代码按1、3、5、6、7、9、11、12月13至20日的周二或周三取信号，仅日历近似，无实际会议数据。1万、10万演示及趋势、周期、冲击的成交/拒单分别为70/20、11/67、18/40、22/38、11/46。两档演示最低权益约8972、98997，三组10万探针最低约87408。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 67 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "LolStar123",
+      "sourceSha256": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9",
+      "sourceFiles": {
+        "LICENSE": "3404e599675935610e036552b1472162e78165a05f2ef0b7529e1c9d0588e6ad",
+        "quantihack_alt_data_50.py": "2910e8d14eff4cb3648d98be6035f9bf3414de49f02023324777ca07f8c14ee9"
+      },
+      "fingerprint": "c067a0ef10ec2b8cdba2073e45ae17d3ca5d9523b79913c522366694215b09a0",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/LolStar123/markets-backtesting/blob/c2096e8ef7a4b7b5d7ae53152152a13b316a9492/quantihack_alt_data_50.py\n# Modified for StockLab: s12_fomc_drift, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 LolStar123\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        return int(day.month in (1,3,5,6,7,9,11,12) and 13<=day.day<=20 and day.weekday() in (1,2))\n\nclass HackDaily_s12_fomc_drift(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 11,
+      "rejected": 67,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 18,
+          "rejected": 40,
+          "sha256": "ade7fca6c1e36e5eb8c878606c86ee0df7d2c5e24e7dae5ec729d9111cb49ae9",
+          "directions": "f552acd67d65b18eb970f4f25a106d3f07408fd5c470ee1088a60e0e4cb40286"
+        },
+        "cycle": {
+          "fills": 22,
+          "rejected": 38,
+          "sha256": "806f02b1077d21b4db74606a091b702e4bf21135355a4585779a79c660e06c1a",
+          "directions": "63bffa32bb4df6bc0e9018e8ffe1ae76750f9b9f5632f91800dacdbb2dff9d88"
+        },
+        "shock": {
+          "fills": 11,
+          "rejected": 46,
+          "sha256": "2de3599569ec09e2b8dfa37a06501d16db42361e920ecdcad81c93aa3ab49e2c",
+          "directions": "0a9b73598ad885d17080c8345401ed5dbf0b4bd54182f844c1fa9744a2e9be69"
+        }
+      }
+    }
+  ]
+}
