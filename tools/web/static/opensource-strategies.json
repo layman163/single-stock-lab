@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 704,
-    "validated": 574,
-    "noTrades": 78,
+    "total": 724,
+    "validated": 587,
+    "noTrades": 85,
     "excluded": 52
   },
   "verification": {
@@ -4008,6 +4008,18 @@
       "commit": "da3cdda81a1846ab5acfa53178fda92c7a110816",
       "license": "MIT",
       "scope": "Saraid10 · single-symbol daily events and default Portfolio orders"
+    },
+    {
+      "repository": "https://github.com/RohithDevarshetty/devtools",
+      "commit": "d5aea9cd74c3b777dbda83efce51a42655eceb41",
+      "license": "MIT",
+      "scope": "Rohith · single-symbol daily portfolio orders"
+    },
+    {
+      "repository": "https://github.com/harshith8gowda/algorithmic-trading-system",
+      "commit": "c90a419dedc7f0a159709b5398e4568e8f6e663e",
+      "license": "MIT",
+      "scope": "Harshith Gowda · single-symbol daily portfolio orders"
     }
   ],
   "chunks": [
@@ -4190,6 +4202,10 @@
     {
       "file": "opensource-strategies-045.json",
       "sha256": "50c2dfc7759c8c1011e24361504abfde5cf3f921eac785bc336638a2cbb823d0"
+    },
+    {
+      "file": "opensource-strategies-046.json",
+      "sha256": "cb94130f6bcfc5941d260c3d750908f8b1b1d021d7a7514a9b5ba408b1a9f284"
     }
   ]
 }

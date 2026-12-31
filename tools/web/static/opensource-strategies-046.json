@@ -1,0 +1,1035 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "28b6ba14ec73ff29",
+      "title": "Rohith · 10与50日指数线向上且强弱破60买，反转或弱于40卖",
+      "entry": "Rohith_RMomentumExplosion",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第66–124行。源现金15%。10与50日指数线向上且强弱破60买，反转或弱于40卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为12/0、12/0、11/0、39/0、27/0。两档演示最低权益约10000、100000，三组10万探针最低约87875。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Rohith",
+      "sourceLines": [
+        66,
+        124
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "1e4cf3dea59a9a39c70d32c78c5fb3ab063a3727a5bbf71bf76fd8e8da483b17",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L66-L124\n# Author: Rohith\n# Modified for StockLab: RMomentumExplosion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.15\n        if i<0: return 0\n        fast,slow=10,50\n\n        if not i:\n            s.fast=s.slowema=c\n        else:\n            s.fast+=2/(fast+1)*(c-s.fast)\n            s.slowema+=2/(slow+1)*(c-s.slowema)\n        if i<50: return 0\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n        if not b: r=0\n\n        buy=s.fast>s.slowema and r>60\n        sell=s.fast<s.slowema or r<40\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RMomentumExplosion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "05bc3d70718fb6c9b02c55bbd61f8ec30cb7c705819982a76483da5e1a79e93c",
+          "directions": "a9fdd5bf14a004ee9c80b74481386d2bb047ba51cb93c72f84cb2210c5a4d3ff"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "a3b34e650c7a104602b15944e7ada6d85364ffbc82008f2fdcdbc9ff9f6d1890",
+          "directions": "0310528d0baf95a7623d68275b8670c859046968b2dea06228de7bdd59ab7d8f"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "be1081981ebc9832957ab8370e4edd04a1489396257f345e0ce71de88530f95b",
+          "directions": "da25c1f9f63471ffb548dab5a93bd4acb5220b256977c20dfafa583b5c6927e0"
+        }
+      }
+    },
+    {
+      "id": "35d63afa35313015",
+      "title": "Rohith · 跌至2.5倍下轨且强弱低于25买，上轨或强于75卖",
+      "entry": "Rohith_RMeanReversionMadness",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第127–185行。源现金12%。跌至2.5倍下轨且强弱低于25买，上轨或强于75卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、8/0、2/0、14/0。两档演示最低权益约10000、100000，三组10万探针最低约86792。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Rohith",
+      "sourceLines": [
+        127,
+        185
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "5c376b2d0b7c19486c2278c48df3c7b5235358f6039a7fcfec86980bb4609f55",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L127-L185\n# Author: Rohith\n# Modified for StockLab: RMeanReversionMadness, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.12\n        if i<20: return 0\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n        if not b: r=0\n\n        m=np.mean(C[-20:])\n        w=2*np.std(C[-20:],ddof=1)\n\n        buy=c<=m-1.25*w and r<25\n        sell=c>=m+1.25*w or r>75\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RMeanReversionMadness(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "b89a7b447dbb23772b83483553172137c46b3179711509c71f546b32b81124a3",
+          "directions": "5d825599bff51f26c4f5acc9e650b913e9a96e95f126626101825bd0c1ab5220"
+        },
+        "cycle": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "11477b4718b35cba5ac6c74317889c629de8076e1a7f65e6aa958ce3070f6ffb",
+          "directions": "66958548917ea54aecf584c53835aa44686acf1b7d6e5f37078f4fd3e0da6744"
+        },
+        "shock": {
+          "fills": 14,
+          "rejected": 0,
+          "sha256": "314063ac0970c440e4c031964e91b76cfb934397b50f5911b0a45fd9252560a8",
+          "directions": "e2e8182b21402066caa15717a940170302ed845e0dc74d75c96ffe46fec2d3c7"
+        }
+      }
+    },
+    {
+      "id": "9dd02d28349c0e53",
+      "title": "Rohith · 收盘突破前20日高买，跌破前低或原入价减两倍当日真幅均值卖",
+      "entry": "Rohith_RVolatilityBreakout",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第188–265行。源现金10%。收盘突破前20日高买，跌破前低或原入价减两倍当日真幅均值卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为18/0、18/0、9/0、37/0、25/0。两档演示最低权益约9928、99246，三组10万探针最低约89643。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Rohith",
+      "sourceLines": [
+        188,
+        265
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "b95a5f1b02c0062eeb86f37233a0675345805603df89561da73bc3017b010f78",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L188-L265\n# Author: Rohith\n# Modified for StockLab: RVolatilityBreakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.1\n        if i<20: return 0\n\n        a=np.mean([max(H[j]-L[j],abs(H[j]-C[j-1]),abs(L[j]-C[j-1])) for j in range(-14,0)])\n        buy=c>max(H[-21:-1])\n        sell=c<min(L[-21:-1]) or c<s.entryprice-2*a\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RVolatilityBreakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "db84e08f899c63a4d4072d26b13571b453f0dfeb7b712e1bb6e6ca69fe1efe9b",
+          "directions": "3af09ec60e117ccb4198d070a45d317b9bbd40d25ca4ba18db244c2e35cfef30"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "a0b6354813f5125e033cd83ef725a8910d246e3d76dc65c1be1a91b6386bbd46",
+          "directions": "fe57d13281900535a40f1220964477b29815d0f228312f2864c1e5d7e073bbcc"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "edc95643cef9eed348b7a1e0975bd0cd49296de923f8fcea2bd957a3f5c7b192",
+          "directions": "0882d1c8bbb1a00a54e3ea5dff32a12de489046157cd6a509740a8d9ae988e71"
+        }
+      }
+    },
+    {
+      "id": "b35b964232e2bde9",
+      "title": "Rohith · 均线多头、强弱居中且指数差强于信号线买，任一转弱卖",
+      "entry": "Rohith_RSuperTrendFollower",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第268–353行。源现金20%。均线多头、强弱居中且指数差强于信号线买，任一转弱卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为36/0、36/0、15/0、26/0、30/0。两档演示最低权益约9829、98202，三组10万探针最低约96548。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Rohith",
+      "sourceLines": [
+        268,
+        353
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "f8961ace64a166c5341e25e4bbfd2c73e63206909bcc86fd265926b0e9dbb9ec",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L268-L353\n# Author: Rohith\n# Modified for StockLab: RSuperTrendFollower, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.2\n        if i<0: return 0\n        fast,slow=12,26\n\n        if not i:\n            s.fast=s.slowema=c\n        else:\n            s.fast+=2/(fast+1)*(c-s.fast)\n            s.slowema+=2/(slow+1)*(c-s.slowema)\n\n        x=s.fast-s.slowema\n        s.flow+=0.2*(x-s.flow)\n        if i<50: return 0\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n        if not b: r=0\n\n        m,n=np.mean(C[-20:]),np.mean(C[-50:])\n        buy=c>m>n and 50<r<70 and x>s.flow\n        sell=m<n or c<m or r<40 or x<s.flow\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RSuperTrendFollower(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 36,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "24b83fae0beb1d681a9c3decf109bacae9e8c9527acd8d7341f17f2e8f1af307",
+          "directions": "dda50861dcbf8eb8642a89edb819acdd8a79a3f1b05bfe7ce93c7b7f8e3e0679"
+        },
+        "cycle": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "4253a4c741c0be7bcaa23019c61e2228d0e95a5aec19ee0c081e6df4bc5201cb",
+          "directions": "f2d0d6eaf2669c6c1b4e1eb546437f1c298c6ab216feccb36beffa1bed8cb5e2"
+        },
+        "shock": {
+          "fills": 30,
+          "rejected": 0,
+          "sha256": "5ac54841eec9e8afbc88206b8c760dc97b692b1f7a926a0d87af970130a07be1",
+          "directions": "840a0c6f24199f477b624648c0e8169d0192d1ab69e5f1b943f42a63ef0fce81"
+        }
+      }
+    },
+    {
+      "id": "4e94387306420793",
+      "title": "Rohith · 强弱60至80、十日涨超5%且指数差走强买，任一转弱卖",
+      "entry": "Rohith_RTripleMomentumRocket",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第492–585行。源现金18%。强弱60至80、十日涨超5%且指数差走强买，任一转弱卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为56/0、56/0、25/0、39/0、33/0。两档演示最低权益约9209、92005，三组10万探针最低约97273。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Rohith",
+      "sourceLines": [
+        492,
+        585
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "69d8ce30a20db29e9cd85dccdba6ef100ac14e585134eb50c3fd6b7140bd71d0",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L492-L585\n# Author: Rohith\n# Modified for StockLab: RTripleMomentumRocket, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.18\n        if i<0: return 0\n        fast,slow=12,26\n\n        if not i:\n            s.fast=s.slowema=c\n        else:\n            s.fast+=2/(fast+1)*(c-s.fast)\n            s.slowema+=2/(slow+1)*(c-s.slowema)\n\n        x=s.fast-s.slowema\n        s.flow+=0.2*(x-s.flow)\n        if i<26: return 0\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n        if not b: r=0\n\n        roc=(c-C[-11])/C[-11]*100\n        buy=60<r<80 and roc>5 and x>s.flow\n        sell=r<45 or roc< -3 or x<s.flow\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RTripleMomentumRocket(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 56,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "5405453183c4e3ffcbea671bb4d0d3ebf2996e5b163bbb76ec3be70779e08c9e",
+          "directions": "82ac0f7a7a0dc62000d720b537c0299bd786f8d29880724447d498bedf9a2288"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "2b75eb7d96e04f8ebd220e3607848f5015cf0ea580f611094388671d0401aa16",
+          "directions": "eadfcd1928967eece6d748d898902fc28ecf7275b9ff64a9149437ec0fb64705"
+        },
+        "shock": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "8a866e8180e3caff725832fe9d6f2b60d2ee9c1eb9febd550451220215718b31",
+          "directions": "39aa02960b8946ebdc9ada32726911cc97f25496ee5d2af22a8d50e188ae4a0c"
+        }
+      }
+    },
+    {
+      "id": "978707782945ea92",
+      "title": "Rohith · 极端超卖叠加锤形或看涨吞没买，盈利超10%或强于70卖",
+      "entry": "Rohith_RReversalHunter",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第588–680行。源现金14%。极端超卖叠加锤形或看涨吞没买，盈利超10%或强于70卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、6/0、18/0、6/0。两档演示最低权益约10000、100000，三组10万探针最低约91389。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Rohith",
+      "sourceLines": [
+        588,
+        680
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "dcbcb88082467faada43c083181ed364364761fb152c94b195dbb82436e2dc11",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L588-L680\n# Author: Rohith\n# Modified for StockLab: RReversalHunter, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.14\n        if i<20: return 0\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n        if not b: r=0\n\n        body=abs(c-o)\n        hammer=min(c,o)-l>2*body and h-max(c,o)<body\n        engulf=C[-2]<O[-2] and c>o and c>O[-2] and o<C[-2]\n        buy=r<20 and (hammer or engulf)\n        sell=r>70 or (s.qty and (c-s.entryprice)/s.entryprice*100>10)\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RReversalHunter(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "2d25612b24f905f6246888c7dd84a3ffbd20c57d4871fb3578e9185febb47a89",
+          "directions": "9cf5af5fd8d7a81c00492d97c2fdb70411a07507f692eb89a9cf567f98303062"
+        },
+        "cycle": {
+          "fills": 18,
+          "rejected": 0,
+          "sha256": "3c970920ddc42475724c5383967ca01a5b7e8ee47b9870641db41530aca133d9",
+          "directions": "a9cf69ac74ee37a1d334a909d99f181114ef65742ea6d20a94dcf848036bc3a6"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "dfa80512cea0b6f5a6465e5fb3a92f1f7d2343cdc5ddfae0e535d8eb1d1fd74c",
+          "directions": "8097c7ee82ff4d62cffb515ab16aea48cd5e113e544f236809b7bb1270c6e9e7"
+        }
+      }
+    },
+    {
+      "id": "fd634ba7dc38d51a",
+      "title": "Rohith · 前20日均量2.5倍且阳线超2%买，缩量或收盘亏超3%卖",
+      "entry": "Rohith_RVolumeExplosion",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第683–757行。源现金16%。前20日均量2.5倍且阳线超2%买，缩量或收盘亏超3%卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、2/0、6/0、0/0。两档演示最低权益约10000、100000，三组10万探针最低约100000。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Rohith",
+      "sourceLines": [
+        683,
+        757
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "384b9c86d95a7c60e3f59c91bbccf3580cef2f2c500836f177286084d4c49fc0",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L683-L757\n# Author: Rohith\n# Modified for StockLab: RVolumeExplosion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.16\n        if i<21: return 0\n\n        a=np.mean(s.vols[-21:-1])\n        if not a: return 0\n        buy=v/a>2.5 and (c-o)/o>0.02\n        sell=v/a<0.7 or c<s.entryprice*0.97\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RVolumeExplosion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "33d9a42f7eba7ad2a8c133c930f8d8d07634ec3bbff62975cdecaed3e464434a",
+          "directions": "e1057d1fd864e60f91e12eb9c5941990d92857d7a47f570d991991f9858bdcca"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "920c2cf0261cfa8e3a30d0bee1e4429cdd088e730a5c4ed4248d619fc3acf895",
+          "directions": "1439c7f9656437fb59e7f867a3b2c1c6f7576c9e2eff1d2d117dd10056ad0ef0"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "7c81a1496a0b2bb7",
+      "title": "Rohith · 五线严格多头且站上快线买，排列破坏或跌破快线卖",
+      "entry": "Rohith_RMovingAverageRainbow",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第760–826行。源现金20%。五线严格多头且站上快线买，排列破坏或跌破快线卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为40/0、40/0、20/0、16/0、8/0。两档演示最低权益约10000、100000，三组10万探针最低约98210。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Rohith",
+      "sourceLines": [
+        760,
+        826
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "567287d41cf389aa3f051544219ea763935055f36aa34d815db20224186fa9f3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L760-L826\n# Author: Rohith\n# Modified for StockLab: RMovingAverageRainbow, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.2\n        if i<100: return 0\n\n        z=[np.mean(C[-n:]) for n in (5,10,20,50,100)]\n        aligned=all(z[j]>z[j+1] for j in range(4))\n        buy=aligned and c>z[0]\n        sell=not aligned or c<z[0]\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RMovingAverageRainbow(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 40,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "9c236e0d670e9aeddee647dc05e77a4a3f96cebdfdd7c287a2c444b64df8b071",
+          "directions": "24c173316f31abd5462f08b21999b11cf6d264debf18de0dcf24eedc642a330e"
+        },
+        "cycle": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "8891c07697ba0b4ca4f22ddbe81b488da01029daa5fa77b770f1e44e8d7712be",
+          "directions": "9d288062c158a7f8eb041b96a4942da58942d043c6a50e0a3a7c735f530fb7a2"
+        },
+        "shock": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "4c8209e94e1eee8f843e283d7cf35bd73b9a43904bf2b95c37642cc0a3d60457",
+          "directions": "8e0e30b991d0bf0e781bed751386ba1b43af389a5868236ce01aa9d87b2ab5e2"
+        }
+      }
+    },
+    {
+      "id": "73c50e9f6c753664",
+      "title": "Rohith · 均线顺势且强弱55至75买，收盘低于持仓最高价97%卖",
+      "entry": "Rohith_RTrendSurfingExtreme",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第829–905行。源现金17%。均线顺势且强弱55至75买，收盘低于持仓最高价97%卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为46/0、46/0、39/0、34/0、49/0。两档演示最低权益约9962、99614，三组10万探针最低约95299。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Rohith",
+      "sourceLines": [
+        829,
+        905
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "173638d43b0f60dca08d71a831786e9aede62a89aa45d91ec09ae884ead2976e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L829-L905\n# Author: Rohith\n# Modified for StockLab: RTrendSurfingExtreme, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.17\n        if i<50: return 0\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n        if not b: r=0\n\n        s.top=max(s.top,h) if s.qty else h\n        buy=c>np.mean(C[-20:])>np.mean(C[-50:]) and 55<r<75\n        sell=c<s.top*0.97\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RTrendSurfingExtreme(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 46,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "9981368d07080390fbe7a386cb2191f17974da852b26e399a0ac7ac1ee4ced9f",
+          "directions": "de8fa652bf782eccbe6b54a12948943271f082b9a6b0768e3225d48ebf0c11df"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "1460136efef0dcb4fdf9039c18d7a0108affc4d094733d92b61b9b5ab0396f13",
+          "directions": "900d5ce5b155ac38072506c969f31ed742e8b05deb6bcdf13440ae450328ecd2"
+        },
+        "shock": {
+          "fills": 49,
+          "rejected": 0,
+          "sha256": "4ea02f9cde16f2877c1ba78f488284079ed8151f4ab68566fdfdaed025d3731f",
+          "directions": "1a47bfbda909005e4be2d840b1df145a6b1c59588cf4105a8a7d8ee6bd67c80b"
+        }
+      }
+    },
+    {
+      "id": "6de62da1c3f19dd3",
+      "title": "Rohith · 快线在上且强弱居中、涨幅超1%买，收盘达盈亏阈值或线序逆转卖",
+      "entry": "Rohith_RSwingScalper",
+      "path": "trading_strategies.py",
+      "sourceUrl": "https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py",
+      "framework": "Rohith",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。源账本按同一初资、收盘成交、单边3基点独立计算股数与退出条件，含止盈止损的规则仅比较日收盘，不挂盘中保护单。源强弱指标无下跌时取零。源文件第986–1057行。源现金11%。快线在上且强弱居中、涨幅超1%买，收盘达盈亏阈值或线序逆转卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为62/0、62/0、38/0、8/0、46/0。两档演示最低权益约10000、100000，三组10万探针最低约99090。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Rohith",
+      "sourceLines": [
+        986,
+        1057
+      ],
+      "sourceSha256": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d",
+      "sourceFiles": {
+        "LICENSE": "3cbb377c370d6e5734bd4bad7493a01d19e58715485944a539688efbc40ef6c7",
+        "backtesting_engine.py": "13f31f3e2e78696604b444c983a1025e0af05dfc14381d61d1bbe4d2f8ab2de3",
+        "trading_strategies.py": "3506aacc6f139b8a2231b70946fe55e895da98740ba7a739db47676aa4d27f2d"
+      },
+      "fingerprint": "ab0008d6f2384101168becbe691a99b30155063de69bc69576ac58739bc7957e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/RohithDevarshetty/devtools/blob/d5aea9cd74c3b777dbda83efce51a42655eceb41/trading_strategies.py#L986-L1057\n# Author: Rohith\n# Modified for StockLab: RSwingScalper, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 Rohith\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        s.weight=0.11\n        if i<0: return 0\n        fast,slow=5,10\n\n        if not i:\n            s.fast=s.slowema=c\n        else:\n            s.fast+=2/(fast+1)*(c-s.fast)\n            s.slowema+=2/(slow+1)*(c-s.slowema)\n        if i<10: return 0\n\n        d=np.diff(C[-8:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n        if not b: r=0\n\n        buy=s.fast>s.slowema and 50<r<70 and (c-C[-2])/C[-2]>0.01\n        profit=(c-s.entryprice)/s.entryprice*100 if s.qty else 0\n        sell=profit>=3 or profit<=-1.5 or s.fast<s.slowema\n        return -1 if s.qty and sell else 1 if not s.qty and buy else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.entryprice=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        if s.action==1:\n            n=int(s.cash*s.weight/c)\n            if not n: return 0\n            s.entryprice=c\n            s.qty=n\n            s.cash-=n*c+n*c*0.0003\n            return n\n        if s.action==-1:\n            n=s.qty\n            s.cash+=n*c-n*c*0.0003\n            s.qty=0\n            return -n\n        return 0\n\nclass Rohith_RSwingScalper(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 62,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "03e3bdf777d5352d38a8ab5614ae40a236b1290661cf0b2c55c661e0a323fbdc",
+          "directions": "40dbd24db7e83accb3bdc5bfd14cf8da11728fafb52ad5a36b7d01f9d9290f9a"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "bae3f2b04041411f88a0c01dc01241aa6acce9bbb035fb071d5e88ae7d7aa85e",
+          "directions": "c0c91f6795bf5aba86cf53f2d74aef6bb4ac53266c575f8ec0c3340944d01773"
+        },
+        "shock": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "5ad73c16619782e1a71321774cccadd6a7f1aded0e61b9867c09a51df92ad1bc",
+          "directions": "a0b13f2472751cb386de7631f48723a9686b97d1a30be2a5e95be5f9ea2a8dfb"
+        }
+      }
+    },
+    {
+      "id": "4998224e81bbb341",
+      "title": "Gowda · 两倍前期均量且越过前20日极值2%分批交易",
+      "entry": "Gowda_hBreakout",
+      "path": "src/strategies/advanced_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第11–61行。两倍前期均量且越过前20日极值2%分批交易。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、1/0、6/0、0/0。两档演示最低权益约10000、100000，三组10万探针最低约93118。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        11,
+        61
+      ],
+      "sourceSha256": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/advanced_strategies.py": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9"
+      },
+      "fingerprint": "2747f3355027ffd7193c2c9d52d1e2e161832399bc03bec4f0dc3a83905cc614",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py#L11-L61\n# Author: Harshith Gowda\n# Modified for StockLab: hBreakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        if i<24 or v<=2*np.mean(s.vols[-21:-1]): return 0\n        return 1 if h>1.02*max(H[-21:-1]) else -1 if l<0.98*min(L[-21:-1]) else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hBreakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "48b24eba61136d96a4645981e382aee14dde846cc770807bbec05a3c1ee9fb17",
+          "directions": "3449acd59a78e498438ff2657d294a57e569a6087eba94208dd713138d82300e"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "8133989c94d523a3fb32dc88ab6dbea68e9446be423647bb62e3fbeaccedd28c",
+          "directions": "855c8508ce24c5ce749199009d1f8dc25e595f9a52736a8a70add010603185f4"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "ad12ccc722a64cff",
+      "title": "Gowda · 贴近外轨且强弱与资金流同处极值分批反转",
+      "entry": "Gowda_hMeanReversionBollinger",
+      "path": "src/strategies/advanced_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第63–123行。贴近外轨且强弱与资金流同处极值分批反转。1万、10万演示及趋势、周期、冲击的成交/拒单分别为34/0、34/0、77/0、126/0、57/0。两档演示最低权益约9772、97639，三组10万探针最低约51471。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        63,
+        123
+      ],
+      "sourceSha256": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/advanced_strategies.py": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9"
+      },
+      "fingerprint": "d0cc135c291d1d67c3488fe2ee8c568b78ab1e7761dd496cb739c58116f7e898",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py#L63-L123\n# Author: Harshith Gowda\n# Modified for StockLab: hMeanReversionBollinger, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        if i<29: return 0\n\n        m=np.mean(C[-20:])\n        w=2*np.std(C[-20:],ddof=1)\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n\n        p=(np.array(H[-15:])+L[-15:]+C[-15:])/3\n        d=np.diff(p)\n        f=p[1:]*s.vols[-14:]\n        pos,neg=sum(f[d>0]),sum(f[d<0])\n        if pos+neg==0: return 0\n        z=100*pos/(pos+neg)\n        return 1 if c<=(m-w)*1.01 and r<35 and z<30 else -1 if c>=(m+w)*0.99 and r>65 and z>70 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hMeanReversionBollinger(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 34,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 77,
+          "rejected": 0,
+          "sha256": "6f98f522e35865960e93bb2d42c83e5c59bf0cbfa5533fd3a299c0964b70760e",
+          "directions": "aec0510c14539656b589db066c26f28ed354637958f634c4624380f744c98267"
+        },
+        "cycle": {
+          "fills": 126,
+          "rejected": 0,
+          "sha256": "6a37970cd8dab23a1e37039846594fb740ff7a62e6ace7b03552eb3d6d915c29",
+          "directions": "0840142af64cf2bd1f57e94e6352b7a9eda0553d64e7664b3684ad0d561fdfec"
+        },
+        "shock": {
+          "fills": 57,
+          "rejected": 0,
+          "sha256": "6a315a15292582adf99fdd4b92db2df901ae27f7f48c7e69ad491971a18b35e1",
+          "directions": "add2be547b6eb0d07f2a7f8b32f189afef554058ceaca320cff5f3b9e6ebc7f7"
+        }
+      }
+    },
+    {
+      "id": "5d6666352fbeeace",
+      "title": "Gowda · 10与30日交叉配50日排列，短中收敛时减仓",
+      "entry": "Gowda_hTrendFollowing",
+      "path": "src/strategies/advanced_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第125–190行。10与30日交叉配50日排列，短中收敛时减仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为5/0、6/0、2/0、10/0、11/0。两档演示最低权益约9894、98922，三组10万探针最低约96096。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        125,
+        190
+      ],
+      "sourceSha256": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/advanced_strategies.py": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9"
+      },
+      "fingerprint": "3aa716155340c9f99b815d0a1c2f92dc2720e19f1cddce90791aff2ceaebe778",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py#L125-L190\n# Author: Harshith Gowda\n# Modified for StockLab: hTrendFollowing, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        if i<59: return 0\n        a,b,d=np.mean(C[-10:]),np.mean(C[-30:]),np.mean(C[-50:])\n        x=np.mean(C[-11:-1])-np.mean(C[-31:-1])\n        if c>a>b>d and x<=0: return 1\n        if c<a<b<d and x>=0: return -1\n        return -1 if s.qty and abs(a-b)/b<0.005 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hTrendFollowing(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 6,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "bfbc0ea2a140fc048050fc2900250ac3554188f1b04567000d1189959e54d853",
+          "directions": "afd8ad7a2def1412fdaafab1bbc2c4255844468ff73d0124c2fe6e37b1f8d0d2"
+        },
+        "cycle": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "8cc6e410a2a986bf1093253b1023006ea557f93dd3182f740a113940c502ed84",
+          "directions": "dc3d4d9d012e2199fae40dded4ffdaf05799ad01aec7c52c3a7c9fecb2acabd6"
+        },
+        "shock": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "0b37f7b506ea4fc84dcab07e61a7471d4d882ff79616c487ab1b0bd0f3672be9",
+          "directions": "be0ed91834a190a1f01a5c93ca7d488d6726e431bfc8adc7c9f61273c0d56022"
+        }
+      }
+    },
+    {
+      "id": "cc21434766299c01",
+      "title": "Gowda · 强弱和随机值同步回穿并由十日动量确认",
+      "entry": "Gowda_hMomentumReversal",
+      "path": "src/strategies/advanced_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第249–306行。强弱和随机值同步回穿并由十日动量确认。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、1/0、0/0、4/0。两档演示最低权益约10000、100000，三组10万探针最低约96395。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        249,
+        306
+      ],
+      "sourceSha256": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/advanced_strategies.py": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9"
+      },
+      "fingerprint": "e7ec6247eba146ad00ef9584314b4a3fded4946fc7f66f483234e9d36c12c54e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py#L249-L306\n# Author: Harshith Gowda\n# Modified for StockLab: hMomentumReversal, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n\n        hi,lo=max(H[-14:]),min(L[-14:])\n        k=100*(c-lo)/(hi-lo) if hi>lo else float('nan')\n\n        a,b=s.prev,s.top\n        s.prev,s.top=r,k\n        if i<24: return 0\n        return 1 if a<=25<r and b<=20<k and c>C[-11] else -1 if a>=75>r and b>=80>k and c<C[-11] else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hMomentumReversal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "5d8856d34f14ac7c1356fafa67446271bd29d5e5061912cf8fa0015f2a565586",
+          "directions": "87768599959a0dcd4e07f93e4033a00fc621ed8edb326e2ec4efa9c9c3cd84e8"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "fc36bd5d736bc030521684803932d443b86b7a08ab9074df956657879e80c7ef",
+          "directions": "2abecfe65d990a37ee0ec7b92f3f6e43d72652777c737a01d07afb785c462d49"
+        }
+      }
+    },
+    {
+      "id": "e6f652c2a5be88d2",
+      "title": "Gowda · 放量且偏离20日成交量加权典型价1.5%逆向交易",
+      "entry": "Gowda_hVolumeWeighted",
+      "path": "src/strategies/advanced_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第308–370行。放量且偏离20日成交量加权典型价1.5%逆向交易。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、77/0、89/0、84/0。两档演示最低权益约10000、100000，三组10万探针最低约60553。10万演示无成交，仅探针有成交。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        308,
+        370
+      ],
+      "sourceSha256": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/advanced_strategies.py": "12a435105acf80a72fecc382eb06a41eeed4061075e7f0feddb276db109017e9"
+      },
+      "fingerprint": "de5f21b4f1f2c46fe955ec96e40089ffd98c19494f93c7411703eedc80711a0e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/advanced_strategies.py#L308-L370\n# Author: Harshith Gowda\n# Modified for StockLab: hVolumeWeighted, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        if i<24 or v<=1.5*np.mean(s.vols[-10:]): return 0\n        p=(np.array(H[-20:])+L[-20:]+C[-20:])/3\n        z=np.average(p,weights=s.vols[-20:])\n        return 1 if c<0.985*z else -1 if c>1.015*z else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hVolumeWeighted(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 77,
+          "rejected": 0,
+          "sha256": "fe18c82ddae680e8147ed7b1aa7f235bda24fa5ed9512626edbd4527e00a6ca9",
+          "directions": "daa3ed2d7abb0278f0d278b1fa49cc09ed2ed5c05df2c00c33b08c53e3b3b550"
+        },
+        "cycle": {
+          "fills": 89,
+          "rejected": 0,
+          "sha256": "b1adfc13c34b51d5f03b0e9016c41eb6573450b6b3ce7106b1b3bd52cc44f827",
+          "directions": "bb35973fa79d7bb168f909c579c410e01672942472acb104feea3271f26663c0"
+        },
+        "shock": {
+          "fills": 84,
+          "rejected": 0,
+          "sha256": "5859688d1829bf6f75393316f94e02f2356061a11de6e64360c6d4cbe9f39a1c",
+          "directions": "08c7b7952c9463174323c06013c91c41f35b0f56d2ddc79633b755c43fbd90ee"
+        }
+      }
+    },
+    {
+      "id": "3885fb55aaf4275d",
+      "title": "Gowda · 50根后按调整权重的双指数差交叉分批交易",
+      "entry": "Gowda_hMACDMomentum",
+      "path": "src/strategies/momentum_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第11–65行。50根后按调整权重的双指数差交叉分批交易。1万、10万演示及趋势、周期、冲击的成交/拒单分别为92/0、92/0、43/0、37/0、43/0。两档演示最低权益约9311、92598，三组10万探针最低约93209。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        11,
+        65
+      ],
+      "sourceSha256": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/momentum_strategies.py": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792"
+      },
+      "fingerprint": "b126ddab0d604608b00dae8a1ff7c358ff539c3c75cee6ee2088faaf65b7d8a7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py#L11-L65\n# Author: Harshith Gowda\n# Modified for StockLab: hMACDMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        def adjusted(x,n):\n            a=1-2/(n+1)\n            return np.average(x,weights=a**np.arange(len(x)-1,-1,-1))\n        fast,slow=adjusted(C,12),adjusted(C,26)\n\n        s.slow.append(fast-slow)\n        x=s.slow[-1]-adjusted(s.slow,9)\n        y=s.prev\n        s.prev=x\n        if i<49: return 0\n        return 1 if x>0>=y else -1 if x<0<=y else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hMACDMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 92,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "189095133804450da7e2f038c84a6469c06ca515061342c3dd7fb8a4632782fe",
+          "directions": "e171d2df719dfa56221e797fbe622b01f5d266a4195689fd530534c59042d1e9"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "1875f1e3e53f778c61e1049c5d5edb6108d4610817efd693bd55118c6402ab02",
+          "directions": "bd8f3b5f6fbbbe38c97ae20e9ca05fd2c636ad5fba435cf97cc6507be6a92787"
+        },
+        "shock": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "760b8afeac176482c0d36254f16fb92aae84b358ffca2d9384062635bbcbe903",
+          "directions": "d7f419872b89f7e4ef097af69344e39ece0ad4782d49888c5785fe46f348a88a"
+        }
+      }
+    },
+    {
+      "id": "60512f9eddb76582",
+      "title": "Gowda · 强弱单日从30以下越过50买，跌回70以下卖",
+      "entry": "Gowda_hRSIMomentum",
+      "path": "src/strategies/momentum_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第67–115行。强弱单日从30以下越过50买，跌回70以下卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、0/0、0/0、11/0。两档演示最低权益约10000、100000，三组10万探针最低约99503。10万演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        67,
+        115
+      ],
+      "sourceSha256": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/momentum_strategies.py": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792"
+      },
+      "fingerprint": "80a73ddcb3d1d343c0a69150fe80779583e8d99c3cf511187fa495ffa7494c35",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py#L67-L115\n# Author: Harshith Gowda\n# Modified for StockLab: hRSIMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n\n        p=s.prev\n        s.prev=r\n        if i<29: return 0\n        return 1 if p<=30 and r>50 else -1 if p>=70 and r<70 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hRSIMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "79dbaf6173d539b4f3204b6a3a07179911a18d195bfa892327ec28ce63a988d4",
+          "directions": "460811dade965356b5a345bb3e7da6c3c4bdc9422dfe5757727c7a650b1b2139"
+        }
+      }
+    },
+    {
+      "id": "0bf51c7a89b22beb",
+      "title": "Gowda · 下轨且强弱高于30分批买，上轨且强弱高于70卖",
+      "entry": "Gowda_hBollingerBandsMomentum",
+      "path": "src/strategies/momentum_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第117–168行。下轨且强弱高于30分批买，上轨且强弱高于70卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为20/0、21/0、13/0、8/0、44/0。两档演示最低权益约8845、88076，三组10万探针最低约79126。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        117,
+        168
+      ],
+      "sourceSha256": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/momentum_strategies.py": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792"
+      },
+      "fingerprint": "558fc21f110a1ee2d89ded8ad4cd31284339912588da42f97ce517035c567ef5",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py#L117-L168\n# Author: Harshith Gowda\n# Modified for StockLab: hBollingerBandsMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n        if i<29: return 0\n\n        m=np.mean(C[-20:])\n        w=2*np.std(C[-20:],ddof=1)\n\n        d=np.diff(C[-15:])\n        a=sum(d[d>0])\n        b=-sum(d[d<0])\n        r=100*a/(a+b) if a+b else float('nan')\n\n        return 1 if c<=m-w and r>30 else -1 if c>=m+w and r>70 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hBollingerBandsMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 21,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "3dd5c0daf35935ef2bed62f681ba4a8cbab13ea508b7c4eea83fc7c6144361f5",
+          "directions": "a2c6d1d1d9d5b3f49386cbf100e904acd45af05d66e961ff82e2b25590213ff1"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "66c2862791375085807e430f3f138466efa10e800bc4abb5b64c746edba2a1a4",
+          "directions": "4af6c7ef32ea22ff712c9bd290a61c4833bfb2270bc640db0f374a068b79fd14"
+        },
+        "shock": {
+          "fills": 44,
+          "rejected": 0,
+          "sha256": "59bfa2fd9e7b5b81e076391b008c21d8e1d878fd29ecb8f4ef5386d188bca057",
+          "directions": "498a92ba1c48eae620857dcde425147d1f81db5faaff6a4fd93f97220786657f"
+        }
+      }
+    },
+    {
+      "id": "e4d49990764ebf57",
+      "title": "Gowda · 随机快慢线交叉且快线仍处极端区间分批交易",
+      "entry": "Gowda_hStochasticMomentum",
+      "path": "src/strategies/momentum_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第170–222行。随机快慢线交叉且快线仍处极端区间分批交易。1万、10万演示及趋势、周期、冲击的成交/拒单分别为92/0、92/0、131/0、139/0、118/0。两档演示最低权益约8955、89279，三组10万探针最低约50328。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        170,
+        222
+      ],
+      "sourceSha256": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/momentum_strategies.py": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792"
+      },
+      "fingerprint": "8a03bb2de9e2040ca9210efc7eb548f81e8582420fd5f8929a7cb87f8f2bd666",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py#L170-L222\n# Author: Harshith Gowda\n# Modified for StockLab: hStochasticMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        hi,lo=max(H[-14:]),min(L[-14:])\n        k=100*(c-lo)/(hi-lo) if hi>lo else float('nan')\n\n        s.slow.append(k)\n        a,b=s.prev,s.top\n        d=np.mean(s.slow[-3:])\n        s.prev,s.top=k,d\n        if i<19: return 0\n        return 1 if a<=b and k>d and k<30 else -1 if a>=b and k<d and k>70 else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hStochasticMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 92,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 131,
+          "rejected": 0,
+          "sha256": "f918bd126515112c747424b629ff27e7772913ea23653cf10ae9e080c166f39d",
+          "directions": "e8f1126b6510c9fcadc9c51ad7ab4db83630476d1b9844358ffb210bd26794fe"
+        },
+        "cycle": {
+          "fills": 139,
+          "rejected": 0,
+          "sha256": "9b5b37253e4ab87e3f29e7d58f5b688bab3c4dfa15b350bd2b90a9d5ab711a73",
+          "directions": "ccf227d9ea257196b2b5d4663d35249fc377810933396c9809c60beaf1d2fcfc"
+        },
+        "shock": {
+          "fills": 118,
+          "rejected": 0,
+          "sha256": "c520e29dd703e90d751a8fb8e1802a7f0dc62330290613518d69861c9a83f7b2",
+          "directions": "255687b20f5bf5c0629c774ecf4459d3f77c570922fee677c90550e0de0d48fd"
+        }
+      }
+    },
+    {
+      "id": "68f3731eeab0ca2f",
+      "title": "Gowda · 威廉值回穿负80或负20分批交易",
+      "entry": "Gowda_hWilliamsRMomentum",
+      "path": "src/strategies/momentum_strategies.py",
+      "sourceUrl": "https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py",
+      "framework": "Gowda",
+      "license": "MIT",
+      "note": "标准化研究回放。平台按原版逐日委托股数次开执行，单边0.05%，不另模拟滑点。原成本及收益不可直接比较。跳空或低资金可拒单，不追补，仅卖实际可用股数，持仓可能持续偏离原版，不代表可投资业绩。独立保留源收盘账本算股。按剩余现金10%取整，可加仓，滑点5基点、佣金10基点，卖出受持仓限制但原佣金仍按请求股数扣。源文件第224–273行。威廉值回穿负80或负20分批交易。1万、10万演示及趋势、周期、冲击的成交/拒单分别为79/0、79/0、56/0、58/0、91/0。两档演示最低权益约9045、90196，三组10万探针最低约65908。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Harshith Gowda",
+      "sourceLines": [
+        224,
+        273
+      ],
+      "sourceSha256": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792",
+      "sourceFiles": {
+        "LICENSE": "0f55e6c4ee8e790c584aa9f60e71c32e1bd2af4552eafa92c516a998f7e8a600",
+        "src/backtesting/backtesting_engine.py": "0aa72bfb22297e64e55d37069ee59d8973829b2f1517486c0010087e4d68dfe9",
+        "src/indicators/__init__.py": "345756e4e3b7bb7e34062f7df5e27c4630bfaeaed5a682006390f400f5bd2612",
+        "src/indicators/TechnicalIndicators.py": "137d48f9a23feff92426b7d32d219187234ed14d63ff3e436a36ae7d08f1d7d8",
+        "src/strategies/base_strategy.py": "f916a277862f054247338eee9bdf42a44b3d22e5e03debaefe9c463226c805ec",
+        "src/strategies/momentum_strategies.py": "98fa8e39e6055bfe598181694b6811e86d772a8560682fb8f1be122a37838792"
+      },
+      "fingerprint": "db46a5809d46269ce9860e38fda43d7d6cd71bb7e5109ff5f1aacc493aa5fcbb",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/harshith8gowda/algorithmic-trading-system/blob/c90a419dedc7f0a159709b5398e4568e8f6e663e/src/strategies/momentum_strategies.py#L224-L273\n# Author: Harshith Gowda\n# Modified for StockLab: hWilliamsRMomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2025 harshith8gowda\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(v)\n\n        hi,lo=max(H[-14:]),min(L[-14:])\n        k=100*(c-lo)/(hi-lo) if hi>lo else float('nan')\n\n        p=s.prev\n        s.prev=k\n        if i<19: return 0\n        return 1 if p<=20<k else -1 if p>=80>k else 0\n\n    def order(s,initial,day,o,h,l,c,v):\n        if not s.valid:\n            s.cash=initial\n            s.qty=0\n            s.valid=1\n        s.action=s.step(day,o,h,l,c,v)\n        n=int(s.cash*0.1/c)\n        if not n or not s.action: return 0\n        price=c*(1+0.0005*s.action)\n        fee=n*price*0.001\n        if s.action>0 and s.cash>=n*price+fee:\n            s.cash-=n*price+fee\n            s.qty+=n\n            return n\n        if s.action<0 and s.qty>0:\n            q=min(s.qty,n)\n            s.cash+=q*price-fee\n            s.qty-=q\n            return -q\n        return 0\n\nclass Gowda_hWilliamsRMomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n        self.initial=self.broker.getcash()\n\n    def next(self):\n        c=self.data.close[0]\n        q=self.rule.order(self.initial,self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        if q>0: self.buy(size=q)\n        if q<0 and self.position: self.sell(size=min(-q,self.position.size))\n\n",
+      "fills": 79,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 56,
+          "rejected": 0,
+          "sha256": "2e04e9ef211c868bfcc26dc210d33998d7621d67433f945602c063c3a3fb8cd2",
+          "directions": "0a2bfeb88c44a612f034448713ec0835031b542023a916288bf5f7f8703e8128"
+        },
+        "cycle": {
+          "fills": 58,
+          "rejected": 0,
+          "sha256": "cb525aa9eee3d39a88a7b2876068ac644da1e8a5f20c6e497b869cedd1c03a78",
+          "directions": "8ba8130e2e246586e3b13ce9b91be9dda0f8fa9e2a54b9590c0a4f5d37df45a9"
+        },
+        "shock": {
+          "fills": 91,
+          "rejected": 0,
+          "sha256": "d38e60ea052012c56cae38beb3960b3e30ee4426c9755a865ba6919e8f23b79b",
+          "directions": "ec7532f4e9c2180cfdb61743fc41ff49a0d12d53a8780222eef33a1ee52e6896"
+        }
+      }
+    }
+  ]
+}
