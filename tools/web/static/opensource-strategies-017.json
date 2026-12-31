@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "1b3e121a4eadf220",
+      "title": "六日正向DI上穿做多一股，持仓确认后以前一日高点的97%单向提高止损。低于止损时次日开盘退出，未触及时挂真实止损单",
+      "entry": "Pine_FMZ_DirectionalStop",
+      "path": "移动平均趋势跟踪策略Moving-Average-Trend-Tracking-Strategy.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/移动平均趋势跟踪策略Moving-Average-Trend-Tracking-Strategy.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "六日正向DI上穿做多一股，持仓确认后以前一日高点的97%单向提高止损。低于止损时次日开盘退出，未触及时挂真实止损单。FMZ示例周期1d，按日线逐根计算。日线收盘更新订单，下一交易日起撮合，使用工作台费用。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "sourceSha256": "beeacca9092ab772b79a15d573ef318d224b95c5712f17c12230b489634612a4",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# 1.0 - 240202 @caddjax\n# © jrregencia\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/移动平均趋势跟踪策略Moving-Average-Trend-Tracking-Strategy.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_DirectionalStop(bt.Strategy):\n    def __init__(self):\n        self.posdm = self.negdm = self.level = 0\n        self.last = None\n        self.guard = None\n\n    def next(self):\n        if len(self)<2:\n            return\n        d=self.data\n        up=d.high[0]-d.high[-1]\n        down=d.low[-1]-d.low[0]\n        # Both DIs have the same positive Wilder true-range divisor.\n        # Store the numerators scaled by six, seeding with six deltas.\n        decay=1 if len(self)<=7 else 5/6\n        self.posdm=self.posdm*decay+(up if up>down and up>0 else 0)\n        self.negdm=self.negdm*decay+(down if down>up and down>0 else 0)\n        if len(self)<7:\n            return\n        positive=self.posdm>self.negdm\n        if not self.position:\n            self.level=0\n            if positive and self.last is False:\n                self.buy(size=1)\n        else:\n            level=max(self.level,d.high[-1]*0.97)\n            if level>self.level:\n                if self.guard and self.guard.alive():\n                    self.cancel(self.guard)\n                self.level=level\n                if level>=d.close[0]:\n                    self.guard=self.sell(size=1)\n                else:\n                    self.guard=self.sell(size=1,exectype=bt.Order.Stop,price=level)\n        self.last=positive\n",
+      "fingerprint": "756ad855c4b4ef9f429f2612dcc5d7abcefc5711d66370e351120424eec3a3a0",
+      "fills": 110,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 42,
+          "rejected": 0,
+          "sha256": "7b6dee12852522372537a39bd98d4ee19597387893281782e6004061eb9fb577",
+          "directions": "9b9564e2e2386ca6273c68fc037e4af7aad066127ac3de5acebe50a3b6e9d234"
+        },
+        "cycle": {
+          "fills": 48,
+          "rejected": 0,
+          "sha256": "8b1a63da7936a4aec0bbc35a523d76b781fa3ef3dde236b108298567b9c5bfd7",
+          "directions": "5745a73342b12ca1132f3b99a3fd840b0b1b7af0834b53021b49bef9e5878778"
+        },
+        "shock": {
+          "fills": 88,
+          "rejected": 0,
+          "sha256": "9d0122993f135aa4526890833f5d1a391dc9e7b8d5917ac81d0b5ca8070c7984",
+          "directions": "5b256ab6267280db06fb485611fc4951db1e23e06cc556ab27ab9dc0ddeb10c0"
+        }
+      }
+    },
+    {
+      "id": "0cdd2fcec4faa324",
+      "title": "资金流指数脱离超卖后按收盘价的99.9%限价买一股，含信号日计五根撤单。确认持仓后以最近信号限价为基准挂±1%互斥单，跳空按开盘优先，区间内双触先止损",
+      "entry": "Pine_FMZ_MFIRecoveryLimit",
+      "path": "基于MFI指标的金融资产超卖区域退出及信号平均系统-Financial-Asset-MFI-Based-Oversold-Zone-Exit-and-Signal-Averaging-System.md",
+      "sourceUrl": "https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于MFI指标的金融资产超卖区域退出及信号平均系统-Financial-Asset-MFI-Based-Oversold-Zone-Exit-and-Signal-Averaging-System.md",
+      "framework": "Pine",
+      "license": "MPL-2.0",
+      "note": "资金流指数脱离超卖后按收盘价的99.9%限价买一股，含信号日计五根撤单。确认持仓后以最近信号限价为基准挂±1%互斥单，跳空按开盘优先，区间内双触先止损。FMZ示例周期3h，按日线逐根计算。日线收盘更新订单，下一交易日起撮合，使用工作台费用。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "sourceSha256": "9f6fb6c48e01c42719e94892fcc81ecc87d890ba49516012d545c320d04f863b",
+      "code": "# SPDX-License-Identifier: MPL-2.0\n# This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\n# © traderhub\n# Source: https://github.com/fmzquant/strategies/blob/7853bb2bf262c4567ac238d3552d97f0e50cb801/基于MFI指标的金融资产超卖区域退出及信号平均系统-Financial-Asset-MFI-Based-Oversold-Zone-Exit-and-Signal-Averaging-System.md\n# Modified for StockLab daily execution. See docs/licenses/MPL-2.0.txt.\nimport backtrader as bt\n\nclass Pine_FMZ_MFIRecoveryLimit(bt.Strategy):\n    def __init__(self):\n        self.oversold=False\n        self.pending=self.guard=self.anchor=self.placed=self.protected=None\n\n    def next(self):\n        d=self.data\n        if len(self)<15:\n            return\n        pos=neg=0\n        for i in range(-13,1):\n            flow=d.volume[i]*d.close[i]\n            if d.close[i]>d.close[i-1]:\n                pos+=flow\n            elif d.close[i]<d.close[i-1]:\n                neg+=flow\n        if pos+neg:\n            mfi=100*pos/(pos+neg)\n            if mfi<20:\n                self.oversold=True\n            if self.oversold and mfi>20:\n                self.oversold=False\n                self.anchor=d.close[0]*0.999\n                self.placed=len(self)\n                if not self.position:\n                    if self.pending and self.pending.alive():\n                        self.cancel(self.pending)\n                    self.pending=self.buy(size=1,exectype=bt.Order.Limit,price=self.anchor)\n        if not self.position:\n            self.protected=None\n            if self.placed is not None and len(self)-self.placed+1>=5:\n                if self.pending and self.pending.alive():\n                    self.cancel(self.pending)\n                self.placed=None\n        elif self.protected!=self.anchor:\n            if self.guard and self.guard.alive():\n                self.cancel(self.guard)\n            self.protected=self.anchor\n            loss=self.anchor*0.99\n            if loss>=d.close[0]:\n                self.guard=self.sell(size=1)\n            else:\n                self.guard=self.sell(size=1,exectype=bt.Order.Stop,price=loss)\n                self.sell(size=1,exectype=bt.Order.Limit,price=self.anchor*1.01,oco=self.guard)\n",
+      "fingerprint": "25ddf826d2a59627f44b78e13d508604456a525a293c6b42d43afcee7e3c3c11",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 36,
+          "rejected": 0,
+          "sha256": "c825304d9ffa19449eb3ab20b14de6046ec0c39ab91333bf7299ff4886cd15ba",
+          "directions": "4e1bd9c35a24d82d34d5a5dcf49844547dd786f90fc726df240a02cf07e885e5"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "64c3e37d46447db230b1cccbbf0419583fea98e0e352c15b0ac60fe9598322e5",
+          "directions": "2a36c65e6c9fe46c067f40979854ae8dc2f669f2a798bf3d6f53c1fd109fa81a"
+        },
+        "shock": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "7139fb9d38cfd468b5cc58190d0ae50656baea22092d8b054ae845774d7ed835",
+          "directions": "22a3cfb3d8a02f7067045d6e44b148f6a9920b8a90dbf1f32e90a72804607eb6"
+        }
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from import_community_catalog import entry, sha
+from pine_pending import PENDING, pending
 from pine_subset import render, require
 
 REPO = "https://github.com/fmzquant/strategies"
@@ -449,7 +450,7 @@ def collect(root: Path):
     require(sha(root) == COMMIT, "Unexpected FMZ revision")
     rows = []
     for path, (name, note) in (
-        REVIEWED | STATEFUL | DAILY | FUNCTIONS | PERSISTENT | HISTORY
+        REVIEWED | STATEFUL | DAILY | FUNCTIONS | PERSISTENT | HISTORY | PENDING
     ).items():
         raw = subprocess.check_output(
             ["git", "-C", str(root), "cat-file", "blob", COMMIT + ":" + path]
@@ -477,6 +478,9 @@ def collect(root: Path):
             "Pine",
         )
         row["sourceSha256"] = hashlib.sha256(raw).hexdigest()
+        if path in PENDING:
+            rows.append(pending(source, row))
+            continue
         rows.append(
             render(
                 source,

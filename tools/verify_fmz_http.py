@@ -11,7 +11,7 @@ import import_pine_archive as archive
 import oss_catalog
 import server
 import studio
-from import_fmz_signals import COMMIT, DAILY, FUNCTIONS, HISTORY, PERSISTENT, REPO
+from import_fmz_signals import COMMIT, DAILY, FUNCTIONS, HISTORY, PENDING, PERSISTENT, REPO
 
 
 def check(conn, host):
@@ -31,6 +31,8 @@ def check(conn, host):
         )
     if "--history" in sys.argv:
         selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in HISTORY}
+    if "--pending" in sys.argv:
+        selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in PENDING}
     remaining = selected.copy()
     for row in catalog["entries"]:
         path = row["sourceUrl"]
