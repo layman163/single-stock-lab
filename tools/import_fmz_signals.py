@@ -277,10 +277,70 @@ DAILY = {
 }
 
 
+FUNCTIONS = {
+    "超级三指标RSI-MACD-BB动量反转策略-Super-Triple-Indicator-RSI-MACD-BB-Momentum-Reversal-Strategy.md": (
+        "MacdCover",
+        "RSI超70、MACD弱于信号线且收盘高于布林中轨时做空，原脚本取元组首项，止损3%止盈6%",
+    ),
+    "三EMA叉加Stochastic-RSI策略3EMA-with-Stochastic-RSI-Strategy.md": (
+        "FrozenAtr",
+        "EMA8、14、50多头排列且随机RSI金叉做多，以成交前ATR14冻结三倍止损和两倍止盈",
+    ),
+    "移动平均线交叉指标与反转指标组合策略Moving-Average-Crossover-and-Reversal-Indicator-Combination-Strategy.md": (
+        "RsiCciBias",
+        "RSI14与其50期均线比较，配合CCI14正负反手，反向开仓与平旧仓合为净目标",
+    ),
+    "基于线性回归分析和均线指标的短线交易策略Linear-Regression-Channel-Strategy.md": (
+        "HullDip",
+        "站上HMA400且低于55期线性回归值的98%开多，高于回归值平仓，原日期门恒真",
+    ),
+    "多重动量线性回归交叉策略-Multi-Momentum-Linear-Regression-Crossover-Strategy.md": (
+        "MomentumEma",
+        "EMA5与20交叉且RSI14在50同侧时反手",
+    ),
+    "ADX-Average-Directional-Index-和交易量趋势动态跟踪策略-ADX-Average-Directional-Index-and-Volume-Dynamic-Trend-Tracking-Strategy.md": (
+        "DirectionalVolume",
+        "ADX21高于26且成交量超过20日均量1.8倍，按DI强弱反手，反向开平合并",
+    ),
+    "云端布林通道交叉双均线量化趋势策略-Cloud-Based-Bollinger-Bands-Double-Moving-Average-Quantitative-Trend-Strategy.md": (
+        "CloudSpan",
+        "9与26期区间中点的均值穿越52期区间中点时反手，不采用绘图偏移",
+    ),
+    "动态云层突破量化交易策略-Dynamic-Kumo-Breakout-Quantitative-Trading-Strategy.md": (
+        "CloudVsCross",
+        "收盘上穿当期云顶做多，SMA14下穿28做空，原云底退出变量未下单",
+    ),
+    "基于参数优化的趋势跟踪型量化策略Parameter-Optimized-Trend-Following-Quantitative-Strategy.md": (
+        "RankSwing",
+        "收盘相对此前十根的百分位上穿80或下穿20时反手，反向开平合并",
+    ),
+    "动态双重指数平滑均线交易策略Dynamic-Dual-Exponential-Moving-Average-Trading-Strategy.md": (
+        "DoubleTsi",
+        "价格变化和绝对变化依次做12与9期EMA，按两者比值与其12期EMA交叉开平多仓",
+    ),
+    "双线性回归趋势跟踪策略Bilinear-Regression-Trend-Following-Strategy.md": (
+        "RegressionSpread",
+        "2017年12月17日起13与55期回归差上穿零且收盘高于EMA200做多，下穿零平仓",
+    ),
+    "多指数移动平均与方向性趋势过滤交易系统-Multi-Exponential-Moving-Average-with-Directional-Trend-Filter-Trading-System.md": (
+        "EmaGuard",
+        "EMA5穿越8反手，价格回到EMA13另一侧退出，原ADX开关默认关闭",
+    ),
+    "ATR趋势追踪策略ATR-Trend-Following-Strategy.md": (
+        "AtrRegime",
+        "按EMA528分方向，收盘穿越EMA26不对称ATR外轨逆向入场，原日期门恒真，同趋势穿对侧轨退出",
+    ),
+    "双漩涡指标结合真实强度指标的趋势追踪策略Trend-Tracking-Strategy-Based-on-Dual-Vortex-Indicator-Combined-with-True-Strength-Index.md": (
+        "TsiVortex",
+        "TSI和漩涡指标同步交叉反手，下一根收盘发出平仓信号",
+    ),
+}
+
+
 def collect(root: Path):
     require(sha(root) == COMMIT, "Unexpected FMZ revision")
     rows = []
-    for path, (name, note) in (REVIEWED | STATEFUL | DAILY).items():
+    for path, (name, note) in (REVIEWED | STATEFUL | DAILY | FUNCTIONS).items():
         raw = subprocess.check_output(
             ["git", "-C", str(root), "cat-file", "blob", COMMIT + ":" + path]
         )
@@ -307,5 +367,15 @@ def collect(root: Path):
             "Pine",
         )
         row["sourceSha256"] = hashlib.sha256(raw).hexdigest()
-        rows.append(render(source, row, stateful="daily" if path in DAILY else path in STATEFUL))
+        rows.append(
+            render(
+                source,
+                row,
+                stateful="functions"
+                if path in FUNCTIONS
+                else "daily"
+                if path in DAILY
+                else path in STATEFUL,
+            )
+        )
     return {"entries": rows}

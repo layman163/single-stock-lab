@@ -8,8 +8,10 @@ from collections import Counter
 from pathlib import Path
 
 import import_fmz_signals as fmz
+import import_pine_archive as archive
 import import_pine_signals as pine
 from pine_daily import daily
+from pine_functions import functions
 from pine_stateful import parse
 from pine_subset import compile_signals, require
 
@@ -66,7 +68,7 @@ def category(block):
     return "other"
 
 
-def scan(pine_root, fmz_root, stateful=False, comparison=False):
+def scan(pine_root, fmz_root, stateful=False, comparison=False, extended=False):
     reference = (Path(__file__).resolve().parents[1] / "docs/oss-round2.md").read_text(
         encoding="utf8"
     )
@@ -104,10 +106,10 @@ def scan(pine_root, fmz_root, stateful=False, comparison=False):
                 yield (
                     category(block),
                     path,
-                    status(parse),
-                    status(daily),
-                    path in (fmz.STATEFUL | fmz.REVIEWED),
-                    path in fmz.DAILY,
+                    status(daily if extended else parse),
+                    status(functions if extended else daily),
+                    path in (fmz.STATEFUL | fmz.REVIEWED) or (extended and path in fmz.DAILY),
+                    path in (fmz.FUNCTIONS if extended else fmz.DAILY),
                 )
                 continue
             if stateful:
@@ -133,7 +135,10 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--stateful", action="store_true")
     mode.add_argument("--daily", action="store_true")
+    mode.add_argument("--functions", type=Path, metavar="ARCHIVE")
     args = parser.parse_args()
+    if args.functions:
+        args.daily = True
     if args.candidates:
         entries = [
             r
@@ -141,11 +146,39 @@ if __name__ == "__main__":
             if r["entry"].removeprefix("Pine_") in pine.SUBSET
         ]
         selected = fmz.DAILY if args.daily else fmz.STATEFUL if args.stateful else fmz.REVIEWED
+        if args.functions:
+            selected = fmz.FUNCTIONS
+            entries.extend(archive.collect(args.functions)["entries"])
         entries.extend(r for r in fmz.collect(args.fmz)["entries"] if r["path"] in selected)
         args.candidates.write_text(
             json.dumps({"entries": entries}, ensure_ascii=False), encoding="utf8"
         )
-    rows = list(scan(args.pine, args.fmz, args.stateful, args.daily))
+    rows = list(scan(args.pine, args.fmz, args.stateful, args.daily, bool(args.functions)))
+    if args.functions:
+        paths = (
+            subprocess.check_output(
+                ["git", "-C", str(args.functions), "ls-tree", "-rz", "--name-only", archive.COMMIT]
+            )
+            .decode()
+            .split("\0")
+        )
+        for path, text in blobs(
+            args.functions, archive.COMMIT, [p for p in paths if p.endswith(".pine")]
+        ):
+            try:
+                source = archive.extract(text)
+            except ValueError:
+                continue
+            rows.append(
+                (
+                    "archive",
+                    path,
+                    classify(source, daily),
+                    classify(source, functions),
+                    False,
+                    path in archive.REVIEWED,
+                )
+            )
     args.output.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf8")
     if args.daily:
         print("group total previous previous_published current new_reviewed")

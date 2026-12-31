@@ -7,10 +7,11 @@ from pathlib import Path
 from threading import Thread
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "web"))
+import import_pine_archive as archive
 import oss_catalog
 import server
 import studio
-from import_fmz_signals import COMMIT, DAILY, REPO
+from import_fmz_signals import COMMIT, DAILY, FUNCTIONS, REPO
 
 
 def check(conn, host):
@@ -19,10 +20,14 @@ def check(conn, host):
     catalog = json.loads(response.read())
     if response.status != 200 or catalog != oss_catalog.load():
         raise ValueError("Served catalog differs from verified shards")
-    remaining = set(DAILY)
+    selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in DAILY}
+    if "--functions" in sys.argv:
+        selected = {f"{REPO}/blob/{COMMIT}/{path}" for path in FUNCTIONS}
+        selected.update(f"{archive.REPO}/blob/{archive.COMMIT}/{path}" for path in archive.REVIEWED)
+    remaining = selected.copy()
     for row in catalog["entries"]:
-        path = row["path"]
-        if path not in DAILY or row["sourceUrl"] != f"{REPO}/blob/{COMMIT}/{path}":
+        path = row["sourceUrl"]
+        if path not in selected:
             continue
         remaining.remove(path)
         request = {
@@ -59,7 +64,7 @@ def check(conn, host):
         )
     if remaining:
         raise ValueError("Missing reviewed sources")
-    print("Verified", len(DAILY))
+    print("Verified", len(selected))
 
 
 if __name__ == "__main__":

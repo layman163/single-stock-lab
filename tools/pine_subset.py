@@ -240,6 +240,11 @@ def render(source, row, *, stateful=False):
 
             parse = daily
             STATE_TEMPLATE = DAILY_TEMPLATE
+        if stateful == "functions":
+            from pine_functions import FUNCTION_TEMPLATE, functions
+
+            parse = functions
+            STATE_TEMPLATE = FUNCTION_TEMPLATE
         orders, percent, states, layers, quantity, bracket = parse(source)
         fp = family_key(orders, states + (bracket or ()))
         template = STATE_TEMPLATE.replace("EXTRA_GRAPH", repr((states, layers, quantity, bracket)))

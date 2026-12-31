@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 318,
-    "validated": 228,
-    "noTrades": 38,
+    "total": 337,
+    "validated": 245,
+    "noTrades": 40,
     "excluded": 52
   },
   "verification": {
@@ -3690,6 +3690,12 @@
       "commit": "7853bb2bf262c4567ac238d3552d97f0e50cb801",
       "license": "MPL-2.0",
       "scope": "Only explicitly licensed Pine blocks in reviewed files"
+    },
+    {
+      "repository": "https://github.com/trading-developer/tradingview-pine-scripts",
+      "commit": "bb80be4a8e0bdd7afb8e50d46b4d8ef01af8c800",
+      "license": "MPL-2.0",
+      "scope": "Only explicitly licensed Pine bodies with matching attribution, excluding page text"
     }
   ],
   "chunks": [
@@ -3736,6 +3742,14 @@
     {
       "file": "opensource-strategies-011.json",
       "sha256": "fdea897c974c7ed8252f9497be9cc013bb57c2c7efa290795499f90fe30f425f"
+    },
+    {
+      "file": "opensource-strategies-012.json",
+      "sha256": "1a9284fe3b680fbdef11bebca054c4d7e80572a96919918423f68079481405f5"
+    },
+    {
+      "file": "opensource-strategies-013.json",
+      "sha256": "9e2b9adc7687fa6929eb2ff8876bec3b6262849203fc0f288c9b59ad2a9e81f0"
     }
   ]
 }

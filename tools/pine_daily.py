@@ -202,7 +202,7 @@ def conditional(s):
     return f"cond({test},{yes},{conditional(no)})"
 
 
-def normalize(source):
+def normalize(source, *, referenced=()):
     versions = re.findall(r"//@version=(\d+)", source)
     require(versions in (["4"], ["5"], ["6"]), "Version")
     lines = []
@@ -288,7 +288,7 @@ def normalize(source):
     # Drop only unused, single-line immutable bindings. Orders and state writes
     # never qualify. Any reference to a removed name still fails closed.
     out = []
-    used = set()
+    used = set(referenced)
     for line in reversed(keep):
         m = re.fullmatch(r"(\w+)\s*=(?!=)(.+)", line)
         if (

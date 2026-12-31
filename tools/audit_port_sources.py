@@ -2,11 +2,12 @@
 
 import argparse
 import hashlib
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import import_fmz_signals
+import import_pine_archive
 import import_pine_signals
 import import_ta4j_signals
 import import_vnpy_signals
@@ -54,6 +55,7 @@ if __name__ == "__main__":
     parser.add_argument("vnpy", type=Path)
     parser.add_argument("ta4j", type=Path)
     parser.add_argument("fmz", type=Path)
+    parser.add_argument("archive", type=Path)
     a = parser.parse_args()
     rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
     total = sum(
@@ -63,6 +65,7 @@ if __name__ == "__main__":
             (a.vnpy, import_vnpy_signals),
             (a.ta4j, import_ta4j_signals),
             (a.fmz, import_fmz_signals),
+            (a.archive, import_pine_archive),
         )
     )
     if total != len(rows) or total == 0:
