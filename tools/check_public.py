@@ -35,6 +35,9 @@ ROOT_FILES = {
     "tools/web/static/representative-stocks.js",
     "tools/web/static/representative-stocks.css",
     "docs/licenses/Apache-2.0.txt",
+    "docs/licenses/Jesse-MIT.txt",
+    "docs/licenses/Jason-Gin-MIT.txt",
+    "docs/licenses/PyAlgoTrade-Notice.txt",
     "tools/web/static/pair.html",
     "tools/web/static/pair.css",
     "tools/web/static/pair.js",
@@ -112,7 +115,7 @@ def findings(name, data):
             return []
     # This one source catalog contains independently licensed strategy bodies.
     # Keep all existing content/secret checks and bound its size separately.
-    elif len(data) > (500_000 if name == "tools/web/static/opensource-strategies.json" else 250_000) or b"\x00" in data:
+    elif len(data) > (1_000_000 if name == "tools/web/static/opensource-strategies.json" else 250_000) or b"\x00" in data:
         return ["binary or oversized file"]
     try:
         content = data.decode("utf-8")

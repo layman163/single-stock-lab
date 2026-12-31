@@ -2,6 +2,8 @@
 
 策略选择器的「开源策略」分类和 Python 策略编辑器的「开源策略库」读取同一个静态目录。可以按框架、策略类名、原始文件或兼容性搜索，逐个打开，或者将所有可运行策略一次性导入当前浏览器的「我的 Python」库。批量导入不会覆盖已经存在的策略版本，也不会启动交易或自动修改默认策略。
 
+在未提供 Python 安全隔离的部署环境中，开源策略分类仍显示完整目录、来源及验证结果，但所有条目只链接原始源码，不显示执行或导入入口。原生规则和独立回测保持可用。
+
 ## 来源和许可证
 
 | 来源 | 固定版本 | 范围 | 许可证 |
@@ -15,7 +17,7 @@
 
 ## 兼容性和验证
 
-本次固定版本合计 110 条：55 条隔离回测产生实际合成成交，16 条完成回测但无成交，共 71 条可导入；39 条仅保留来源和未兼容原因。
+第一批固定版本合计 110 条：55 条产生合成成交，16 条完成但无成交，共 71 条可导入；39 条仅保留来源。第二批增加 67 条，其中 49 条有成交、5 条无成交，新增 54 条可导入；合计 177 条来源记录，104 条有成交、21 条无成交，共 125 条可导入；52 条未兼容。
 
 - 「已验证」：真实调用平台现有 Bubblewrap + seccomp 隔离工作器，在同一组合成日线、初始资金 100,000、佣金 0.05% 下完成回测且有成交。
 - 「无成交示例」：同一个隔离回测成功，样本上未成交，不代表策略有效或无效；仍可打开和导入，用其他数据研究。
@@ -34,3 +36,34 @@ python -m unittest discover -s tools/web/tests -p 'test_opensource_catalog.py'
 ```
 
 输出为 tools/web/static/opensource-strategies.json。生成器仅解析源码，运行验证在应用的隔离工作器内进行。无安全运行环境时拒绝发布未验证的策略；Backtrader 的 --inventory-only 仅用于枚举来源。
+
+## 第二批：社区、高关注项目与股票实用策略
+
+选取知名开源项目的具体策略逻辑，而不是参数微调刷数量。GitHub 关注度作为来源筛选线索，不是胜率、收益或风险证明；以下 Star 为 2026-12-31 核对的网页近似显示值。包含成熟框架示例、社区作者策略和可用单标的信号组件。
+
+| 来源 | 固定提交 | 选择理由 / 范围 | 许可证 |
+| --- | --- | --- | --- |
+| [je-suis-tm/quant-trading](https://github.com/je-suis-tm/quant-trading/tree/611b73f2c3f577ac5b28aaa19ac8c43d3236c7a5) | 611b73f | 约 11.5k Star；AO、Heikin-Ashi、PSAR、RSI、Dual Thrust 等独立项目 | Apache-2.0 |
+| [gbeced/pyalgotrade](https://github.com/gbeced/pyalgotrade/tree/273371c89d361cac58bf28f318cc41086c16b100) | 273371c | 约 4.7k Star；事件驱动股票策略，RSI2、VWAP、布林线 | Apache-2.0 |
+| [fasiondog/hikyuu](https://github.com/fasiondog/hikyuu/tree/14f0a591bd29a01876e15c99128b816504c801dc) | 14f0a59 | 约 3.9k Star；国内量化框架的海龟、金叉斜率过滤、波动过滤信号组件 | Apache-2.0 |
+| [jesse-ai/example-strategies](https://github.com/jesse-ai/example-strategies/tree/7c91e0a37bf62165790120d730442e4f6eb00364) | 7c91e0a | 官方与社区贡献的 11 个不同类型示例 | MIT |
+| [davidzr/freqtrade-strategies](https://github.com/davidzr/freqtrade-strategies/tree/9623c1f3d8c7f60c8b411010fa26377e6ca99ab9) | 9623c1f | 约 564 Star；从 465 个候选脚本挑选 21 个不同信号，不批量复制近似变体 | GPL-3.0-only |
+| [jasgin/backtrader-backtests](https://github.com/jasgin/backtrader-backtests/tree/773f8cc476184acce3fed9347720a65715ca29f0) | 773f8cc | ADX 过滤布林回归、随机指标配合支撑阻力 | MIT |
+| [codfish-zz/cn-trader](https://github.com/codfish-zz/cn-trader/tree/95e6604480750f33aaeda58fb16b08419964c69c) | 95e6604 | 针对国内股票的 ENE 轨道与量能新高结合 | Apache-2.0 |
+
+此外补充原第一批已固定版本的 Freqtrade 官方策略与 LEAN 算法。Jesse 指标默认值与 MA 类型参考 [jesse-ai/jesse 固定版本](https://github.com/jesse-ai/jesse/tree/f7c5c46a97def114abe6a34c371f998f3f3b9620)，不安装或运行其环境。Freqtrade technical 自有 CMF 与 Ichimoku 指标子集依据 GPL-3.0；其 vendored QTPyLib 部分依据 Apache-2.0，后者的 Keltner/VWAP 等公式保留原实现口径。
+
+版权与许可证：Jesse 示例 Copyright (c) 2020 jesse-ai，具体作者例如 Gabriel Weich、FengkieJ、Connor McDonald、matty5690；[MIT 全文](licenses/Jesse-MIT.txt)。Backtrader 社区示例 Copyright (c) 2020 Jason Gin，[MIT 全文](licenses/Jason-Gin-MIT.txt)。PyAlgoTrade Copyright 2011-2018 Gabriel Martin Becedillas Ruiz，[原版权与许可声明](licenses/PyAlgoTrade-Notice.txt)。Hikyuu 源码作者 fasiondog 及项目贡献者、quant-trading 原作者 je-suis-tm、cn-trader Copyright 2020-present BigFish；各 Apache-2.0 组件的全文见 [Apache-2.0](licenses/Apache-2.0.txt)。每条策略源码保留作者/来源及修改声明；原作者的完整署名和原始文件保留在固定版本链接中。社区 Freqtrade 策略归各原作者，保留源仓库 GPL-3.0 许可及原文件署名。
+
+重要差异：信号组件（如 Hikyuu）明确选择可运行指标实例及平台仓位，并非复制整个交易系统；部分外汇、加密货币策略改为单股票日线、收盘判断止损或现金约束。射击之星原脚本引用下一根 K 线及全样本均值，修正版改为下一根确认后才产生信号、仅使用已到达历史均值。含未来形态搜索、多标的、期权或专用撮合而未完成安全适配的条目仅展示来源和原因，不开放运行。
+
+第二批重建（先执行第一批两个生成器，再执行以下命令，各路径均为上面的固定提交）：
+
+```sh
+python tools/import_expanded_catalog.py /path/to/freqtrade-strategies /path/to/technical \
+  /path/to/davidzr-freqtrade-strategies /path/to/jesse-examples /path/to/jesse \
+  /path/to/PyAlgoTrade /path/to/quant-trading /path/to/jasgin-backtrader \
+  /path/to/cn-trader /path/to/hikyuu /path/to/Lean --workers 4
+```
+
+生成器保留第一批记录及 ID，第二批通过 expansion=2 标记并支持重建而不重复。标准数据验证仍在原隔离工作器执行。
