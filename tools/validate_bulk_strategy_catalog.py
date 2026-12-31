@@ -33,9 +33,13 @@ def validate_candidates(files, results, workers):
                 continue
             fingerprints.add(row["fingerprint"])
             rows[row["id"]] = row
+    from release_batch import runner_hash
+    from import_backtrader_catalog import DEFAULT
+
+    runtime = runner_hash()
     for row in rows.values():
         row["candidateDigest"] = hashlib.sha256(
-            json.dumps(row, sort_keys=True).encode()
+            json.dumps([runtime, DEFAULT, row], sort_keys=True).encode()
         ).hexdigest()
     existing = set()
     if results.exists():

@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import import_ampyfin
 import import_daily_systems as daily
 import import_fmz_signals
 import import_gekko_signals
@@ -71,12 +72,14 @@ if __name__ == "__main__":
     parser.add_argument("pts", type=Path)
     for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS):
         parser.add_argument(owner, type=Path)
+    parser.add_argument("ampyfin", type=Path)
     a = parser.parse_args()
     rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
     total = sum(
         audit(root, importer, rows)
         for root, importer in (
             (a.pine, import_pine_signals),
+            (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),
             (a.ta4j, import_ta4j_signals),
             (a.fmz, import_fmz_signals),

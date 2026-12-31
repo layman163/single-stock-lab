@@ -39,8 +39,24 @@ def check(site):
         frameworks, expected = ("Fary Huo", "maverick-mcp", "AI-Strategies-StockMarket"), 14
     if "--systems" in sys.argv:
         frameworks, expected = ("quant-100", "minibt"), 22
-    rows = [x for x in public["rows"] if x["origin"] == "oss" and x["tags"][0] in frameworks]
-    site.assertEqual(len(rows), expected)
+    from release_batch import selected
+
+    items = selected()
+    if items:
+        by_id = {r["uid"]: r for r in public["rows"] if r["origin"] == "oss"}
+        rows = [by_id["oss:" + item["id"]] for item in items]
+        for item, row in zip(items, rows, strict=True):
+            site.assertEqual(item["version"], row["hash"])
+            site.assertEqual(item["code"], row["codeHash"])
+        for start in range(0, len(rows), 6):
+            verify_job(site, worker, rows[start : start + 6])
+    else:
+        rows = [x for x in public["rows"] if x["origin"] == "oss" and x["tags"][0] in frameworks]
+        site.assertEqual(len(rows), expected)
+        verify_job(site, worker, rows)
+
+
+def verify_job(site, worker, rows):
     selection = [{"uid": x["uid"], "hash": x["hash"]} for x in rows]
     job = site.post({**CFG, "action": "start", "selection": selection})
     deadline = time.monotonic() + 600
@@ -60,7 +76,12 @@ def check(site):
         site.assertTrue(all(x["status"] == "ok" for x in detail["rows"]))
         site.assertEqual(detail["rows"][0]["metrics"]["prefix_audit"], "consistent")
         site.assertIsNone(detail["methodology"]["slippage"])
-        print(row["title"], detail["summaries"][0]["fills"], "fills", flush=True)
+        fills = detail["summaries"][0]["fills"]
+        print(row["title"], fills, "fills", flush=True)
+        if "--manifest" in sys.argv:
+            from release_batch import emit
+
+            emit(row["uid"][4:], version=row["hash"], cases=len(detail["rows"]), fills=fills)
 
 
 if __name__ == "__main__":

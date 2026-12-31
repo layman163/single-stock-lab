@@ -1,0 +1,158 @@
+"""Pinned release plans and original daily order streams, including negative tests."""
+
+import ast
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import release_batch as batch
+import verify_ampyfin as ampy
+from import_ampyfin import COMMIT, LICENSE, MIT, REPO, RULES, START
+from verify_causal_ports import digest, market
+
+
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = {
+            "entries": [
+                {
+                    "id": k,
+                    "entry": "Order" + k,
+                    "status": "validated",
+                    "params": {"period": 2},
+                    "code": "print(3)",
+                    "sourceSha256": "001",
+                }
+                for k in "abc"
+            ],
+            "verification": {"cash": 100},
+        }
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "manifest.json"
+        mock = patch.object(
+            batch.strategy_hub,
+            "originals",
+            return_value=({"oss:" + k: {"hash": "frozen" + k} for k in "abc"}, None),
+        )
+        mock.start()
+        self.addCleanup(mock.stop)
+        self.plan = batch.freeze(self.catalog, ["a", "b", "c"])
+        batch.save(self.path, self.plan)
+
+    def test_plan_rejects_drift(self):
+        self.assertEqual(batch.checked(self.path, self.catalog), self.plan)
+        for field, value in (
+            ("params", {}),
+            ("code", "edited"),
+            ("sourceSha256", "other"),
+            ("status", "excluded"),
+        ):
+            with (
+                self.subTest(field=field),
+                patch.dict(self.catalog["entries"][1], {field: value}),
+                self.assertRaises(ValueError),
+            ):
+                batch.checked(self.path, self.catalog)
+        with (
+            patch.object(batch, "runner_hash", return_value="changed"),
+            self.assertRaises(ValueError),
+        ):
+            batch.checked(self.path, self.catalog)
+        with patch.dict(self.catalog["verification"], {"cash": 110}), self.assertRaises(ValueError):
+            batch.checked(self.path, self.catalog)
+        self.plan["items"][0]["version"] = "stale"
+        batch.save(self.path, self.plan)
+        with self.assertRaises(ValueError):
+            batch.checked(self.path, self.catalog)
+
+    def test_no_omissions_or_double_counting(self):
+        for ids in ([], ["a", "a"]):
+            with self.assertRaises(ValueError):
+                batch.freeze(self.catalog, ids)
+        for ids in (["a", "b"], ["a", "b", "a"], ["a", "b", "z"]):
+            with self.assertRaises(ValueError):
+                batch.coverage("abc", [{"id": k} for k in ids])
+
+    def test_shards_and_benchmark_reuse(self):
+        def lane(task):
+            stage, items, _manifest = task
+            return {"stage": stage, "ok": True, "rows": [{"id": r["id"]} for r in items]}
+
+        with patch.object(batch, "lane", lane):
+            sample = {**self.plan, "items": self.plan["items"][:1]}
+            probe = batch.run(sample, {"ui": 1}, self.path)
+            result = batch.run(
+                self.plan, {"ui": 2, "hub": 2, "http": 1}, self.path, prior=probe["lanes"]
+            )
+            self.assertTrue(result["ok"])
+            for stage in ("ui", "hub", "http"):
+                ids = [v["id"] for r in result["lanes"] if r["stage"] == stage for v in r["rows"]]
+                self.assertEqual(sorted(ids), list("abc"))
+
+    def test_failed_lane_is_not_accepted(self):
+        with (
+            patch.object(
+                batch, "lane", return_value={"ok": False, "stage": "http", "error": "offline"}
+            ),
+            self.assertRaises(ValueError),
+        ):
+            batch.run(self.plan, {"http": 1}, self.path)
+        self.assertFalse(json.loads(self.path.read_bytes())["ok"])
+
+
+class AmpyTests(unittest.TestCase):
+    def test_pinned_provenance_and_all_original_orders(self):
+        rows = {
+            r["entry"][5:]: r
+            for r in batch.oss_catalog.load()["entries"]
+            if r["framework"] == "AmpyFin"
+        }
+        self.assertEqual(len(rows), 49)
+        self.assertEqual(set(rows), set(RULES))
+        self.assertEqual(len({r["fingerprint"] for r in rows.values()}), len(rows))
+        requests = {m: market(m, 768) for m in ampy.MODES}
+        for key, row in rows.items():
+            self.assertEqual(row["sourceUrl"], f"{REPO}/blob/{COMMIT}/" + row["path"])
+            self.assertEqual(row["sourceFiles"][LICENSE], MIT)
+            self.assertEqual(row["author"], "Yeon Lee")
+            self.assertEqual(row["license"], "MIT")
+            self.assertIn("Permission is hereby granted", row["code"])
+            self.assertIn("Copyright (c) 2024 Yeon Lee", row["code"])
+            names = {f.name for f in ast.parse(row["code"]).body if isinstance(f, ast.FunctionDef)}
+            self.assertEqual(
+                names,
+                {key + "_indicator", "simulate_strategy"} if key.isupper() else {key + "_strategy"},
+            )
+        for (key, mode), tape in ampy.orders().items():
+            with self.subTest(key=key, mode=mode):
+                self.assertFalse(any(tape[: START.get(key, 1) - 1]))
+                result = ampy.ledger(requests[mode], tape)
+                check = rows[key]["prefixChecks"][mode]
+                self.assertEqual(len(result["fills"]), check["fills"])
+                self.assertEqual(result["rejected"], check["rejected"])
+                self.assertEqual(
+                    digest([(f[0], f[1] > 0) for f in result["fills"]]), check["directions"]
+                )
+
+    def test_no_missing_or_extra_warmup(self):
+        data = {m: {"tape": [0] * 768, "errors": []} for m in ampy.MODES}
+        ampy.validate_upstream("rsi", data)
+        with self.assertRaises(ValueError):
+            ampy.validate_upstream("momentum", data)
+        data["trend"]["errors"] = [[5, "cannot convert float NaN to integer"]]
+        with self.assertRaises(ValueError):
+            ampy.validate_upstream("rsi", data)
+
+    def test_full_ledger_checks_quantity_and_equity(self):
+        expected = ampy.ledger(market("cycle", 5), [4, -2, 0, 0, 0])
+        changed = json.loads(json.dumps(expected))
+        changed["fills"][0][1] += 1
+        with self.assertRaises(ValueError):
+            ampy.compare(expected, changed)
+        with self.assertRaises(ValueError):
+            ampy.compare(expected, {**expected, "equity": [0] * 5})

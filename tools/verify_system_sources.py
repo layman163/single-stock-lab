@@ -130,6 +130,14 @@ def main(qroot, mroot, wheel, output):
     raw = wheel.read_bytes()
     if digest(raw) != "921947f1755cb1cac754729ca093452b92a1a04fa29bddbd457d7043db44ee7e":
         raise ValueError("wrong vector-ta wheel")
+    results = isolated(reference, data, raw)
+    for name in results["trend"]:
+        print(name, *[sum(bool(x) for x in stream[name]) for stream in results.values()])
+    output.write_text(tapes(results))
+
+
+def isolated(worker_function, data, raw=None):
+    """Offline audit only. Apply the Studio sandbox before processing upstream input."""
     import io
 
     with (
@@ -139,7 +147,7 @@ def main(qroot, mroot, wheel, output):
     ):
         worker = Path(tmp) / "worker.py"
         policy = (studio.HERE / "studio_worker.py").read_text().split("ALLOWED =")[0]
-        worker.write_text(policy + inspect.getsource(reference) + "\nreference()\n")
+        worker.write_text(policy + inspect.getsource(worker_function) + "\nreference()\n")
         cmd = [
             str(studio.BWRAP),
             "--unshare-user",
@@ -179,11 +187,12 @@ def main(qroot, mroot, wheel, output):
         for name in studio.PACKAGES:
             if (studio.LIBS / name).exists():
                 mount(studio.LIBS / name, "/deps/" + name)
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            for name in ("__init__.py", "vector_ta.cpython-312-x86_64-linux-gnu.so"):
-                path = Path(tmp) / name
-                path.write_bytes(archive.read("vector_ta/" + name))
-                mount(path, "/deps/vector_ta/" + name)
+        if raw is not None:
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                for name in ("__init__.py", "vector_ta.cpython-312-x86_64-linux-gnu.so"):
+                    path = Path(tmp) / name
+                    path.write_bytes(archive.read("vector_ta/" + name))
+                    mount(path, "/deps/vector_ta/" + name)
         cmd.extend(["--remount-ro", "/", "/py/bin/python3", "-I", "-B", "-S", "/worker.py"])
         proc = subprocess.run(
             cmd,
@@ -204,9 +213,7 @@ def main(qroot, mroot, wheel, output):
             raise ValueError(messages)
         out.seek(0)
         results = json.load(out)
-        for name in results["trend"]:
-            print(name, *[sum(bool(x) for x in stream[name]) for stream in results.values()])
-        output.write_text(tapes(results))
+        return results
 
 
 def tapes(results):

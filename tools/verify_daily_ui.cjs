@@ -6,9 +6,10 @@ const s = spawn(
   process.env.PYTHON || "python",
   [
     "-c",
-    'import server,tempfile\nwith tempfile.TemporaryDirectory() as d, server.ThreadingHTTPServer(("127.0.0.1",0),server.Handler) as h:\n h.hub_root=d; print(h.server_port,flush=True); h.serve_forever()',
+    'import server,tempfile,sys\nif len(sys.argv)>1:\n from release_batch import checked\n checked(sys.argv[1])\nwith tempfile.TemporaryDirectory() as d, server.ThreadingHTTPServer(("127.0.0.1",0),server.Handler) as h:\n h.hub_root=d; print(h.server_port,flush=True); h.serve_forever()',
+    ...(process.argv.includes("--manifest") ? [process.argv[process.argv.indexOf("--manifest") + 1]] : []),
   ],
-  { env: { ...process.env, PYTHONPATH: "tools/web" } },
+  { env: { ...process.env, PYTHONPATH: ["tools/web", "tools"].join(require("node:path").delimiter) } },
 );
 s.stderr.pipe(process.stderr);
 let started = false;
@@ -43,6 +44,8 @@ s.stdout.once("data", async (port) => {
     const scale = process.argv.includes("--scale");
     const users = process.argv.includes("--users");
     const systems = process.argv.includes("--systems");
+    const arg = process.argv.indexOf("--manifest");
+    const manifest = arg < 0 ? null : JSON.parse(require("node:fs").readFileSync(process.argv[arg + 1], "utf8"));
     const frameworks = systems
       ? ["quant-100", "minibt"]
       : users
@@ -52,13 +55,22 @@ s.stdout.once("data", async (port) => {
           : research
             ? ["ai_quant_trade", "py-trade-signal"]
             : ["Gekko", "quantstrat"];
-    const selected = data.entries.filter((r) =>
-      frameworks.includes(r.framework),
-    );
-    assert.equal(
-      selected.length,
-      systems ? 22 : scale ? 4 : users || research ? 14 : 9,
-    );
+    let selected;
+    if (manifest) {
+      assert.deepEqual(data.verification, manifest.verification);
+      const ids = new Set(manifest.items.map((x) => x.id));
+      assert(ids.size && ids.size === manifest.items.length);
+      selected = manifest.items.map((x) => {
+        const r = data.entries.find((v) => v.id === x.id);
+        assert.equal(r.entry, x.entry);
+        assert.deepEqual(r.params, x.params);
+        assert.equal(require("node:crypto").createHash("sha256").update(r.code).digest("hex"), x.code);
+        return r;
+      });
+    } else {
+      selected = data.entries.filter((r) => frameworks.includes(r.framework));
+      assert.equal(selected.length, systems ? 22 : scale ? 4 : users || research ? 14 : 9);
+    }
     for (const r of selected) {
       await p.fill("#search", r.entry);
       const anchor = p.locator('#cards a[href*="' + r.id + '"]');
@@ -77,7 +89,7 @@ s.stdout.once("data", async (port) => {
         const initial = await q.inputValue("#cash");
         const standard = String(data.verification.cash);
         const budgets =
-          systems || users || scale || research
+          manifest || systems || users || scale || research
             ? new Set([initial, standard])
             : [standard];
         for (const budget of budgets) {
@@ -93,6 +105,7 @@ s.stdout.once("data", async (port) => {
           const result = await response.json();
           const sent = response.request().postDataJSON();
           assert.equal(sent.entry, r.entry);
+          if (manifest) assert.deepEqual(sent.params, r.params);
           assert.equal(sent.code.trim(), r.code.trim());
           for (const [k, v] of Object.entries({
             ...data.verification,
@@ -105,6 +118,7 @@ s.stdout.once("data", async (port) => {
           assert.equal(result.rejected, r.rejected);
           assert.equal(result.fills.length, r.fills);
         }
+        if (manifest) console.log("PASS " + JSON.stringify({id:r.id,budgets:[...budgets],fills:r.fills,rejected:r.rejected}));
       } finally {
         await q.close();
       }

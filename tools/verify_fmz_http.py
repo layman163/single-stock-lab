@@ -68,9 +68,16 @@ def check(conn, host):
             raise ValueError("Unexpected user rule set")
     if "--systems" in sys.argv:
         field = "id"
-        selected = {r[field] for r in catalog["entries"] if r["framework"] in ("quant-100", "minibt")}
+        selected = {
+            r[field] for r in catalog["entries"] if r["framework"] in ("quant-100", "minibt")
+        }
         if len(selected) != 22:
             raise ValueError("Unexpected daily system set")
+    if "--manifest" in sys.argv:
+        from release_batch import selected as load_selection
+
+        field = "id"
+        selected = {x["id"] for x in load_selection(catalog)}
     remaining = selected.copy()
     for row in catalog["entries"]:
         path = row[field]
@@ -101,6 +108,10 @@ def check(conn, host):
         measured = (len(result["rows"]), len(result["fills"]), result["rejected"])
         if measured != (row["bars"], row["fills"], row["rejected"]):
             raise ValueError("Unexpected run for " + row["entry"])
+        if "--manifest" in sys.argv:
+            from release_batch import emit
+
+            emit(row["id"], bars=measured[0], fills=measured[1], rejected=measured[2])
         print(
             row["entry"],
             response.status,

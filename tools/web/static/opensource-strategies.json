@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 428,
-    "validated": 326,
-    "noTrades": 50,
+    "total": 477,
+    "validated": 372,
+    "noTrades": 53,
     "excluded": 52
   },
   "verification": {
@@ -3762,6 +3762,12 @@
       "commit": "fa765e1c89568f8dba9747487265f73bd2c75dce",
       "license": "Apache-2.0",
       "scope": "owen9527 and minibt contributors · reviewed daily signals, single-stream adaptations"
+    },
+    {
+      "repository": "https://github.com/yeonholee50/ampyfin",
+      "commit": "6c324e9ae386ea59bd230ff813cc68661c95dc40",
+      "license": "MIT",
+      "scope": "Yeon Lee · reviewed daily sizing and trading functions, no launcher or ensemble"
     }
   ],
   "chunks": [
@@ -3856,6 +3862,10 @@
     {
       "file": "opensource-strategies-023.json",
       "sha256": "76edeefa7dfd59ba2fdfca644861be54c3d725ecde195d4d12be00e10c2e539d"
+    },
+    {
+      "file": "opensource-strategies-024.json",
+      "sha256": "dbbc9bfdbf475ef7e8504acfd8cdce55890c554e7439ab5b2825616cc8db5ef4"
     }
   ]
 }
