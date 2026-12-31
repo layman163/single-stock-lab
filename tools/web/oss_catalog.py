@@ -10,8 +10,10 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parent / "static"
 MANIFEST = "opensource-strategies.json"
 CHUNK = re.compile(r"opensource-strategies-[0-9]{3}\.json")
-MAX_SHARDS = 32
+MAX_SHARDS = 128
 MAX_BYTES = 1_000_000
+# More small releases, same aggregate budget as the first 32 shards.
+MAX_SHARD_BYTES = 32 * MAX_BYTES
 
 
 def _read(root, name):
@@ -77,6 +79,7 @@ def load(root=STATIC):
     if not isinstance(chunks, list) or len(chunks) > MAX_SHARDS:
         raise ValueError("Invalid open-source catalog shard list")
     seen_names = set()
+    shard_bytes = 0
     for shard in chunks:
         if not isinstance(shard, dict) or set(shard) != {"file", "sha256"}:
             raise ValueError("Invalid open-source catalog shard")
@@ -85,6 +88,9 @@ def load(root=STATIC):
             raise ValueError("Invalid open-source catalog shard name")
         seen_names.add(name)
         raw, data = _read(root, name)
+        shard_bytes += len(raw)
+        if shard_bytes > MAX_SHARD_BYTES:
+            raise ValueError("Catalog shard byte budget exceeded")
         if not isinstance(sha, str) or hashlib.sha256(raw).hexdigest() != sha:
             raise ValueError("Open-source catalog shard digest mismatch")
         entries.extend(data["entries"])

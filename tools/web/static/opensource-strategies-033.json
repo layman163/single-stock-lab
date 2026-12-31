@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "c9e7df08ca66bdab",
+      "title": "StockForge · 跳月动量",
+      "entry": "StockForge_momentum_12_1",
+      "path": "strategies/registry.py",
+      "sourceUrl": "https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py",
+      "framework": "StockForge",
+      "license": "MIT",
+      "note": "21日前收盘高于252日前收盘时持有。 原版日线目标权重，每日收盘权益折整股，次日开盘按平台费率成交，满仓可能拒单，次日重新计算，不复现原收益。 合成回测中出现 27 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "localghosters",
+      "sourceSha256": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267",
+      "sourceFiles": {
+        "LICENSE": "0ea4c1ffa2c24f18fcdc041d3754896521a2adc9ee7906ac9ae79c75a54da621",
+        "config.py": "b219ecf78e45a93da788a3e0afebda8a9ff889d465182b9f0f6754763370ed6c",
+        "backtesting/engine.py": "3853c0462b7cf8ec8baa3b67af216299c2f241ec79357e98a73c4c6ec30beab4",
+        "strategies/indicators.py": "5b3bf2e4b2c93c220a99e01dc19134e97372da553744337c3d65cca798e31b92",
+        "strategies/regime.py": "52b04dc70d17b28e2fd9cc79e9d402922aed454d96e24f9ebd68e16fc7da8d97",
+        "strategies/trend_breakout.py": "b17c9f38b4d4062be0ea91d8e4bbca23e505d95780a61fd2a3e719862f4252ba",
+        "strategies/mean_reversion.py": "3cc3e58f1a446b6f7540e5e02880da7a4d1961d2e3201119fa42057bf248b45e",
+        "strategies/momentum.py": "b68e1d3ce94ea8dedffb14e5f12ec9b06d3f1dcb8c7eea5dfc2815fb0ffd118b",
+        "strategies/trend_filter.py": "4ca94b7ac82d56b1a5ac5240e28db4195034a99d54cd719ae76f83320d5350f0",
+        "strategies/sma_crossover.py": "d2336e2da8387d7b121f92d4636334957d69e74361eb892033de96e20b659b67",
+        "strategies/selector.py": "aadb4dc908339c70ec45aebbc7b1dc0c9cfdc0b8c1ccff6d7f940f734429d850",
+        "strategies/registry.py": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267"
+      },
+      "fingerprint": "072766242022251d04f493b6a218892db7750fd3256062b86feb90c26a7cb8ca",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py\n# Modified for StockLab: momentum_12_1, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 localghosters\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        return int(i>=252 and C[-22]/C[-253]-1>0)\n\nclass StockForge_momentum_12_1(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=int(self.broker.getvalue()*w/c)-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 20,
+      "rejected": 27,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "0fcfa9d65198e764694645d83b1d6164460725dbad8c5f8516e6c649ee39b457",
+          "directions": "798b0dc967b9f3e93f0c38351d25546136dcac79e7cf36f3bb44daf0a0161a0c"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 9,
+          "sha256": "695f398845ab70ef817d528225020506fded676a1623e48d9e6a9aa3a9a32d57",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 28,
+          "sha256": "4443d2ce93e275c21ca4395b637974d952ef2fe3e1fc5dafa4a5b19f4a4752a6",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "2c64eaae8dfd82a9",
+      "title": "StockForge · 三周期投票与波动预算",
+      "entry": "StockForge_trend_filter_vol10",
+      "path": "strategies/registry.py",
+      "sourceUrl": "https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py",
+      "framework": "StockForge",
+      "license": "MIT",
+      "note": "收盘超过50、100、200日均线各占三分之一，再按60日波动率限制年化风险至10%。 原版日线目标权重，每日收盘权益折整股，次日开盘按平台费率成交，满仓可能拒单，次日重新计算，不复现原收益。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "localghosters",
+      "sourceSha256": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267",
+      "sourceFiles": {
+        "LICENSE": "0ea4c1ffa2c24f18fcdc041d3754896521a2adc9ee7906ac9ae79c75a54da621",
+        "config.py": "b219ecf78e45a93da788a3e0afebda8a9ff889d465182b9f0f6754763370ed6c",
+        "backtesting/engine.py": "3853c0462b7cf8ec8baa3b67af216299c2f241ec79357e98a73c4c6ec30beab4",
+        "strategies/indicators.py": "5b3bf2e4b2c93c220a99e01dc19134e97372da553744337c3d65cca798e31b92",
+        "strategies/regime.py": "52b04dc70d17b28e2fd9cc79e9d402922aed454d96e24f9ebd68e16fc7da8d97",
+        "strategies/trend_breakout.py": "b17c9f38b4d4062be0ea91d8e4bbca23e505d95780a61fd2a3e719862f4252ba",
+        "strategies/mean_reversion.py": "3cc3e58f1a446b6f7540e5e02880da7a4d1961d2e3201119fa42057bf248b45e",
+        "strategies/momentum.py": "b68e1d3ce94ea8dedffb14e5f12ec9b06d3f1dcb8c7eea5dfc2815fb0ffd118b",
+        "strategies/trend_filter.py": "4ca94b7ac82d56b1a5ac5240e28db4195034a99d54cd719ae76f83320d5350f0",
+        "strategies/sma_crossover.py": "d2336e2da8387d7b121f92d4636334957d69e74361eb892033de96e20b659b67",
+        "strategies/selector.py": "aadb4dc908339c70ec45aebbc7b1dc0c9cfdc0b8c1ccff6d7f940f734429d850",
+        "strategies/registry.py": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267"
+      },
+      "fingerprint": "53fc93fc81b226fe3d548961e462db008d9a5b2fde3795830f591d1e774c9885",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py\n# Modified for StockLab: trend_filter_vol10, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 localghosters\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if i:\n            s.vols.append(c/C[-2]-1)\n        if i>=60:\n            data=s.vols[-60:]\n            mean=sum(data)/60\n            vol=(sum((x-mean)**2 for x in data)/(60-1))**0.5\n            s.slow.append(vol)\n\n        if i<60:\n            return 0\n        votes=sum(1 for n in (50,100,200) if i>=n-1 and c>sum(C[-n:])/n)/3\n        return votes*(min(1,0.1/(vol*252**0.5)) if vol else 1)\n\n\nclass StockForge_trend_filter_vol10(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=int(self.broker.getvalue()*w/c)-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 569,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 331,
+          "rejected": 0,
+          "sha256": "35bda5bbc16efcfe392b4495674d15d4c5cc4ba473792bd2aca55a0063a11ecc",
+          "directions": "c76cad73493c0db53b76e68842b4654ff7fecdacced2ee95f5ee39794259ac42"
+        },
+        "cycle": {
+          "fills": 318,
+          "rejected": 0,
+          "sha256": "f1183c62f650edb6fcc7591a624dcca797a0dff4d9f8deab01c1655708fa3d1e",
+          "directions": "1867b92b9684e17d3442408362e6a00a754ff0981c4310c5e9b6737d65675c0f"
+        },
+        "shock": {
+          "fills": 321,
+          "rejected": 0,
+          "sha256": "de50a90d609310d87c2296b6469b996b06487e54a51145a3d2e78522749b2dbf",
+          "directions": "04c0451c2dd43b1c14caeea587ad39fedf22f780b8d05dffe39fc45ba8e65005"
+        }
+      }
+    },
+    {
+      "id": "78f2485d4284e93a",
+      "title": "StockForge · 五项确认均线",
+      "entry": "StockForge_sma_crossover_filtered",
+      "path": "strategies/registry.py",
+      "sourceUrl": "https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py",
+      "framework": "StockForge",
+      "license": "MIT",
+      "note": "20日均线高于50日且通过ADX、ATR间距、RSI、MACD与成交量确认入场，均线反向离场。 原版日线目标权重，每日收盘权益折整股，次日开盘按平台费率成交，满仓可能拒单，次日重新计算，不复现原收益。 合成回测中出现 156 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "localghosters",
+      "sourceSha256": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267",
+      "sourceFiles": {
+        "LICENSE": "0ea4c1ffa2c24f18fcdc041d3754896521a2adc9ee7906ac9ae79c75a54da621",
+        "config.py": "b219ecf78e45a93da788a3e0afebda8a9ff889d465182b9f0f6754763370ed6c",
+        "backtesting/engine.py": "3853c0462b7cf8ec8baa3b67af216299c2f241ec79357e98a73c4c6ec30beab4",
+        "strategies/indicators.py": "5b3bf2e4b2c93c220a99e01dc19134e97372da553744337c3d65cca798e31b92",
+        "strategies/regime.py": "52b04dc70d17b28e2fd9cc79e9d402922aed454d96e24f9ebd68e16fc7da8d97",
+        "strategies/trend_breakout.py": "b17c9f38b4d4062be0ea91d8e4bbca23e505d95780a61fd2a3e719862f4252ba",
+        "strategies/mean_reversion.py": "3cc3e58f1a446b6f7540e5e02880da7a4d1961d2e3201119fa42057bf248b45e",
+        "strategies/momentum.py": "b68e1d3ce94ea8dedffb14e5f12ec9b06d3f1dcb8c7eea5dfc2815fb0ffd118b",
+        "strategies/trend_filter.py": "4ca94b7ac82d56b1a5ac5240e28db4195034a99d54cd719ae76f83320d5350f0",
+        "strategies/sma_crossover.py": "d2336e2da8387d7b121f92d4636334957d69e74361eb892033de96e20b659b67",
+        "strategies/selector.py": "aadb4dc908339c70ec45aebbc7b1dc0c9cfdc0b8c1ccff6d7f940f734429d850",
+        "strategies/registry.py": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267"
+      },
+      "fingerprint": "e9d67418fbd4b8b92231a128b0c9db5098091fab77c3076dcc6f0e2b2326cd45",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py\n# Modified for StockLab: sma_crossover_filtered, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 localghosters\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.atr=h-l\n            s.plus=s.minus=s.gain=s.loss=0\n            s.adx=float('nan')\n        else:\n            a=h-H[-2]\n            b=L[-2]-l\n            delta=c-C[-2]\n            s.plus=(13*s.plus+(a if a>b and a>0 else 0))/14\n            s.minus=(13*s.minus+(b if b>a and b>0 else 0))/14\n            s.atr=(13*s.atr+max(h-l,abs(h-C[-2]),abs(l-C[-2])))/14\n            if s.plus+s.minus:\n                dx=100*abs(s.plus-s.minus)/(s.plus+s.minus)\n                s.adx=dx if s.adx!=s.adx else (13*s.adx+dx)/14\n            n=1 if i==1 else 14\n            s.gain=((n-1)*s.gain+max(delta,0))/n\n            s.loss=((n-1)*s.loss+max(-delta,0))/n\n        rsi=100*s.gain/(s.loss+s.gain) if s.loss+s.gain else float('nan')\n\n        s.vols.append(v)\n        if not i:\n            s.fast=s.long=c\n            s.line=0\n        s.fast+=(c-s.fast)*2/13\n        s.long+=(c-s.long)*2/27\n        macd=s.fast-s.long\n        s.line+=(macd-s.line)/5\n        if i>=49:\n            diff=sum(C[-20:])/20-sum(C[-50:])/50\n            if diff<0:\n                s.active=False\n            elif diff>0 and s.adx>=20 and diff>=0.5*s.atr and rsi>50 and macd>s.line and v>=sum(s.vols[-20:])/20:\n                s.active=True\n        return int(s.active)\n\n\nclass StockForge_sma_crossover_filtered(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=int(self.broker.getvalue()*w/c)-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 15,
+      "rejected": 156,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 40,
+          "sha256": "a867669081ab0e17d7553beb368eef82781d67a0e123a2e45a1ee291df242c5f",
+          "directions": "673d3b6b52d501ace75dafed3d698f9b87b274864e69662ec073b2de6541e9e9"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 50,
+          "sha256": "a9fcd809d71a2633ce45e76201d00cac83062c37b4cc624b083c9d1c257682ff",
+          "directions": "3b847ebb059840070225751a1c8d917929a4f04d845e7935104bdb4c611d6dec"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 50,
+          "sha256": "49b3343430c05fec2c006a718ee3f676c8c18a463c4ed6b91e3a32ba5f8eb652",
+          "directions": "ef6a032766338ac2bbf7949b9c9f475d52cb6fd1c01f10086fec094ab519c90c"
+        }
+      }
+    },
+    {
+      "id": "4c182bd3319e52b7",
+      "title": "StockForge · 趋势与区间切换",
+      "entry": "StockForge_regime_long",
+      "path": "strategies/registry.py",
+      "sourceUrl": "https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py",
+      "framework": "StockForge",
+      "license": "MIT",
+      "note": "持续维护20/10日通道及RSI2反转状态。ADX择路，波动排名前20%或中性期空仓。 原版日线目标权重，每日收盘权益折整股，次日开盘按平台费率成交，满仓可能拒单，次日重新计算，不复现原收益。 合成回测中出现 168 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "localghosters",
+      "sourceSha256": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267",
+      "sourceFiles": {
+        "LICENSE": "0ea4c1ffa2c24f18fcdc041d3754896521a2adc9ee7906ac9ae79c75a54da621",
+        "config.py": "b219ecf78e45a93da788a3e0afebda8a9ff889d465182b9f0f6754763370ed6c",
+        "backtesting/engine.py": "3853c0462b7cf8ec8baa3b67af216299c2f241ec79357e98a73c4c6ec30beab4",
+        "strategies/indicators.py": "5b3bf2e4b2c93c220a99e01dc19134e97372da553744337c3d65cca798e31b92",
+        "strategies/regime.py": "52b04dc70d17b28e2fd9cc79e9d402922aed454d96e24f9ebd68e16fc7da8d97",
+        "strategies/trend_breakout.py": "b17c9f38b4d4062be0ea91d8e4bbca23e505d95780a61fd2a3e719862f4252ba",
+        "strategies/mean_reversion.py": "3cc3e58f1a446b6f7540e5e02880da7a4d1961d2e3201119fa42057bf248b45e",
+        "strategies/momentum.py": "b68e1d3ce94ea8dedffb14e5f12ec9b06d3f1dcb8c7eea5dfc2815fb0ffd118b",
+        "strategies/trend_filter.py": "4ca94b7ac82d56b1a5ac5240e28db4195034a99d54cd719ae76f83320d5350f0",
+        "strategies/sma_crossover.py": "d2336e2da8387d7b121f92d4636334957d69e74361eb892033de96e20b659b67",
+        "strategies/selector.py": "aadb4dc908339c70ec45aebbc7b1dc0c9cfdc0b8c1ccff6d7f940f734429d850",
+        "strategies/registry.py": "a282085fda510c4bcd4d12b01517ae49d4dfc5a55a3f4c10050244eceb46a267"
+      },
+      "fingerprint": "f35c18bd05ba40c5d4e6881bf2567194aa63f665a18b57506d77862f56ac2381",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/localghosters/StockForge/blob/4a534c0d00f61c04b41af397ebd878810d097f2a/strategies/registry.py\n# Modified for StockLab: regime_long, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 localghosters\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n\n        if not i:\n            s.atr=h-l\n            s.plus=s.minus=s.gain=s.loss=0\n            s.adx=float('nan')\n        else:\n            a=h-H[-2]\n            b=L[-2]-l\n            delta=c-C[-2]\n            s.plus=(13*s.plus+(a if a>b and a>0 else 0))/14\n            s.minus=(13*s.minus+(b if b>a and b>0 else 0))/14\n            s.atr=(13*s.atr+max(h-l,abs(h-C[-2]),abs(l-C[-2])))/14\n            if s.plus+s.minus:\n                dx=100*abs(s.plus-s.minus)/(s.plus+s.minus)\n                s.adx=dx if s.adx!=s.adx else (13*s.adx+dx)/14\n            n=1 if i==1 else 2\n            s.gain=((n-1)*s.gain+max(delta,0))/n\n            s.loss=((n-1)*s.loss+max(-delta,0))/n\n        rsi=100*s.gain/(s.loss+s.gain) if s.loss+s.gain else float('nan')\n\n        if i:\n            s.vols.append(c/C[-2]-1)\n        if i>=20:\n            data=s.vols[-20:]\n            mean=sum(data)/20\n            vol=(sum((x-mean)**2 for x in data)/(20-1))**0.5\n            s.slow.append(vol)\n\n        s.up=not (i>=10 and c<min(L[-11:-1])) if s.up else i>=20 and c>max(H[-21:-1])\n        s.down=not (i>=4 and c>sum(C[-5:])/5) if s.down else rsi<10\n        if len(s.slow)<252:\n            return 0\n        window=s.slow[-252:]\n        rank=(sum(x<vol for x in window)+(1+sum(x==vol for x in window))/2)/252\n        return int(rank<0.8 and ((s.adx>=25 and s.up) or (s.adx<=20 and s.down)))\n\n\nclass StockForge_regime_long(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(None,self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        delta=int(self.broker.getvalue()*w/c)-self.position.size\n        if delta>0:\n            self.buy(size=delta)\n        elif delta<0:\n            self.sell(size=-delta)\n",
+      "fills": 31,
+      "rejected": 168,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 68,
+          "sha256": "660de1d4c7e2ecbda1425869e7644c7c09881b80f3a824cfd6efd2e31bcbde85",
+          "directions": "8a3d9ccff81168de5e9071cc1862728dc40008ad660f599bbf6baab20ce86abc"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 42,
+          "sha256": "729750b3bedaf7608a68cd123eb4260b1da13efc59bebf4781e83fb9bc9d587e",
+          "directions": "1ad00b82d2389274d0ddee77a2c52dff6fcc687c279cc8091e55e9adb710d6cc"
+        },
+        "shock": {
+          "fills": 9,
+          "rejected": 125,
+          "sha256": "28fba9ff313cde5b355b9a4cc31383fd18dc76d26d2559c739b73534becdf7e4",
+          "directions": "deea178b33e4787b310cde6851da8815204b31eb5495b787045b943051c9d8aa"
+        }
+      }
+    }
+  ]
+}

@@ -164,12 +164,16 @@ def publish(results, root, workers, proof_dir=None):
         ).encode()
 
     block = []
+    shard_bytes = sum((root / item["file"]).stat().st_size for item in chunks)
 
     def write_block(entries):
-        nonlocal next_index
+        nonlocal next_index, shard_bytes
         if len(chunks) >= oss_catalog.MAX_SHARDS:
             raise ValueError("Shard limit reached")
         raw = serialize(entries)
+        shard_bytes += len(raw)
+        if shard_bytes > oss_catalog.MAX_SHARD_BYTES:
+            raise ValueError("Catalog shard byte budget exceeded")
         if len(raw) > oss_catalog.MAX_BYTES:
             raise ValueError("Oversized shard")
         name = f"opensource-strategies-{next_index:03d}.json"

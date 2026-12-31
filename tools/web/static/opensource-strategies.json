@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 559,
-    "validated": 441,
+    "total": 563,
+    "validated": 445,
     "noTrades": 66,
     "excluded": 52
   },
@@ -3888,6 +3888,12 @@
       "commit": "decf24cc717288eade686f13155ba4bcb54b8976",
       "license": "MIT",
       "scope": "samLeung24 · daily pandas target weights"
+    },
+    {
+      "repository": "https://github.com/localghosters/StockForge",
+      "commit": "4a534c0d00f61c04b41af397ebd878810d097f2a",
+      "license": "MIT",
+      "scope": "localghosters · daily pandas target weights"
     }
   ],
   "chunks": [
@@ -4018,6 +4024,10 @@
     {
       "file": "opensource-strategies-032.json",
       "sha256": "b612fcb0d9b44b20ae037d0caf10d04e07298c1240cb36f657ecb71462243ab0"
+    },
+    {
+      "file": "opensource-strategies-033.json",
+      "sha256": "a66af9bb04def7204d8777aa2fbf66a1b7cd6f7fd9ff37205c53909d942a6cce"
     }
   ]
 }
