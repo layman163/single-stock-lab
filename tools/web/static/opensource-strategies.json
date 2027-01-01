@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 981,
-    "validated": 819,
-    "noTrades": 110,
+    "total": 1005,
+    "validated": 841,
+    "noTrades": 112,
     "excluded": 52
   },
   "verification": {
@@ -4194,6 +4194,12 @@
       "commit": "684a59c3ff937d2208959decdf0d21c3355a4d64",
       "license": "MIT",
       "scope": "Swing Agent authors · offline daily targets"
+    },
+    {
+      "repository": "https://github.com/Viprasol-Tech/backtesting-python",
+      "commit": "4f62d22c64978929913def8df14fb6208713358d",
+      "license": "MIT",
+      "scope": "Viprasol Tech Private Limited · bundled full-weight daily targets"
     }
   ],
   "chunks": [
@@ -4488,6 +4494,10 @@
     {
       "file": "opensource-strategies-073.json",
       "sha256": "234724330082983f03269c9090e6edf72e0e6b829dba84b6d56f4b325763fa63"
+    },
+    {
+      "file": "opensource-strategies-074.json",
+      "sha256": "48fa272120ff58f636c6d60d4784db0676e68b1f0e48417ebf2cc39e5951d5e2"
     }
   ]
 }

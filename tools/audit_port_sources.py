@@ -42,7 +42,7 @@ import import_daily60 as daily60
 import import_daily61 as daily61
 import import_daily62 as daily62
 import import_daily63 as daily63
-import import_daily64 as daily64
+import import_daily65 as daily65
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -134,6 +134,7 @@ if __name__ == "__main__":
     for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily34.PROJECTS, *daily35.PROJECTS, daily36.OWNER, *daily37.PROJECTS, *daily38.PROJECTS, daily39.X, daily42.Q, daily43.OWNER, daily44.OWNER, daily45.OWNER):
         parser.add_argument(owner, type=Path)
     parser.add_argument("ampyfin", type=Path)
+    parser.add_argument("viprasol", type=Path)
     a = parser.parse_args()
     rows = [r for r in oss_catalog.load()["entries"] if "sourceSha256" in r]
     total = sum(
@@ -158,7 +159,7 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily37.importer(owner)) for owner in daily37.PROJECTS),
             *((getattr(a, owner), daily38.importer(owner)) for owner in daily38.PROJECTS if owner != daily38.R),
             *((getattr(a, owner), daily39.importer(owner)) for owner in daily39.PROJECTS if owner != daily39.X),
-            *((getattr(a, owner), (daily64 if owner == daily64.X else daily42).importer(owner)) for owner in daily42.PROJECTS),
+            *((getattr(a, owner), (daily65 if owner == daily65.X else daily42).importer(owner)) for owner in daily42.PROJECTS),
             *((getattr(a, owner), daily43.importer(owner)) for owner in daily43.PROJECTS),
             *((getattr(a, owner), daily63.importer(owner)) for owner in daily44.PROJECTS),
             (getattr(a, daily47.OWNER), daily47.importer(daily47.OWNER)),
@@ -186,6 +187,7 @@ if __name__ == "__main__":
             (a.ludoon, daily63.importer(daily47.Q)),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
+            (a.viprasol, daily65.importer(daily65.V)),
             (a.vnpy, import_vnpy_signals),
             (a.ta4j, import_ta4j_signals),
             (a.fmz, import_fmz_signals),
