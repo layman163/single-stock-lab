@@ -10,6 +10,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import oss_catalog
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from near_duplicates import identity
+
 
 class ShardedCatalogTests(unittest.TestCase):
     def setup_files(self, root, rows, chunk_rows=None):
@@ -89,7 +92,9 @@ class ShardedCatalogTests(unittest.TestCase):
     def test_second_round_evidence(self):
         rows = [row for row in oss_catalog.load()["entries"] if "sourceSha256" in row]
         self.assertGreaterEqual(len(rows), 14)
-        directions = set()
+        # Different upstream records can generate identical direction traces.
+        ids = set()
+        origins = {}
         for row in rows:
             self.assertRegex(row["sourceSha256"], r"^[0-9a-f]{64}$")
             self.assertIn(row["status"], {"validated", "no_trades"})
@@ -99,9 +104,13 @@ class ShardedCatalogTests(unittest.TestCase):
             for t in traces.values():
                 for key in ("directions", "sha256"):
                     self.assertRegex(t[key], r"^[0-9a-f]{64}$")
-            path = tuple(traces[m]["directions"] for m in ("trend", "cycle", "shock"))
-            self.assertNotIn(path, directions)
-            directions.add(path)
+            self.assertNotIn(row["id"], ids)
+            ids.add(row["id"])
+            key = identity(row)
+            if key in origins:
+                # Round 48 uses two published rule selectors in one dispatcher.
+                self.assertEqual({origins[key], row["entry"]}, {"BLLResearch_BFMA", "BLLResearch_BTRB"})
+            origins[key] = row["entry"]
             if row["framework"] == "Pine":
                 self.assertIn("Mozilla Public License 2.0", row["code"])
                 self.assertIn("©", row["code"])
