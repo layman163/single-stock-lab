@@ -1,0 +1,888 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "ae76af0e0006339a",
+      "title": "TradeBotDaily · 均线上方动量差",
+      "entry": "TradeBotDaily_AdaptiveTrendStrategy",
+      "path": "strategy/ai/adaptive.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/adaptive.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第6–106行。站上趋势均线且MACD主线高于信号线买，跌破均线平。1万、10万演示及趋势、周期、冲击的成交/拒单分别为16/0、16/0、13/0、37/0、35/0。两档演示最低权益约9724、97238，三组10万探针最低约58012。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "AdaptiveTrendStrategy",
+      "sourceLines": [
+        6,
+        106
+      ],
+      "sourceSha256": "9b329507ffa568ec46cf6511b66aa83c7d204a321b2406aae91854b5b1bd1409",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/adaptive.py": "9b329507ffa568ec46cf6511b66aa83c7d204a321b2406aae91854b5b1bd1409"
+      },
+      "fingerprint": "8f2fcfc66377f931f22b6ff78ff4e7fbd3238e11dfdf0d3fbf290a57c553894e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/adaptive.py#L6-L106\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_AdaptiveTrendStrategy(bt.Strategy):\n    NAME = 'AdaptiveTrend'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('sma_trend_period', 60), ('macd_fast', 12), ('macd_slow', 26), ('macd_signal', 9), ('atr_period', 14))\n\n    def stra_initial(self):\n        self.sma_trend = {d: bt.indicators.SimpleMovingAverage(d.close, period=self.p.sma_trend_period) for d in self.datas}\n        self.macd = {d: bt.indicators.MACD(d.close, period_me1=self.p.macd_fast, period_me2=self.p.macd_slow, period_signal=self.p.macd_signal) for d in self.datas}\n        self.atr = {d: bt.indicators.ATR(d, period=self.p.atr_period) for d in self.datas}\n\n    def stra_buy_in(self, data):\n        if len(data) < self.p.sma_trend_period + self.p.macd_slow:\n            return False\n        if data.close[0] <= self.sma_trend[data][0]:\n            return False\n        macd = self.macd[data].macd\n        sig = self.macd[data].signal\n        return macd[0] > sig[0]\n\n    def stra_sell_out(self, data):\n        if len(data) < self.p.sma_trend_period:\n            return False\n        return data.close[0] < self.sma_trend[data][0]\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "sma_trend_period": 60,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "atr_period": 14
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "ce7860dd2ebb722810620b1f3b8c39a54a42f4d8b7d4a074e9b8c1445bb28a53",
+          "directions": "30ec20aabec81dc570b188ac88fa42fd2b317386b82e8012ec37163329c8f5ce"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "373232922ac868db8747cc261c52b100c1dc0b6334c47f5a1ffbf9d1067fbfed",
+          "directions": "1cc74aebde35e2d7ce70c1cb8247926ed024fe0ddbefea8c2cbf8ccdf23848f8"
+        },
+        "shock": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "80c508335d9a24246ea9530291dd07d0be4f990fe27ad61822c635a8c42b73f5",
+          "directions": "bac4d2edd7888a165f4ad85d077fee174a196c398d9a313713f56ab827fa3836"
+        }
+      }
+    },
+    {
+      "id": "60c1552a5d9dcd76",
+      "title": "TradeBotDaily · 多日趋势与ATR抬止损",
+      "entry": "TradeBotDaily_ATRTrendStrategy",
+      "path": "strategy/ai/atrtrend.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/atrtrend.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第37–132行。连续收于均线上且MACD为正买，跌破均线平。每次基础判断后再用收盘减ATR倍数上移止损。1万、10万演示及趋势、周期、冲击的成交/拒单分别为36/0、36/0、17/0、19/0、7/0。两档演示最低权益约9940、99403，三组10万探针最低约70401。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "ATRTrendStrategy",
+      "sourceLines": [
+        37,
+        132
+      ],
+      "sourceSha256": "3cc7be13848efb0d7ade40e246cbcf3ca65287fbbde91fd681eb6f355798dde5",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/atrtrend.py": "3cc7be13848efb0d7ade40e246cbcf3ca65287fbbde91fd681eb6f355798dde5"
+      },
+      "fingerprint": "7ae7684708c69b06e7260c46ed20025ad25b5f631d306bd1c0378da52c3c0ce4",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/atrtrend.py#L37-L132\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_ATRTrendStrategy(bt.Strategy):\n    NAME = 'ATRTrend'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.1), ('trailing_takeprofit_pct', 0.99), ('trend_sma_period', 200), ('trend_lookback', 5), ('atr_period', 14), ('atr_stop_mult', 2.5), ('bb_period', 20), ('bb_stddev', 2), ('rsi_period', 14), ('rsi_entry', 30), ('rsi_exit', 70), ('macd_fast', 12), ('macd_slow', 26), ('macd_signal', 9), ('vol_period', 20), ('vwap_period', 20))\n\n    def stra_initial(self):\n        self.trend_sma = {d: bt.indicators.SimpleMovingAverage(d.close, period=self.p.trend_sma_period) for d in self.datas}\n        self.macd = {d: bt.indicators.MACD(d.close, period_me1=self.p.macd_fast, period_me2=self.p.macd_slow, period_signal=self.p.macd_signal) for d in self.datas}\n        self.atr = {d: bt.indicators.ATR(d, period=self.p.atr_period) for d in self.datas}\n        if getattr(self, 'liquidity_check', True) is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n\n    def _is_strong_uptrend(self, data):\n        if len(data) < self.p.trend_sma_period + self.p.trend_lookback:\n            return False\n        for i in range(0, self.p.trend_lookback):\n            if data.close[-i] <= self.trend_sma[data][-i]:\n                return False\n            if self.macd[data].macd[-i] <= 0:\n                return False\n        return True\n\n    def _initial_atr_stop(self, data, entry_price):\n        return entry_price - self.p.atr_stop_mult * self.atr[data][0]\n\n    def stra_buy_in(self, data):\n        return self._is_strong_uptrend(data)\n\n    def stra_sell_out(self, data):\n        if len(data) < self.p.trend_sma_period:\n            return False\n        return data.close[0] < self.trend_sma[data][0]\n\n    def next(self):\n        self.manage_position()\n        for data in self.datas:\n            if data in self.trailing_stop and self.atr[data][0] > 0:\n                atr_stop = data.close[0] - self.p.atr_stop_mult * self.atr[data][0]\n                self.trailing_stop[data] = max(self.trailing_stop[data], atr_stop)\n                self.stop_loss[data] = max(self.stop_loss[data], atr_stop)\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def manage_position(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 36,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.1,
+        "trailing_takeprofit_pct": 0.99,
+        "trend_sma_period": 200,
+        "trend_lookback": 5,
+        "atr_period": 14,
+        "atr_stop_mult": 2.5,
+        "bb_period": 20,
+        "bb_stddev": 2,
+        "rsi_period": 14,
+        "rsi_entry": 30,
+        "rsi_exit": 70,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "vol_period": 20,
+        "vwap_period": 20
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "633503936599f78e431051dd186356a928d400fdf1288abaaae70bb6f4c04933",
+          "directions": "b4fa7e0ca12f8bf73150a758c2a021b2e264cac3fe42aa9884d8c9c8ab53e4b1"
+        },
+        "cycle": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "5547d8bf1539f4e8b191a90a9935f68504c6b165b05364ff2b8569ad1790df5c",
+          "directions": "b3b37f9090a1d78487f81a5691a994453651652ade06f85bc416639dae2ee26a"
+        },
+        "shock": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "a82339665adb2363cdf36a36b4be50d3d13a7076f896cbce46e3f2a4dda5440e",
+          "directions": "36279cc4859e3b49058664db5b8b8bbcb8a2889945ea4b29817b0401751b4b33"
+        }
+      }
+    },
+    {
+      "id": "e44400ef2709f249",
+      "title": "TradeBotDaily · 五路投票",
+      "entry": "TradeBotDaily_ConfluenceStrategy",
+      "path": "strategy/ai/confluence.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/confluence.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第64–225行。当日窗口重估的HP尾段、均线斜率、MACD、ADX配合价格及量能投票，高票入低票退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为16/0、16/0、13/0、39/0、21/0。两档演示最低权益约9486、94845，三组10万探针最低约71194。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "ConfluenceStrategy",
+      "sourceLines": [
+        64,
+        225
+      ],
+      "sourceSha256": "2960f33eef64807c5793e389020df328a323a8e1444fe6a718d05b5b751511a4",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/confluence.py": "2960f33eef64807c5793e389020df328a323a8e1444fe6a718d05b5b751511a4",
+        "strategy/ai/hptrend.py": "01465c63e9832b6ebe6237e9d4e064334f73cddabacfa49fc198bf36d65cba0a"
+      },
+      "fingerprint": "b6f483016e144cb2e74b5be1bfaa3c68221f3b9a940c4370442054aaa2656730",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/confluence.py#L64-L225\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass HPFilter:\n\n    def __init__(self, lam=100000.0):\n        self.lam = lam\n\n    def filter(self, y):\n        y = np.asarray(y, dtype=float)\n        n = len(y)\n        if n < 4:\n            return y.copy()\n        I = np.eye(n)\n        KtK = np.zeros((n, n))\n        for i in range(n - 2):\n            KtK[i, i] += 1\n            KtK[i, i + 1] += -2\n            KtK[i, i + 2] += 1\n            KtK[i + 1, i] += -2\n            KtK[i + 1, i + 1] += 4\n            KtK[i + 1, i + 2] += -2\n            KtK[i + 2, i] += 1\n            KtK[i + 2, i + 1] += -2\n            KtK[i + 2, i + 2] += 1\n        A = I + self.lam * KtK\n        trend = np.linalg.solve(A, y)\n        return trend\n\nclass TradeBotDaily_ConfluenceStrategy(bt.Strategy):\n    NAME = 'Confluence'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('hp_lookback', 90), ('hp_lambda', 100000.0), ('hp_slope_lookback', 3), ('sma_period', 50), ('sma_slope_lookback', 3), ('macd_fast', 12), ('macd_slow', 26), ('macd_signal', 9), ('adx_period', 14), ('adx_threshold', 20), ('vol_period', 20), ('entry_votes', 4), ('exit_votes', 2))\n\n    def stra_initial(self):\n        self.hp_filter = HPFilter(lam=self.p.hp_lambda)\n        self._price_history = {d: [] for d in self.datas}\n        self._hp_trend = {d: [] for d in self.datas}\n        self.sma = {d: bt.indicators.SimpleMovingAverage(d.close, period=self.p.sma_period) for d in self.datas}\n        self.macd = {d: bt.indicators.MACD(d.close, period_me1=self.p.macd_fast, period_me2=self.p.macd_slow, period_signal=self.p.macd_signal) for d in self.datas}\n        self.adx = {d: bt.indicators.ADX(d, period=self.p.adx_period) for d in self.datas}\n        self.vol_ma = {d: bt.indicators.SimpleMovingAverage(d.volume, period=self.p.vol_period) for d in self.datas}\n\n    def next(self):\n        for data in self.datas:\n            try:\n                close = data.close[0]\n            except IndexError:\n                continue\n            self._price_history[data].append(close)\n            if len(self._price_history[data]) > self.p.hp_lookback:\n                self._price_history[data].pop(0)\n            if len(self._price_history[data]) >= 30:\n                trend = self.hp_filter.filter(self._price_history[data])\n                self._hp_trend[data] = list(trend)\n            else:\n                self._hp_trend[data] = []\n        self.manage_position()\n\n    def _signal_hp(self, data):\n        if data not in self._hp_trend or len(self._hp_trend[data]) < self.p.hp_slope_lookback + 1:\n            return None\n        for i in range(self.p.hp_slope_lookback):\n            curr = self._hp_trend[data][-(i + 1)]\n            prev = self._hp_trend[data][-(i + 2)]\n            if curr <= prev:\n                return False\n        return True\n\n    def _signal_sma_slope(self, data):\n        if len(data) < self.p.sma_period + self.p.sma_slope_lookback:\n            return None\n        for i in range(self.p.sma_slope_lookback):\n            curr = self.sma[data][-i]\n            prev = self.sma[data][-(i + 1)]\n            if curr <= prev:\n                return False\n        return True\n\n    def _signal_macd(self, data):\n        try:\n            return self.macd[data].macd[0] > self.macd[data].signal[0]\n        except IndexError:\n            return None\n\n    def _signal_adx(self, data):\n        if len(data) < self.p.adx_period + 1:\n            return None\n        try:\n            adx_val = self.adx[data][0]\n        except IndexError:\n            return None\n        if adx_val < self.p.adx_threshold:\n            return False\n        return data.close[0] > self.sma[data][0]\n\n    def _signal_volume(self, data):\n        if len(data) < self.p.vol_period + 1:\n            return None\n        try:\n            return data.volume[0] > self.vol_ma[data][0]\n        except IndexError:\n            return None\n\n    def _vote(self, data):\n        signals = [self._signal_hp(data), self._signal_sma_slope(data), self._signal_macd(data), self._signal_adx(data), self._signal_volume(data)]\n        votes = sum((1 for s in signals if s is True))\n        return votes\n\n    def stra_buy_in(self, data):\n        return self._vote(data) >= self.p.entry_votes\n\n    def stra_sell_out(self, data):\n        return self._vote(data) <= self.p.exit_votes\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def manage_position(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "hp_lookback": 90,
+        "hp_lambda": 100000.0,
+        "hp_slope_lookback": 3,
+        "sma_period": 50,
+        "sma_slope_lookback": 3,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "adx_period": 14,
+        "adx_threshold": 20,
+        "vol_period": 20,
+        "entry_votes": 4,
+        "exit_votes": 2
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "ab658ba85f0274774d3983cdd006d0382c8e7f3bb6e48fbc683193b280d2aed9",
+          "directions": "8c450eb6e50dd2618cdae84346f6b28d4e0cf94f0c53542a8147c029e92dbe93"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "a023c1d6a2824198a44b15470df5c2617454326a2f438c42620a7959424513cd",
+          "directions": "4f3b4ee67f0ebd896dacd10fb71ed06b798e8a85186b22735b3c6fd563fcf7fe"
+        },
+        "shock": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "ac8cea167fcb8c5f5be767316d4f919d9df9ff1a6467054b66199b184697cfc6",
+          "directions": "8ffc1bf1e97cbbce9d18ddcf55e9076a37641b2da1be4c7d2b0cc3cf08fc9e47"
+        }
+      }
+    },
+    {
+      "id": "b7ddebe8f73b5cc2",
+      "title": "TradeBotDaily · 趋势内周期低点",
+      "entry": "TradeBotDaily_CycleBuyStrategy",
+      "path": "strategy/ai/cycle_buy.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/cycle_buy.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第27–116行。当日窗口重估的HP尾段上行且收盘相对滞后均线偏低买，趋势失效退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为12/0、12/0、8/0、22/0、18/0。两档演示最低权益约7718、77093，三组10万探针最低约57684。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "CycleBuyStrategy",
+      "sourceLines": [
+        27,
+        116
+      ],
+      "sourceSha256": "f57fa3d084179b07ab9476517940f17f9bfc83953e72e77477c8c68cb0d33db9",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/cycle_buy.py": "f57fa3d084179b07ab9476517940f17f9bfc83953e72e77477c8c68cb0d33db9",
+        "strategy/ai/hptrend.py": "01465c63e9832b6ebe6237e9d4e064334f73cddabacfa49fc198bf36d65cba0a"
+      },
+      "fingerprint": "58f27b83d95ab4a5a2f743724ef294d451f05b548a4d18afe058cfc122249e30",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/cycle_buy.py#L27-L116\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass HPFilter:\n\n    def __init__(self, lam=100000.0):\n        self.lam = lam\n\n    def filter(self, y):\n        y = np.asarray(y, dtype=float)\n        n = len(y)\n        if n < 4:\n            return y.copy()\n        I = np.eye(n)\n        KtK = np.zeros((n, n))\n        for i in range(n - 2):\n            KtK[i, i] += 1\n            KtK[i, i + 1] += -2\n            KtK[i, i + 2] += 1\n            KtK[i + 1, i] += -2\n            KtK[i + 1, i + 1] += 4\n            KtK[i + 1, i + 2] += -2\n            KtK[i + 2, i] += 1\n            KtK[i + 2, i + 1] += -2\n            KtK[i + 2, i + 2] += 1\n        A = I + self.lam * KtK\n        trend = np.linalg.solve(A, y)\n        return trend\n\nclass TradeBotDaily_CycleBuyStrategy(bt.Strategy):\n    NAME = 'CycleBuy'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('hp_lookback', 90), ('hp_lambda', 100000.0), ('hp_slope_lookback', 3), ('dpo_period', 20), ('dpo_threshold', -0.02))\n\n    def stra_initial(self):\n        self.hp_filter = HPFilter(lam=self.p.hp_lambda)\n        self._price_history = {d: [] for d in self.datas}\n        self._hp_trend = {d: [] for d in self.datas}\n        self.dpo_sma = {d: bt.indicators.SimpleMovingAverage(d.close, period=self.p.dpo_period) for d in self.datas}\n\n    def next(self):\n        for data in self.datas:\n            try:\n                close = data.close[0]\n            except IndexError:\n                continue\n            self._price_history[data].append(close)\n            if len(self._price_history[data]) > self.p.hp_lookback:\n                self._price_history[data].pop(0)\n            if len(self._price_history[data]) >= 30:\n                trend = self.hp_filter.filter(self._price_history[data])\n                self._hp_trend[data] = list(trend)\n            else:\n                self._hp_trend[data] = []\n        self.manage_position()\n\n    def _hp_rising(self, data):\n        if data not in self._hp_trend or len(self._hp_trend[data]) < self.p.hp_slope_lookback + 1:\n            return False\n        for i in range(self.p.hp_slope_lookback):\n            curr = self._hp_trend[data][-(i + 1)]\n            prev = self._hp_trend[data][-(i + 2)]\n            if curr <= prev:\n                return False\n        return True\n\n    def _dpo(self, data):\n        shift = self.p.dpo_period // 2 + 1\n        if len(data) < self.p.dpo_period + shift:\n            return 0.0\n        try:\n            sma_shifted = self.dpo_sma[data][-shift]\n            if sma_shifted == 0:\n                return 0.0\n            return (data.close[0] - sma_shifted) / sma_shifted\n        except IndexError:\n            return 0.0\n\n    def stra_buy_in(self, data):\n        if not self._hp_rising(data):\n            return False\n        return self._dpo(data) < self.p.dpo_threshold\n\n    def stra_sell_out(self, data):\n        return not self._hp_rising(data)\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def manage_position(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "hp_lookback": 90,
+        "hp_lambda": 100000.0,
+        "hp_slope_lookback": 3,
+        "dpo_period": 20,
+        "dpo_threshold": -0.02
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "da9d8eb6e68b65990f064dfdf8a949f4e604158cd027244520ed326a297e32fd",
+          "directions": "1561867350f0ff3a47fa07b5a5162d8e323e9eba1e4778a9f11e7965ffe0856b"
+        },
+        "cycle": {
+          "fills": 22,
+          "rejected": 0,
+          "sha256": "1f323abbc35ae62b60181211f46ffc04e998ec2ed1a2f6247a80721a9f83231b",
+          "directions": "31144eb836a6caab89963f5203d0f37fbbbf4c3e355284c1c13e5f16bf961d26"
+        },
+        "shock": {
+          "fills": 18,
+          "rejected": 0,
+          "sha256": "a115c6fbe1057a1faab7e4aa17609be6169bdb7d5f9517bececec1cde1c6abac",
+          "directions": "62e1290395ab14f84a048027e4df1ac74042f09d12c07b9009a7c9bd3cb19c11"
+        }
+      }
+    },
+    {
+      "id": "f45b12bad5db5a4e",
+      "title": "TradeBotDaily · 前高低通道",
+      "entry": "TradeBotDaily_DonchianStrategy",
+      "path": "strategy/ai/donchian.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/donchian.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第46–96行。收盘突破此前高点买，跌破此前低点退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为12/0、12/0、13/0、37/0、27/0。两档演示最低权益约9382、93796，三组10万探针最低约60230。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "DonchianStrategy",
+      "sourceLines": [
+        46,
+        96
+      ],
+      "sourceSha256": "3daf9cd62234b2aed04f8fa5d27bc700cd81bcb01a4c0b9c40c328d1dce4a61c",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/donchian.py": "3daf9cd62234b2aed04f8fa5d27bc700cd81bcb01a4c0b9c40c328d1dce4a61c"
+      },
+      "fingerprint": "a043b6218aa4834c5bad1410a68681133d48f5cb5cd7ab34f9c3b4a374dd8c64",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/donchian.py#L46-L96\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_DonchianStrategy(bt.Strategy):\n    NAME = 'Donchian'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('entry_period', 20), ('exit_period', 10))\n\n    def stra_initial(self):\n        self.hh = {d: bt.indicators.Highest(d.high, period=self.p.entry_period) for d in self.datas}\n        self.ll = {d: bt.indicators.Lowest(d.low, period=self.p.exit_period) for d in self.datas}\n\n    def _breakout_up(self, data):\n        if len(data) < self.p.entry_period + 1:\n            return False\n        return data.close[0] > self.hh[data][-1]\n\n    def _breakdown(self, data):\n        if len(data) < self.p.exit_period + 1:\n            return False\n        return data.close[0] < self.ll[data][-1]\n\n    def stra_buy_in(self, data):\n        return self._breakout_up(data)\n\n    def stra_sell_out(self, data):\n        return self._breakdown(data)\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "entry_period": 20,
+        "exit_period": 10
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "31c1dda580b904e71b890441abba3f4ee8d15a3bb340a6f2a75614bc83787e6d",
+          "directions": "cdd6a4c1545b9a0c2c665ed61918d6fbeac34f3c28ec58700314de17859c51f8"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "f15a343fe81154bf90a11992f53385d311ebdc97b6ad1714f55bb754053fda94",
+          "directions": "c7dfa873dfe8937466272720650de7576ce866173873f69dfaec0cf2dbdc5488"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "2cf1fc616d38dcef78a0e6c9bf40c9c05d46721f13c813c6acc5133669489482",
+          "directions": "be6f1fb4e928352c3fdd3919394dad0693d81db8bc6f26e44b3383442c763438"
+        }
+      }
+    },
+    {
+      "id": "fe7783f118fd761f",
+      "title": "TradeBotDaily · 绝对动量与均线",
+      "entry": "TradeBotDaily_DualMomentumStrategy",
+      "path": "strategy/ai/dualmomentum.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/dualmomentum.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第45–94行。收盘高于回看起点和均线买，任一不满足平。无跨资产排名。1万、10万演示及趋势、周期、冲击的成交/拒单分别为16/0、16/0、21/0、7/0、2/0。两档演示最低权益约9160、91604，三组10万探针最低约81884。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "DualMomentumStrategy",
+      "sourceLines": [
+        45,
+        94
+      ],
+      "sourceSha256": "6da5f95e7e1113591a95cac5d521b78db27aaf2f26adbc7e003a4ad0e9d4b21f",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/dualmomentum.py": "6da5f95e7e1113591a95cac5d521b78db27aaf2f26adbc7e003a4ad0e9d4b21f"
+      },
+      "fingerprint": "3f074a235175bf9cf65cacd5aab7930be40b64870e4bc90e4d85564638b545d0",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/dualmomentum.py#L45-L94\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_DualMomentumStrategy(bt.Strategy):\n    NAME = 'DualMomentum'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('mom_period', 252), ('ma_period', 200))\n\n    def stra_initial(self):\n        self.sma = {d: bt.indicators.SimpleMovingAverage(d.close, period=self.p.ma_period) for d in self.datas}\n\n    def _is_strong(self, data):\n        if len(data) < self.p.mom_period + 1:\n            return False\n        if data.close[0] <= data.close[-self.p.mom_period]:\n            return False\n        if data.close[0] <= self.sma[data][0]:\n            return False\n        return True\n\n    def stra_buy_in(self, data):\n        return self._is_strong(data)\n\n    def stra_sell_out(self, data):\n        return not self._is_strong(data)\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "mom_period": 252,
+        "ma_period": 200
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "05014e102d8e39e4b09eb5fd6c1af1a247e2933b07b05ef914de7458ae2950b7",
+          "directions": "b7a54fa95e2d4ea4069b630879e75d2c85e3bfcb9d28b0d36686c6fbbc54aac4"
+        },
+        "cycle": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "e95c0f626ba6baa7e7ead8c55ee2184d582c52e52284d6b3c22e915e2d014ca1",
+          "directions": "482bb425c77112635dad876754d0f791af7aa23ec859b7cb03cb1f2ca49ded52"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "96e8a106f68e5f4555f5cb337e392a0440cbf88c9f0588c6c2e7242b752fe94d",
+          "directions": "14a2035b0d8750ce32ae10daa301c8da3906da7eee459912f12e16ed7a8c1e48"
+        }
+      }
+    },
+    {
+      "id": "39fb32a20b0f23e5",
+      "title": "TradeBotDaily · 最大单日振幅突破",
+      "entry": "TradeBotDaily_DualThrustStrategy",
+      "path": "strategy/ai/dualthrust.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/dualthrust.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第50–133行。用含当日窗口内最大单根高低差构建开盘上下轨，收盘上破买下破卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为144/0、144/0、39/0、46/0、68/0。两档演示最低权益约10000、100000，三组10万探针最低约63814。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "DualThrustStrategy",
+      "sourceLines": [
+        50,
+        133
+      ],
+      "sourceSha256": "ca316000934cca1738b89b942e309addcd0615dc31b276a6444411de34d4caa8",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/dualthrust.py": "ca316000934cca1738b89b942e309addcd0615dc31b276a6444411de34d4caa8"
+      },
+      "fingerprint": "12bb949af7994ae08b5697501d216e2f28acb99c60e0f90af92794daca1798fa",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/dualthrust.py#L50-L133\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_DualThrustStrategy(bt.Strategy):\n    NAME = 'DualThrust'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('range_period', 4), ('k1', 0.5), ('k2', 0.5))\n\n    def stra_initial(self):\n        self._bars = {d: [] for d in self.datas}\n\n    def next(self):\n        for data in self.datas:\n            try:\n                h = data.high[0]\n                l = data.low[0]\n                o = data.open[0]\n                c = data.close[0]\n            except IndexError:\n                continue\n            self._bars[data].append((h, l, o, c))\n            if len(self._bars[data]) > self.p.range_period:\n                self._bars[data].pop(0)\n        self.manage_position()\n\n    def _range(self, data):\n        if len(self._bars[data]) < self.p.range_period:\n            return None\n        bars = self._bars[data][-self.p.range_period:]\n        max_range = 0.0\n        for h, l, o, c in bars:\n            r = max(h, l, o, c) - min(h, l, o, c)\n            if r > max_range:\n                max_range = r\n        return max_range\n\n    def _buy_threshold(self, data):\n        R = self._range(data)\n        if R is None:\n            return None\n        return data.open[0] + self.p.k1 * R\n\n    def _sell_threshold(self, data):\n        R = self._range(data)\n        if R is None:\n            return None\n        return data.open[0] - self.p.k2 * R\n\n    def stra_buy_in(self, data):\n        threshold = self._buy_threshold(data)\n        if threshold is None:\n            return False\n        return data.close[0] > threshold\n\n    def stra_sell_out(self, data):\n        threshold = self._sell_threshold(data)\n        if threshold is None:\n            return False\n        return data.close[0] < threshold\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def manage_position(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 144,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "range_period": 4,
+        "k1": 0.5,
+        "k2": 0.5
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "ef34488b454f505848e2c3175af7ad874152399c1afdf9c6e6e49c5accb42b1f",
+          "directions": "c304749fd7dfc5bcffda7179468f2f1802cf8bfb1f24875bb846a54a9f3aabe3"
+        },
+        "cycle": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "c6bf1f4eedeeb69d32fbd737198333b8e4dd8010f3f8205acacddf1824116bbb",
+          "directions": "44fcbfb226a4e82d9f617da23aabca2f0bf9f084d6f9697a8ccedaf6404d67be"
+        },
+        "shock": {
+          "fills": 68,
+          "rejected": 0,
+          "sha256": "c9e082999c09e6bb9bb769edaa4f80b5b0fba67a90fbadddc9402b45cec46783",
+          "directions": "8e2399ba79c8db63a15e2dd1a82f9f3030b5214aa0b6e645861434ac5850fa47"
+        }
+      }
+    },
+    {
+      "id": "c4d387e2acd7d5f2",
+      "title": "TradeBotDaily · 指数均线波幅带",
+      "entry": "TradeBotDaily_KeltnerChannelStrategy",
+      "path": "strategy/ai/keltner.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/keltner.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第16–55行。收盘突破EMA加ATR倍数买，跌破下轨平。1万、10万演示及趋势、周期、冲击的成交/拒单分别为14/0、14/0、9/0、35/0、21/0。两档演示最低权益约9318、93157，三组10万探针最低约47881。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "KeltnerChannelStrategy",
+      "sourceLines": [
+        16,
+        55
+      ],
+      "sourceSha256": "38a6e5612c287d6cd0517f596aeb0b95c3be8906e15eb1e68c6708bc7c0df95e",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/keltner.py": "38a6e5612c287d6cd0517f596aeb0b95c3be8906e15eb1e68c6708bc7c0df95e"
+      },
+      "fingerprint": "982f18ef37ea61d49fa559308ade88b771d0cdcbab13f36c5c34a367d6fcb7ce",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/keltner.py#L16-L55\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_KeltnerChannelStrategy(bt.Strategy):\n    NAME = 'Keltner'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('ema_period', 20), ('atr_period', 10), ('k', 1.5))\n\n    def stra_initial(self):\n        self.ema = {d: bt.indicators.EMA(d.close, period=self.p.ema_period) for d in self.datas}\n        self.atr = {d: bt.indicators.ATR(d, period=self.p.atr_period) for d in self.datas}\n\n    def _upper(self, data):\n        return self.ema[data][0] + self.p.k * self.atr[data][0]\n\n    def _lower(self, data):\n        return self.ema[data][0] - self.p.k * self.atr[data][0]\n\n    def stra_buy_in(self, data):\n        if len(data) < max(self.p.ema_period, self.p.atr_period) + 1:\n            return False\n        return data.close[0] > self._upper(data)\n\n    def stra_sell_out(self, data):\n        if len(data) < max(self.p.ema_period, self.p.atr_period) + 1:\n            return False\n        return data.close[0] < self._lower(data)\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 14,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "ema_period": 20,
+        "atr_period": 10,
+        "k": 1.5
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "d2ecf459ecb4597cf9784c973cc9cabca7173b6d44ff5801a6265623c7c07590",
+          "directions": "1f982d985461dfe545425dfe723acf37a7af361fef14bcb7ce004d648462587f"
+        },
+        "cycle": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "96ddd655533b467abdfefdb9a4a192ec2262310e21f864ce00379b76d1ba5857",
+          "directions": "0ac690a26c957ffa2ce91f4fb5d7e66379659ed1217aa06f72dc030d38e8691e"
+        },
+        "shock": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "43572279be33a29184c7d1fdaf553914405445e216367f282f2102cad18562cd",
+          "directions": "1b0d9415f8ad73d9112cefb14735e55fbc8e55e161296f0870ba89a288a19e84"
+        }
+      }
+    },
+    {
+      "id": "f1cf3ed20e611947",
+      "title": "TradeBotDaily · 平滑端点波幅带",
+      "entry": "TradeBotDaily_KeltnerHPStrategy",
+      "path": "strategy/ai/keltner_hp.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/keltner_hp.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第19–93行。滚动HP端点突破EMA加ATR倍数买，跌破下轨平。1万、10万演示及趋势、周期、冲击的成交/拒单分别为10/0、10/0、9/0、7/0、8/0。两档演示最低权益约10000、100000，三组10万探针最低约58721。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "KeltnerHPStrategy",
+      "sourceLines": [
+        19,
+        93
+      ],
+      "sourceSha256": "54564fbcfda9c6905d64e11f7e2a9ab02cd745f7905c154c46e695ec6fa4dc97",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/keltner_hp.py": "54564fbcfda9c6905d64e11f7e2a9ab02cd745f7905c154c46e695ec6fa4dc97",
+        "strategy/ai/hptrend.py": "01465c63e9832b6ebe6237e9d4e064334f73cddabacfa49fc198bf36d65cba0a"
+      },
+      "fingerprint": "e79457132ba5536f697581eccd373c8c2210fba4ede729c62efe431e5ce031a0",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/keltner_hp.py#L19-L93\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass HPFilter:\n\n    def __init__(self, lam=100000.0):\n        self.lam = lam\n\n    def filter(self, y):\n        y = np.asarray(y, dtype=float)\n        n = len(y)\n        if n < 4:\n            return y.copy()\n        I = np.eye(n)\n        KtK = np.zeros((n, n))\n        for i in range(n - 2):\n            KtK[i, i] += 1\n            KtK[i, i + 1] += -2\n            KtK[i, i + 2] += 1\n            KtK[i + 1, i] += -2\n            KtK[i + 1, i + 1] += 4\n            KtK[i + 1, i + 2] += -2\n            KtK[i + 2, i] += 1\n            KtK[i + 2, i + 1] += -2\n            KtK[i + 2, i + 2] += 1\n        A = I + self.lam * KtK\n        trend = np.linalg.solve(A, y)\n        return trend\n\nclass TradeBotDaily_KeltnerHPStrategy(bt.Strategy):\n    NAME = 'KeltnerHP'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('hp_lookback', 90), ('hp_lambda', 100000.0), ('ema_period', 50), ('atr_period', 20), ('k', 1.5))\n\n    def stra_initial(self):\n        self.ema = {d: bt.indicators.EMA(d.close, period=self.p.ema_period) for d in self.datas}\n        self.atr = {d: bt.indicators.ATR(d, period=self.p.atr_period) for d in self.datas}\n        self.hp_filter = HPFilter(lam=self.p.hp_lambda)\n        self._price_history = {d: [] for d in self.datas}\n        self._hp_trend = {d: [] for d in self.datas}\n\n    def next(self):\n        for data in self.datas:\n            try:\n                close = data.close[0]\n            except IndexError:\n                continue\n            self._price_history[data].append(close)\n            if len(self._price_history[data]) > self.p.hp_lookback:\n                self._price_history[data].pop(0)\n            if len(self._price_history[data]) >= 30:\n                trend = self.hp_filter.filter(self._price_history[data])\n                self._hp_trend[data] = list(trend)\n            else:\n                self._hp_trend[data] = []\n        self.manage_position()\n\n    def _hp_value(self, data):\n        if not self._hp_trend[data]:\n            return None\n        return self._hp_trend[data][-1]\n\n    def _upper(self, data):\n        return self.ema[data][0] + self.p.k * self.atr[data][0]\n\n    def _lower(self, data):\n        return self.ema[data][0] - self.p.k * self.atr[data][0]\n\n    def stra_buy_in(self, data):\n        if len(data) < max(self.p.ema_period, self.p.atr_period) + 1:\n            return False\n        hp = self._hp_value(data)\n        if hp is None:\n            return False\n        return hp > self._upper(data)\n\n    def stra_sell_out(self, data):\n        if len(data) < max(self.p.ema_period, self.p.atr_period) + 1:\n            return False\n        hp = self._hp_value(data)\n        if hp is None:\n            return False\n        return hp < self._lower(data)\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def manage_position(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "hp_lookback": 90,
+        "hp_lambda": 100000.0,
+        "ema_period": 50,
+        "atr_period": 20,
+        "k": 1.5
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "40a4e3ad2e64932ce1ddf591dd2c49f5afd6ad35c21775c15d1307e99a65e558",
+          "directions": "64074b56c250f6d49337f764b0a446d7cbe5fb72651ad87c9c8a0eadee132e88"
+        },
+        "cycle": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "eb62562fe00eb48cf1f3cad71885c2f86bb6cf56d608c0f0b214c16be0ab2e1f",
+          "directions": "5e21d0241e9692e70c222bdf49680f63dec9ebf2b3187dea83a24bb4e78afb74"
+        },
+        "shock": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "d176c59c2fdcb62b5a67b67af261ef2c1aff84d5e68080d567a1dd89153d8e1a",
+          "directions": "f8abb2015398d8ffdd413527e62036aaf6648ff2ccba15cb7836f67496b4ea7e"
+        }
+      }
+    },
+    {
+      "id": "c32ee4dc296470a2",
+      "title": "TradeBotDaily · 三重趋势确认",
+      "entry": "TradeBotDaily_TripleDenoiseStrategy",
+      "path": "strategy/ai/multi_denoise.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/multi_denoise.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第36–160行。滚动HP上行、卡尔曼值高于EMA、EMA上行全满足买，至多一票退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为10/0、10/0、9/0、25/0、17/0。两档演示最低权益约9762、97603，三组10万探针最低约27724。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "TripleDenoiseStrategy",
+      "sourceLines": [
+        36,
+        160
+      ],
+      "sourceSha256": "735d88013c19fd261a3d39ace89b938648db146209e10820e4394513e7772c23",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/multi_denoise.py": "735d88013c19fd261a3d39ace89b938648db146209e10820e4394513e7772c23",
+        "strategy/ai/hptrend.py": "01465c63e9832b6ebe6237e9d4e064334f73cddabacfa49fc198bf36d65cba0a",
+        "strategy/ai/slopetrend.py": "111adb3845431cd4083595d7c2781994bf726e2a1d7701d6ee21d32167b709a7"
+      },
+      "fingerprint": "6e3aaab89a2a4a9682d53f1bb011f6e8f944fd49b4648b48447ee329ba7a7c16",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/multi_denoise.py#L36-L160\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass HPFilter:\n\n    def __init__(self, lam=100000.0):\n        self.lam = lam\n\n    def filter(self, y):\n        y = np.asarray(y, dtype=float)\n        n = len(y)\n        if n < 4:\n            return y.copy()\n        I = np.eye(n)\n        KtK = np.zeros((n, n))\n        for i in range(n - 2):\n            KtK[i, i] += 1\n            KtK[i, i + 1] += -2\n            KtK[i, i + 2] += 1\n            KtK[i + 1, i] += -2\n            KtK[i + 1, i + 1] += 4\n            KtK[i + 1, i + 2] += -2\n            KtK[i + 2, i] += 1\n            KtK[i + 2, i + 1] += -2\n            KtK[i + 2, i + 2] += 1\n        A = I + self.lam * KtK\n        trend = np.linalg.solve(A, y)\n        return trend\n\nclass KalmanFilter1D:\n\n    def __init__(self, process_variance=1e-05, measurement_variance=0.001, initial_value=0.0):\n        self.q = process_variance\n        self.r = measurement_variance\n        self.x = initial_value\n        self.p = 1.0\n\n    def update(self, measurement):\n        x_pred = self.x\n        p_pred = self.p + self.q\n        k = p_pred / (p_pred + self.r)\n        self.x = x_pred + k * (measurement - x_pred)\n        self.p = (1 - k) * p_pred\n        return self.x\n\n    def get(self):\n        return self.x\n\nclass TradeBotDaily_TripleDenoiseStrategy(bt.Strategy):\n    NAME = 'TripleDenoise'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('hp_lookback', 90), ('hp_lambda', 100000.0), ('kalman_process_var', 1e-05), ('kalman_measurement_var', 0.001), ('ema_period', 50), ('slope_lookback', 3))\n\n    def stra_initial(self):\n        self.hp_filter = HPFilter(lam=self.p.hp_lambda)\n        self._price_history = {d: [] for d in self.datas}\n        self._hp_trend = {d: [] for d in self.datas}\n        self.kalman = {d: None for d in self.datas}\n        self._kalman_initialized = {d: False for d in self.datas}\n        self.ema = {d: bt.indicators.EMA(d.close, period=self.p.ema_period) for d in self.datas}\n\n    def next(self):\n        for data in self.datas:\n            try:\n                close = data.close[0]\n            except IndexError:\n                continue\n            self._price_history[data].append(close)\n            if len(self._price_history[data]) > self.p.hp_lookback:\n                self._price_history[data].pop(0)\n            if len(self._price_history[data]) >= 30:\n                trend = self.hp_filter.filter(self._price_history[data])\n                self._hp_trend[data] = list(trend)\n            else:\n                self._hp_trend[data] = []\n            if not self._kalman_initialized[data]:\n                self.kalman[data] = KalmanFilter1D(process_variance=self.p.kalman_process_var, measurement_variance=self.p.kalman_measurement_var, initial_value=close)\n                self._kalman_initialized[data] = True\n                self.kalman[data].x = close\n            else:\n                self.kalman[data].update(close)\n        self.manage_position()\n\n    def _hp_rising(self, data):\n        if data not in self._hp_trend or len(self._hp_trend[data]) < self.p.slope_lookback + 1:\n            return False\n        for i in range(self.p.slope_lookback):\n            curr = self._hp_trend[data][-(i + 1)]\n            prev = self._hp_trend[data][-(i + 2)]\n            if curr <= prev:\n                return False\n        return True\n\n    def _kalman_rising(self):\n        pass\n\n    def _kalman_above_ema(self, data):\n        k = self.kalman.get(data)\n        if k is None:\n            return False\n        return k.get() > self.ema[data][0]\n\n    def _ema_rising(self, data):\n        if len(data) < self.p.ema_period + self.p.slope_lookback:\n            return False\n        for i in range(self.p.slope_lookback):\n            curr = self.ema[data][-i]\n            prev = self.ema[data][-(i + 1)]\n            if curr <= prev:\n                return False\n        return True\n\n    def _votes(self, data):\n        hp = self._hp_rising(data)\n        kal = self._kalman_above_ema(data)\n        ema = self._ema_rising(data)\n        return int(hp) + int(kal) + int(ema)\n\n    def stra_buy_in(self, data):\n        return self._votes(data) >= 3\n\n    def stra_sell_out(self, data):\n        return self._votes(data) <= 1\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def manage_position(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "hp_lookback": 90,
+        "hp_lambda": 100000.0,
+        "kalman_process_var": 1e-05,
+        "kalman_measurement_var": 0.001,
+        "ema_period": 50,
+        "slope_lookback": 3
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "0cf63d97f771f3f474841ccdc092bd472124dee8cea99323d8e5f142528cbe32",
+          "directions": "94736f5b4d723781fa1cd8d5064986271a891ff4c0f64dd6a93f09922405aad2"
+        },
+        "cycle": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "1ff1d01e6779b465da96ad1a14f450306808777a7c63ec43f66b2f8fa410f6cf",
+          "directions": "b6630cfeda7331e3d13d0c1d9b8445c00d2a324053abcbc7e72ee9a57be63843"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "3d2d928c7bdb3095a8bd24b150681fed38c5f735124eda3289bdaf196024bb05",
+          "directions": "19898748fca6f3b5c7d73d1e348e84fc47cba9283dab97336162cdc756902478"
+        }
+      }
+    },
+    {
+      "id": "e0b127da3c832486",
+      "title": "TradeBotDaily · 抛物转向与分批退出",
+      "entry": "TradeBotDaily_ParabolicSARStrategy",
+      "path": "strategy/ai/psar.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/psar.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第30–66行。收盘高于SAR买，低于SAR平。1万、10万演示及趋势、周期、冲击的成交/拒单分别为122/0、122/0、61/0、50/0、54/0。两档演示最低权益约4715、46921，三组10万探针最低约81693。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "ParabolicSARStrategy",
+      "sourceLines": [
+        30,
+        66
+      ],
+      "sourceSha256": "6fd6fc19d7b812fb3cf146dfbff53190c9626d1cb0e5116eeacfe0093a8bbae6",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/psar.py": "6fd6fc19d7b812fb3cf146dfbff53190c9626d1cb0e5116eeacfe0093a8bbae6"
+      },
+      "fingerprint": "197f16bf5261fe408f06b05f1ef03c640b5f618e7141189bba75b6f4e0c0d51f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/psar.py#L30-L66\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_ParabolicSARStrategy(bt.Strategy):\n    NAME = 'ParabolicSAR'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('af_start', 0.02), ('af_max', 0.2))\n\n    def stra_initial(self):\n        self.psar = {d: bt.indicators.ParabolicSAR(d, period=2, af=self.p.af_start, afmax=self.p.af_max) for d in self.datas}\n\n    def stra_buy_in(self, data):\n        if len(data) < 5:\n            return False\n        return data.close[0] > self.psar[data][0]\n\n    def stra_sell_out(self, data):\n        if len(data) < 5:\n            return False\n        return data.close[0] < self.psar[data][0]\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 122,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "af_start": 0.02,
+        "af_max": 0.2
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 61,
+          "rejected": 0,
+          "sha256": "29ac1b1c41e5fa3a82223b1656706c6bdcb9899d8c25c6c9f167bc676b757027",
+          "directions": "6effcd9b77dc3652246499b40865a9b4a6be477157c4a74306501649be2d8506"
+        },
+        "cycle": {
+          "fills": 50,
+          "rejected": 0,
+          "sha256": "282bef57e6a4acaab62f74185336ce4eddf53bb1456d8e16bc571dc6b1dcc8b9",
+          "directions": "07f493bfbbebcd614830f202bb7d658d3f874c82db5988a79c4056213fbdc13d"
+        },
+        "shock": {
+          "fills": 54,
+          "rejected": 0,
+          "sha256": "2a429943f78a0c48ec188e4054fc216cbe0b0628804b59d8785b25f3d66995ff",
+          "directions": "b6e8093477d92010aa1822c59eb2d2b2c515b73d1b417179ffd7d60248dee12d"
+        }
+      }
+    },
+    {
+      "id": "f4c32c7a481a78e2",
+      "title": "TradeBotDaily · 昨波幅与趋势突破",
+      "entry": "TradeBotDaily_VolatilityBreakoutStrategy",
+      "path": "strategy/ai/volbreakout.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/volbreakout.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第48–115行。收盘超开盘加昨日ATR倍数并高于EMA买，跌破开盘下轨或EMA平。1万、10万演示及趋势、周期、冲击的成交/拒单分别为80/0、80/0、53/0、58/0、88/0。两档演示最低权益约10000、100000，三组10万探针最低约73028。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "VolatilityBreakoutStrategy",
+      "sourceLines": [
+        48,
+        115
+      ],
+      "sourceSha256": "a6eec964f6d75f8e0120c861dacee02ef66849cfee9db43022db1424975df21d",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/ai/volbreakout.py": "a6eec964f6d75f8e0120c861dacee02ef66849cfee9db43022db1424975df21d"
+      },
+      "fingerprint": "85debc7253289e13fc3989eb4667b84b00a081c41b26fe1e203556886f90fe14",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/ai/volbreakout.py#L48-L115\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_VolatilityBreakoutStrategy(bt.Strategy):\n    NAME = 'VolBreakout'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.12), ('trailing_takeprofit_pct', 0.99), ('atr_period', 1), ('k', 0.5), ('ema_period', 50))\n\n    def stra_initial(self):\n        self.atr = {d: bt.indicators.ATR(d, period=self.p.atr_period) for d in self.datas}\n        self.ema = {d: bt.indicators.ExponentialMovingAverage(d.close, period=self.p.ema_period) for d in self.datas}\n\n    def _atr_yesterday(self, data):\n        if len(data) < self.p.atr_period + 2:\n            return None\n        return self.atr[data][-1]\n\n    def _trend_up(self, data):\n        if len(data) < self.p.ema_period + 1:\n            return False\n        return data.close[0] > self.ema[data][0]\n\n    def stra_buy_in(self, data):\n        atr = self._atr_yesterday(data)\n        if atr is None:\n            return False\n        threshold = data.open[0] + self.p.k * atr\n        return data.close[0] > threshold and self._trend_up(data)\n\n    def stra_sell_out(self, data):\n        atr = self._atr_yesterday(data)\n        if atr is None:\n            return False\n        sell_threshold = data.open[0] - self.p.k * atr\n        if data.close[0] < sell_threshold:\n            return True\n        if data.close[0] < self.ema[data][0]:\n            return True\n        return False\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 80,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.12,
+        "trailing_takeprofit_pct": 0.99,
+        "atr_period": 1,
+        "k": 0.5,
+        "ema_period": 50
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 53,
+          "rejected": 0,
+          "sha256": "41b1ae213974ecbc114a0b4b6db30751e952fda084b1ff6dcdffec669b88a755",
+          "directions": "ae6feef81bb9d7022247e4b13f2c02624fc46798632c5f3fe98e7002d848f58a"
+        },
+        "cycle": {
+          "fills": 58,
+          "rejected": 0,
+          "sha256": "567ba07616f50674e1269504124f685cfaa0a76b6eac8c90bf346baf204c934c",
+          "directions": "4eeee0a58db29bcb5c31cf5da14f55e0b3cfc769c93aed44ccab6a6488662054"
+        },
+        "shock": {
+          "fills": 88,
+          "rejected": 0,
+          "sha256": "ec079f8266d6fc56e45bc66396ed62a7d9cacfb33f8988fd81432ff614223bda",
+          "directions": "2d9a7cee2f7ae1c13b968504da2faeb9e6b2bce7a29ff083d714b217de8f10fc"
+        }
+      }
+    },
+    {
+      "id": "56966d5125614105",
+      "title": "TradeBotDaily · 量能与前高",
+      "entry": "TradeBotDaily_BreakoutMomentumStrategy",
+      "path": "strategy/candidate/bm.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/candidate/bm.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第9–33行。短均量达标且突破此前最高价买，仅由基础止损及跟踪机制卖出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为47/0、90/0、59/0、77/0、43/0。两档演示最低权益约9772、97709，三组10万探针最低约62785。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "BreakoutMomentumStrategy",
+      "sourceLines": [
+        9,
+        33
+      ],
+      "sourceSha256": "90836738fc1313f23eb11f435869894cf1a898288262e6e66ed019137a46b887",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/candidate/bm.py": "90836738fc1313f23eb11f435869894cf1a898288262e6e66ed019137a46b887"
+      },
+      "fingerprint": "1c55d38c99a635b94414be1bc04b32f482ecdb5caaaf6e9dc7f250690417aa8c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/candidate/bm.py#L9-L33\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_BreakoutMomentumStrategy(bt.Strategy):\n    NAME = 'BreakoutMomentum'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.06), ('trailing_takeprofit_pct', 0.08), ('breakout_period', 15))\n\n    def stra_initial(self):\n        self.highest_high = {data: bt.ind.Highest(data.high, period=self.params.breakout_period) for data in self.datas}\n        self.vol_short = {data: bt.indicators.SimpleMovingAverage(self.data.volume, period=self.params.breakout_period) for data in self.datas}\n\n    def stra_buy_in(self, data):\n        if self.vol_short[data][0] < 100:\n            return False\n        price = data.close[0]\n        return price > self.highest_high[data][-1]\n\n    def stra_sell_out(self, data):\n        return False\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 90,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.06,
+        "trailing_takeprofit_pct": 0.08,
+        "breakout_period": 15
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 59,
+          "rejected": 0,
+          "sha256": "e396d39ffac093d20216306b389c05909789aa710988ec9fbf9d6a4f574e9fc9",
+          "directions": "20478a04ab5287d25a342ba6803a239fbfd805c6129683b2e125de437aa17d28"
+        },
+        "cycle": {
+          "fills": 77,
+          "rejected": 0,
+          "sha256": "92b740dd6312ce4cd66ffa7506c0b942edc73ca1144cdd910f7a431b5a365bc3",
+          "directions": "d9811ce1fa9d1ba462f2e5dc483d7e2322e2d54053b1de4657c5b799008087cd"
+        },
+        "shock": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "756d44b35a38bf011cf4b906c4747750a1187ad7620e24bb8d1bf54e39bd13f3",
+          "directions": "a612e8083082901c067d5bb18596dafd46892285ba3a79b0d039cd217d0d47db"
+        }
+      }
+    },
+    {
+      "id": "6df94f938a212e8a",
+      "title": "TradeBotDaily · 下轨回归与分批退出",
+      "entry": "TradeBotDaily_BollingerMeanReversionStrategy",
+      "path": "strategy/candidate/bmr.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/candidate/bmr.py",
+      "framework": "TradeBotDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星，规则驱动，无训练模型。20日均量至少5万才入场，可用现金80%按收盘折整股。收盘触发固定止损或策略退出则全平，跟踪止盈或跟踪止损则减仓，次开市价，非盘中保护。减仓向上取整五分之一，不足5股或向下取整部分市值不足1000则全平。保留原次开不利滑点0.1%并裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续仓位。跳空可能拒单，不代表可投资业绩。策略源文件第8–34行。收盘触布林下轨买，回中轨退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为30/0、30/0、34/0、50/0、38/0。两档演示最低权益约3892、38792，三组10万探针最低约33943。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "BollingerMeanReversionStrategy",
+      "sourceLines": [
+        8,
+        34
+      ],
+      "sourceSha256": "9d4f1a05379159d66a63c15ff0de103385c4994631a56101505131ac62b0b4f4",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "strategy/basic/movingprofit.py": "3bcd3ec885000ce44e1be6ee5fad81708b184888109d1c960bddd45b8e5fb9a6",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/candidate/bmr.py": "9d4f1a05379159d66a63c15ff0de103385c4994631a56101505131ac62b0b4f4"
+      },
+      "fingerprint": "b6506410ade89410a7202f779a09ca99f9151039b91dc7bf0e46647f2d3c9ba8",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/candidate/bmr.py#L8-L34\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: inline dependencies, omit reporting, use stock defaults and original slippage.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport numpy as np\nfrom math import ceil, floor\nclass TradeBotDaily_BollingerMeanReversionStrategy(bt.Strategy):\n    NAME = 'BollingerMeanReversion'\n    params = (('risk_per_trade', 0.8), ('trailing_stop_pct', 0.06), ('trailing_takeprofit_pct', 0.08), ('bb_period', 20), ('bb_devfactor', 2))\n\n    def stra_initial(self):\n        self.bb = bt.indicators.BollingerBands(self.data.close, period=self.params.bb_period, devfactor=self.params.bb_devfactor)\n\n    def stra_buy_in(self, data):\n        if len(self) < self.params.bb_period:\n            return False\n        return self.data.close[0] <= self.bb.lines.bot[0]\n\n    def stra_sell_out(self, data):\n        if len(self) < self.params.bb_period:\n            return False\n        return self.data.close[0] >= self.bb.lines.mid[0]\n\n    def __init__(self):\n        super().__init__()\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n        self.stra_initial()\n        self.liquidity_check = True\n        if self.liquidity_check is True:\n            self.LIQUIDITY_VOL_THRESHOLD = 50 * 1000\n            self.sma_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=20)\n        if self.p.trailing_takeprofit_pct <= self.p.trailing_stop_pct:\n            raise\n\n    def calc_selling_size(self, current_size, current_price):\n        def_parts = 5\n        sell_pos = 0\n        try:\n            lot_size = current_size / self.LOT_UNIT\n            if lot_size >= def_parts and floor(lot_size / def_parts) * self.LOT_UNIT * current_price >= self.MIN_CASH_PER_TRADE:\n                sell_pos = int(ceil(lot_size / def_parts) * self.LOT_UNIT)\n            else:\n                sell_pos = lot_size * self.LOT_UNIT\n        except Exception as e:\n            sell_pos = 0\n        return sell_pos\n\n    def next(self):\n        if not self.is_trading_date(self.datas[0].datetime.date(0)):\n            return\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if pos.size > 0:\n                if price > self.trailing_stop[data] and self.trailing_stop[data] != self.stop_loss[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.stra_sell_out(data):\n                    self.sell(data=data, size=pos.size)\n                elif price < self.trailing_stop[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                elif price > self.trailing_takeprofit[data]:\n                    sell_pos = self.calc_selling_size(pos.size, price)\n                    self.sell(data=data, size=sell_pos)\n                    if price > self.trailing_takeprofit[data]:\n                        self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                    self.stop_loss[data] = max(self.stop_loss[data], price * (1 - self.p.trailing_takeprofit_pct))\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n            elif not pos and self.stra_buy_in(data):\n                if self.liquidity_check is True:\n                    if self.sma_vol[0] < self.LIQUIDITY_VOL_THRESHOLD:\n                        return\n                lot_size = int(self.broker.get_cash() * self.params.risk_per_trade / (price * self.LOT_UNIT))\n                size = lot_size * self.LOT_UNIT\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * (1 - self.params.trailing_stop_pct)\n                self.take_profit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            else:\n                pass\n    LOT_UNIT = 1\n    MIN_CASH_PER_TRADE = 1000\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n\n    def is_trading_date(self, date):\n        return True\n",
+      "fills": 30,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "risk_per_trade": 0.8,
+        "trailing_stop_pct": 0.06,
+        "trailing_takeprofit_pct": 0.08,
+        "bb_period": 20,
+        "bb_devfactor": 2
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "7afe42a43747fcf3a0b80ecabdccd9aaaffdd77af23f0b0ed9022475e5a2ad78",
+          "directions": "f8310806fd8009ddf1aeb0ed7bae1a9f271194bb3c51f062d30b26cd1aebcc4a"
+        },
+        "cycle": {
+          "fills": 50,
+          "rejected": 0,
+          "sha256": "a0e1897337fc8e60e2aa2631bca2b3488da0ecda9886bfd840e37ff09b506685",
+          "directions": "f6aa2418c12cdde83a12418a523f2b56c4b2ee307e8d743a535a4a85ffc974be"
+        },
+        "shock": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "2deb836583a5e2d4db7c7fbd682d364352eee2aa166e0ac7a5f2c44af77d3286",
+          "directions": "4483e05112cfba8096698316aa88b9daf90c9c50a031a651bb6433cc24228512"
+        }
+      }
+    }
+  ]
+}

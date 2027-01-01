@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 878,
-    "validated": 724,
+    "total": 892,
+    "validated": 738,
     "noTrades": 102,
     "excluded": 52
   },
@@ -4104,6 +4104,12 @@
       "commit": "1e47d24d655e0b2b074d8004ffbe36cd9c0a7d0f",
       "license": "Apache-2.0",
       "scope": "JavaLuSir / backtrader_web contributors · PG trend breakout"
+    },
+    {
+      "repository": "https://github.com/breeze101792/TradeBot",
+      "commit": "da4d6f03e2f113b4e416df6d819f7af34010eaa4",
+      "license": "MIT",
+      "scope": "Shaowu · daily MovingProfit strategies"
     }
   ],
   "chunks": [
@@ -4350,6 +4356,10 @@
     {
       "file": "opensource-strategies-061.json",
       "sha256": "0663af3c7a543ff7d537e70780bff485809d8336b5e3868d29488a28010f882c"
+    },
+    {
+      "file": "opensource-strategies-062.json",
+      "sha256": "bfb8d21b080b85b6b6391fd607e18c9be888e11a8b164a0d3fe2ed7f8a7a92b7"
     }
   ]
 }
