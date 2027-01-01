@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 913,
-    "validated": 755,
+    "total": 918,
+    "validated": 760,
     "noTrades": 106,
     "excluded": 52
   },
@@ -4134,6 +4134,30 @@
       "commit": "34be451b52d036853700d25b4b648ebbd5d31c9e",
       "license": "MIT",
       "scope": "Akshay Himatsingka · daily Backtrader strategies"
+    },
+    {
+      "repository": "https://github.com/adolinska/Stock-market-analysis",
+      "commit": "98d1883bcedd91c121f9a0217c1b217cd380cb1e",
+      "license": "Apache-2.0",
+      "scope": "Amelia Dolinska · daily Backtrader strategies"
+    },
+    {
+      "repository": "https://github.com/vamshikrishna-1234/Algorithmic_Trading_Vamshi_Krishna",
+      "commit": "25929ea25d3bdfa42e38a63a7d3ebdf4ddd92f62",
+      "license": "Apache-2.0",
+      "scope": "Vamshi Krishna Emmadi · daily Backtrader strategies"
+    },
+    {
+      "repository": "https://github.com/Stoymirov/Raven_internship_task_2025",
+      "commit": "20531dbdf8de073482cbc710235238634830cb4b",
+      "license": "MIT",
+      "scope": "Dimitar Stoymirov · daily Backtrader strategies"
+    },
+    {
+      "repository": "https://github.com/ytliu74/Strategy_Optimizer",
+      "commit": "8c5bcd68a9c021fd0d5a7a468718c76488a9cbcd",
+      "license": "MIT",
+      "scope": "CancerHenry / ytliu74 · daily Backtrader strategies"
     }
   ],
   "chunks": [
@@ -4392,6 +4416,10 @@
     {
       "file": "opensource-strategies-064.json",
       "sha256": "bebec350a66a15654f0e2b1e625e937c7a01aa7331be04c97e565a3f9aee5e1a"
+    },
+    {
+      "file": "opensource-strategies-065.json",
+      "sha256": "7edc3d7d14b1a961eb76154c61a32ca336e1b5e84a7463c61f8287563fb80419"
     }
   ]
 }

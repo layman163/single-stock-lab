@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "1e0d19651e155e05",
+      "title": "Dolinska · 极端强弱与均线方向",
+      "entry": "Dolinska_MaRsiStrategy",
+      "path": "TA.ipynb",
+      "sourceUrl": "https://github.com/adolinska/Stock-market-analysis/blob/98d1883bcedd91c121f9a0217c1b217cd380cb1e/TA.ipynb",
+      "framework": "Dolinska",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。单股日线收盘计算、次开市价，未设额外滑点，平台默认单边0.05%。跳空可拒单，不代表可投资业绩。筛查时1星。每次一股，双向，无借券与强平模拟，资金利用率可能很低。原佣金0，按实际成交核算，不采用类内累计收益。单边上涨窗口RSI可能出现零分母。原笔记本单元23（从0计），源文件第685–718行。RSI在任一极端时按短长均线顺序做多或做空。RSI过中线或趋势反向平仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为445/0、445/0、430/0、258/0、172/0。两档演示最低权益约9999、99999，三组10万探针最低约99991。换手频繁，成本敏感。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Amelia Dolinska",
+      "sourceFunction": "MaRsiStrategy",
+      "sourceLines": [
+        685,
+        718
+      ],
+      "sourceCell": 23,
+      "cellSha256": "414517440fcb44ae72793f93e32559c9836752094cf6071c9811146f83b155f7",
+      "sourceSha256": "2d82f91281256b61749f8e26a868c063cd18539d7e8946f32fff7322e9e144e1",
+      "sourceFiles": {
+        "TA.ipynb": "2d82f91281256b61749f8e26a868c063cd18539d7e8946f32fff7322e9e144e1",
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "fingerprint": "353a01f43f356e62af33d17a5f7b7a0f5ec4925f57dba905b632c37bab8cdedf",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/adolinska/Stock-market-analysis/blob/98d1883bcedd91c121f9a0217c1b217cd380cb1e/TA.ipynb#L685-L718\n# Author: Amelia Dolinska\n# Modified for StockLab 2027-01-01: isolate class, inline daily sizing and parameters, omit console output.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nclass Dolinska_MaRsiStrategy(bt.Strategy):\n\n    def __init__(self):\n        self.short_ma = bt.indicators.SMA(self.data.close, period=9)\n        self.long_ma = bt.indicators.SMA(self.data.close, period=25)\n        self.rsi = bt.indicators.RSI(self.data.close, period=14)\n        self.position_size = 0\n        self.total_returns = 0\n\n    def next(self):\n        if self.position_size is not None:\n            self.total_returns += self.position_size * (self.data.close[0] - self.data.close[-1]) / self.data.close[-1]\n        if self.position:\n            if self.position_size > 0:\n                if self.rsi > 50 or self.long_ma[0] > self.short_ma[0]:\n                    self.sell(size=1)\n                    self.position_size = None\n            elif self.position_size < 0:\n                if self.rsi < 50 or self.long_ma[0] < self.short_ma[0]:\n                    self.buy(size=1)\n                    self.position_size = None\n        elif self.short_ma[0] > self.long_ma[0] and self.rsi < 30:\n            self.buy(size=1)\n            self.position_size = 1\n        elif self.short_ma[0] < self.long_ma[0] and self.rsi > 70:\n            self.sell(size=1)\n            self.position_size = -1\n        elif self.short_ma[0] < self.long_ma[0] and self.rsi < 30:\n            self.sell(size=1)\n            self.position_size = -1\n        elif self.short_ma[0] > self.long_ma[0] and self.rsi > 70:\n            self.buy(size=1)\n            self.position_size = 1\n",
+      "fills": 445,
+      "rejected": 0,
+      "shortBars": 96,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 430,
+          "rejected": 0,
+          "sha256": "71dfd94d1ed412a6feec091b4fbb75c3d89c66753f0aaf7013d749d54a5011fa",
+          "directions": "8cbc7af39c1f913de67a2f1774fd394ceba5c9876ae7eb8c91b1165107c5c657"
+        },
+        "cycle": {
+          "fills": 258,
+          "rejected": 0,
+          "sha256": "92e6445a7d77a4755ae7a69b9f79b7a979fd1346f68edaccbbbcc26df7ed37ef",
+          "directions": "669a10dfa9a13b193002e7fd701b5c19ffa2a04e6d42883296f342dfe19680df"
+        },
+        "shock": {
+          "fills": 172,
+          "rejected": 0,
+          "sha256": "9f317ffa5906202e97f03a24f579362d3c1afc41ff1ebdcaf6036580406ec16b",
+          "directions": "df8c25e3083b24b8a746e2eace43017dbfca19cd4a84535df3a38cfb7324e5e7"
+        }
+      }
+    },
+    {
+      "id": "ec89743911d1ed5e",
+      "title": "Dolinska · 动量差与逆向极值",
+      "entry": "Dolinska_MacdRsiStrategy",
+      "path": "TA.ipynb",
+      "sourceUrl": "https://github.com/adolinska/Stock-market-analysis/blob/98d1883bcedd91c121f9a0217c1b217cd380cb1e/TA.ipynb",
+      "framework": "Dolinska",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。单股日线收盘计算、次开市价，未设额外滑点，平台默认单边0.05%。跳空可拒单，不代表可投资业绩。筛查时1星。每次一股，双向，无借券与强平模拟，资金利用率可能很低。原佣金0，按实际成交核算，不采用类内累计收益。单边上涨窗口RSI可能出现零分母。原笔记本单元26（从0计），源文件第800–836行。MACD主线高于信号且RSI超卖做多，反向且超买做空，主线与信号顺序反转退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为72/0、72/0、30/0、2/0、7/0。两档演示最低权益约9931、99931，三组10万探针最低约99989。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Amelia Dolinska",
+      "sourceFunction": "MacdRsiStrategy",
+      "sourceLines": [
+        800,
+        836
+      ],
+      "sourceCell": 26,
+      "cellSha256": "4a266a6388aa40fab1b1d3fbc4dd5fe75f6c1f3eeac475e4d78424a696ebd79b",
+      "sourceSha256": "2d82f91281256b61749f8e26a868c063cd18539d7e8946f32fff7322e9e144e1",
+      "sourceFiles": {
+        "TA.ipynb": "2d82f91281256b61749f8e26a868c063cd18539d7e8946f32fff7322e9e144e1",
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "fingerprint": "6298e19a4c21b6e9b3157e163d818416458851be9d95d31debd19d41b0b45f49",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/adolinska/Stock-market-analysis/blob/98d1883bcedd91c121f9a0217c1b217cd380cb1e/TA.ipynb#L800-L836\n# Author: Amelia Dolinska\n# Modified for StockLab 2027-01-01: isolate class, inline daily sizing and parameters, omit console output.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nclass Dolinska_MacdRsiStrategy(bt.Strategy):\n    params = (('fast', 12), ('slow', 26), ('signal', 9), ('rsi_period', 14), ('rsi_upper', 70), ('rsi_lower', 30))\n\n    def __init__(self):\n        self.macd = bt.indicators.MACD(self.data.close, period_me1=self.params.fast, period_me2=self.params.slow, period_signal=self.params.signal)\n        self.rsi = bt.indicators.RSI(self.data.close, period=self.params.rsi_period)\n        self.position_size = None\n        self.total_returns = 0\n\n    def next(self):\n        if self.position_size is not None:\n            self.total_returns += self.position_size * (self.data.close[0] - self.data.close[-1]) / self.data.close[-1]\n        if self.position:\n            if self.position_size > 0:\n                if self.macd.lines.macd[0] < self.macd.lines.signal[0]:\n                    self.sell(size=1)\n                    self.position_size = None\n            elif self.position_size < 0:\n                if self.macd.lines.macd[0] > self.macd.lines.signal[0]:\n                    self.buy(size=1)\n                    self.position_size = None\n        elif self.macd.lines.macd[0] > self.macd.lines.signal[0] and self.rsi < self.params.rsi_lower:\n            self.buy(size=1)\n            self.position_size = 1\n        elif self.macd.lines.macd[0] < self.macd.lines.signal[0] and self.rsi > self.params.rsi_upper:\n            self.sell(size=1)\n            self.position_size = -1\n",
+      "fills": 72,
+      "rejected": 0,
+      "shortBars": 58,
+      "bars": 1005,
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal": 9,
+        "rsi_period": 14,
+        "rsi_upper": 70,
+        "rsi_lower": 30
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 30,
+          "rejected": 0,
+          "sha256": "c8ac352c03f3e9b82d15928e39a901ff44ce497f5ae2db1db8e84728e3920940",
+          "directions": "4fb0fc2e123263bf921b96ee230ea4f565cd3827dde13f9fe6a00715ac7edd8f"
+        },
+        "cycle": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "fd330be21e23c61960a7712f121eb158de937718df563a57e225c1adf6beb743",
+          "directions": "dc1b6de8c8281edf6aab9c6f456888767dbd2dae52fc1bcd7b33df6eaac9b6e4"
+        },
+        "shock": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "ad144aaab49150607c1340a50cacdb2ef17d6f8664df5f1a714323fffa9924d9",
+          "directions": "1e1f5a1516b5979be4be3b4a885fad19f5b03542b59170d64ef8f2d387811e46"
+        }
+      }
+    },
+    {
+      "id": "32c224711080e81e",
+      "title": "Emmadi · 抛物线与均线双锁存",
+      "entry": "Emmadi_Sar_ichi",
+      "path": "Backtesting_Quant_strategy_Vamshi.ipynb",
+      "sourceUrl": "https://github.com/vamshikrishna-1234/Algorithmic_Trading_Vamshi_Krishna/blob/25929ea25d3bdfa42e38a63a7d3ebdf4ddd92f62/Backtesting_Quant_strategy_Vamshi.ipynb",
+      "framework": "Emmadi",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。单股日线收盘计算、次开市价，未设额外滑点，平台默认单边0.05%。跳空可拒单，不代表可投资业绩。筛查时0星。原佣金0.01%，买入现金除收盘乘85%，卖出持仓全量，保留小数股。末根停止时委托无下一开盘，不能视作已平仓。原笔记本单元10（从0计），源文件第354–438行。SAR低于收盘后遇均线金叉锁存，收盘低于SAR时买。相反条件解锁后收盘高于SAR卖。变量虽名MACD，实际是简单均线交叉，未用一目云。1万、10万演示及趋势、周期、冲击的成交/拒单分别为8/0、8/0、9/0、39/0、27/0。两档演示最低权益约9949、99490，三组10万探针最低约5060。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Vamshi Krishna Emmadi",
+      "sourceFunction": "Sar_ichi",
+      "sourceLines": [
+        354,
+        438
+      ],
+      "sourceCell": 10,
+      "cellSha256": "660fd80e4399593a70f1b5b4dd1e32c36f2bb36734b82842183c37fafaaeac59",
+      "sourceSha256": "01a68eb511aa110a6aa2e25dbc9d3ac46902560185fab95eea8460dce424149e",
+      "sourceFiles": {
+        "Backtesting_Quant_strategy_Vamshi.ipynb": "01a68eb511aa110a6aa2e25dbc9d3ac46902560185fab95eea8460dce424149e",
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      "fingerprint": "23ee63ae353cf0d22448ed95d6f9a17ba2d0d0fb1bdf6ad4ef361ad1f9d5fba1",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/vamshikrishna-1234/Algorithmic_Trading_Vamshi_Krishna/blob/25929ea25d3bdfa42e38a63a7d3ebdf4ddd92f62/Backtesting_Quant_strategy_Vamshi.ipynb#L354-L438\n# Author: Vamshi Krishna Emmadi\n# Modified for StockLab 2027-01-01: isolate class, inline daily sizing and parameters, omit console output.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nclass Emmadi_Sar_ichi(bt.Strategy):\n    params = (('period', 2), ('af', 0.02), ('afmax', 0.2), ('pfast', 12), ('pslow', 26))\n\n    def __init__(self):\n        self.order = None\n        self.close = self.data.close\n        self.p_sar = bt.indicators.ParabolicSAR(period=self.params.period, af=self.params.af, afmax=self.params.afmax)\n        sma1 = bt.indicators.SMA(period=self.params.pfast)\n        sma2 = bt.indicators.SMA(period=self.params.pslow)\n        self.crossover = bt.ind.CrossOver(sma1, sma2)\n        self.macd_signal = False\n        self.para_signal = False\n        self.Long = False\n\n    def log(self, text):\n        dt = self.datas[0].datetime.date(0)\n        None\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.log('BUY EXECUTED :Price- %2f, Cost- %2f, Commission- %2f' % (order.executed.price, order.executed.value, order.executed.comm))\n                self.Long = True\n            if order.issell():\n                self.log('SELL EXECUTED :Price- %2f, Cost- %2f, Commission- %2f' % (order.executed.price, order.executed.value, order.executed.comm))\n                self.Long = False\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            self.log('ORDER CANCELLED/ MARGIN/ REJECTED')\n        self.order = None\n\n    def notify_trade(self, trade):\n        if not trade.isclosed:\n            return\n        self.log('OPERATION PROFIT, GROSS %.2f, NET %.2f' % (trade.pnl, trade.pnlcomm))\n\n    def next(self):\n        if self.p_sar.psar[0] < self.close[0]:\n            self.para_signal = True\n        if self.para_signal:\n            if self.crossover > 0:\n                self.macd_signal = True\n        if self.macd_signal:\n            if self.close[0] < self.p_sar.psar[0]:\n                if not self.Long:\n                    self.buy(size=self.broker.getcash() / self.data.close[0] * 0.85)\n        if self.close[0] < self.p_sar.psar[0]:\n            self.para_signal = False\n        if not self.para_signal:\n            if self.crossover < 0:\n                self.macd_signal = False\n        if not self.macd_signal:\n            if self.close[0] > self.p_sar.psar[0]:\n                if self.Long:\n                    self.sell(size=self.position.size)\n\n    def stop(self):\n        if self.Long:\n            self.sell(size=self.position.size)\n",
+      "fills": 8,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period": 2,
+        "af": 0.02,
+        "afmax": 0.2,
+        "pfast": 12,
+        "pslow": 26
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "1abd0fffe7a383c4573d73ef9ea195aab2a7ee385e63b3e6f8cf23439b0daf24",
+          "directions": "4e1ced467dae981f3223905398947d7e4381d719c2a838ea8d676b0d2322530b"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "67e12d24817e705fde0a149672a8bc0ca6287de612423e970eb258fd02188a69",
+          "directions": "69956d4f66edeb5296f97df9424f4de5b79dcfbfae76db81a69645cc01f85941"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "5aa886422c8908d7aa442b8e223fd7f0be6388fd383f525285ae2f7c5cf52d4d",
+          "directions": "e40a4ee844098cf058cfe707d2745cd192b85b97762c4844502a2f40a826b954"
+        }
+      }
+    },
+    {
+      "id": "b7be8c1ab32712f8",
+      "title": "RavenDaily · 动量确认与回撤缩量",
+      "entry": "RavenDaily_MomentumStrategyWithSMApositionSizing",
+      "path": "02.Momentum strategy.ipynb",
+      "sourceUrl": "https://github.com/Stoymirov/Raven_internship_task_2025/blob/20531dbdf8de073482cbc710235238634830cb4b/02.Momentum strategy.ipynb",
+      "framework": "RavenDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。单股日线收盘计算、次开市价，未设额外滑点，平台默认单边0.05%。跳空可拒单，不代表可投资业绩。筛查时0星。使用原日线实例参数，非小时版。原佣金0，保留小数股。费用会改变后续股数，小数股未必可实盘成交。原笔记本单元53（从0计），源文件第1389–1452行。日线20与50日均线交叉并获20日动量确认。按权益10%除收盘，依ATR、动量超额、相对前20日均量及账户回撤调节。1万、10万演示及趋势、周期、冲击的成交/拒单分别为10/0、10/0、7/0、29/0、15/0。两档演示最低权益约9939、99388，三组10万探针最低约72089。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Dimitar Stoymirov",
+      "sourceFunction": "MomentumStrategyWithSMApositionSizing",
+      "sourceLines": [
+        1389,
+        1452
+      ],
+      "sourceCell": 53,
+      "cellSha256": "ed48972379e07b051074591062fd22497035d4f10ffab93738cdb0d72b193968",
+      "sourceSha256": "ffb420dcc15adeab53808de9bc16c726bf7d152796ff7f352fb062ae8c12a878",
+      "sourceFiles": {
+        "02.Momentum strategy.ipynb": "ffb420dcc15adeab53808de9bc16c726bf7d152796ff7f352fb062ae8c12a878",
+        "LICENSE": "91202476eb99eb403a6b3653fbbb162ac80fd94f88f196d915dfc05785dc5dbf"
+      },
+      "fingerprint": "14ac562ca20945931da4e490489d34575fa73a52f9e257114c0c5115c396ab9c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Stoymirov/Raven_internship_task_2025/blob/20531dbdf8de073482cbc710235238634830cb4b/02.Momentum strategy.ipynb#L1389-L1452\n# Author: Dimitar Stoymirov\n# Modified for StockLab 2027-01-01: isolate class, inline daily sizing and parameters, omit console output.\n# MIT License\n#\n# Copyright (c) 2025 Dimitar Stoymirov\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass RavenDaily_MomentumStrategyWithSMApositionSizing(bt.Strategy):\n    params = (('lookback', 20), ('threshold', 0.01), ('trade_size', 0.1), ('sma_fast_period', 20), ('sma_slow_period', 50), ('atr_period', 14))\n\n    def __init__(self):\n        self.sma_fast = bt.indicators.SimpleMovingAverage(self.data.close, period=self.p.sma_fast_period)\n        self.sma_slow = bt.indicators.SimpleMovingAverage(self.data.close, period=self.p.sma_slow_period)\n        self.crossover = bt.indicators.CrossOver(self.sma_fast, self.sma_slow)\n        self.atr = bt.indicators.ATR(self.data, period=self.p.atr_period)\n        self.buy_signals = []\n        self.sell_signals = []\n        self.equity_curve = []\n        self.max_equity = None\n\n    def next(self):\n        self.equity_curve.append(self.broker.getvalue())\n        if len(self.data) < max(self.p.lookback, self.p.sma_slow_period, self.p.atr_period):\n            return\n        momentum = self.data.close[0] / self.data.close[-self.p.lookback] - 1\n        size = self.broker.getvalue() * self.p.trade_size / self.data.close[0]\n        atr = self.atr[0]\n        if atr > 0:\n            size /= 1 + atr / self.data.close[0]\n        momentum_score = max(0, momentum - self.p.threshold) * 100\n        volume_mean = sum(self.data.volume.get(size=self.p.lookback, ago=-1)) / self.p.lookback\n        volume_score = self.data.volume[0] / volume_mean if volume_mean > 0 else 1\n        conviction_multiplier = min(momentum_score * volume_score, 2.0)\n        size *= conviction_multiplier\n        current_equity = self.broker.getvalue()\n        if self.max_equity is None or current_equity > self.max_equity:\n            self.max_equity = current_equity\n        drawdown = (self.max_equity - current_equity) / self.max_equity\n        if drawdown > 0.05:\n            size *= max(0.5, 1 - drawdown * 2)\n        if momentum < -self.p.threshold and self.position.size > 0 and (self.crossover < 0):\n            self.close()\n            self.sell_signals.append((self.data.datetime.datetime(0), self.data.close[0]))\n        elif momentum > self.p.threshold and (not self.position) and (self.crossover > 0):\n            if size > 0:\n                self.buy(size=size)\n                self.buy_signals.append((self.data.datetime.datetime(0), self.data.close[0]))\n            else:\n                None\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "lookback": 20,
+        "threshold": 0.01,
+        "trade_size": 0.1,
+        "sma_fast_period": 20,
+        "sma_slow_period": 50,
+        "atr_period": 14
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "dbbb8b2e883f344abb3bde7c963d9c3318eaeac6f6b85a301604b33ae079e903",
+          "directions": "697a0e05d8dd9a35044e4d4ac2f080e8761fb31feb06ff9f34e58ffb23ba0c58"
+        },
+        "cycle": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "41f3eaea90bef1c513bcbb7285f59373bb3725033648eebb93202a9ca60a2679",
+          "directions": "199cb011f70209f0499d7011736407480a792b48e707f415735adaaf4880d681"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "7ce7ad3f7dc13a8c601cf6e9ef7f037fda3d21742d13aa4e824218ce578da085",
+          "directions": "56935f8cd77184783fa7d5a708d64fc7455af57c495b4a9db7ba19702085ea19"
+        }
+      }
+    },
+    {
+      "id": "a459e93d72b48a8f",
+      "title": "LiuDaily · 零轴分区与柱体衰减",
+      "entry": "LiuDaily_SculpingMACD",
+      "path": "MyStrategies.py",
+      "sourceUrl": "https://github.com/ytliu74/Strategy_Optimizer/blob/8c5bcd68a9c021fd0d5a7a468718c76488a9cbcd/MyStrategies.py",
+      "framework": "LiuDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。单股日线收盘计算、次开市价，未设额外滑点，平台默认单边0.05%。跳空可拒单，不代表可投资业绩。筛查时2星，原佣金0。日线原类默认参数，原现金90%向下取整股。费用影响后续股数。源文件第176–230行。金叉买。零轴上入场等死叉，零轴下入场时若仍在零轴下则柱体收缩即退，否则等死叉。原信号状态在发单时更新，跳空拒单可能使状态偏离实际持仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为86/0、86/0、41/0、37/0、39/0。两档演示最低权益约7403、73945，三组10万探针最低约81372。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "CancerHenry / ytliu74",
+      "sourceFunction": "SculpingMACD",
+      "sourceLines": [
+        176,
+        230
+      ],
+      "sourceSha256": "db3ae70fded6bf932a0d27690be4ec59bb6d6e7e27a8c0c439b7ec46edc483d5",
+      "sourceFiles": {
+        "MyStrategies.py": "db3ae70fded6bf932a0d27690be4ec59bb6d6e7e27a8c0c439b7ec46edc483d5",
+        "LICENSE": "2daa49fd706809f87dc8fb5da228e90af39742b1ed81e77fe7019378ad7659af",
+        "Sculping_MACD/main.py": "8c0fef970fc015357469517a2a65eacda397b0488ae3fdefa9701cbbf44a8041",
+        "trade_analyzer.py": "ff19818d225d9cf193678aa319b1e93139cbdc91c6a5cacee9e15a600454dc81"
+      },
+      "fingerprint": "252dd628386f2684f2266bce7ef532041cda765e2b97d96806a85d6ed9d03332",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/ytliu74/Strategy_Optimizer/blob/8c5bcd68a9c021fd0d5a7a468718c76488a9cbcd/MyStrategies.py#L176-L230\n# Author: CancerHenry / ytliu74\n# Modified for StockLab 2027-01-01: isolate class, inline daily sizing and parameters, omit console output.\n# MIT License\n#\n# Copyright (c) 2021 CancerHenry\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass LiuDaily_SculpingMACD(bt.Strategy):\n    \"\"\"\n    Extract from my TradingView strategy: Sculping MACD\n\n    Using EMA.\n\n    params:[``pfast``:13, ``pslow``:26, ``psignal``:9, ``long_above_zero``, ``long_below_zero``, ``movav``]\n    \"\"\"\n    params = {'pfast': 13, 'pslow': 26, 'psignal': 9, 'long_above_zero': True, 'long_below_zero': True}\n    is_long_above = False\n    is_long_below = False\n\n    def __init__(self):\n        MACD = bt.ind.MACDHisto(period_me1=self.params.pfast, period_me2=self.params.pslow, period_signal=self.params.psignal, movav=bt.ind.EMA)\n        self.macd = MACD.macd\n        self.signal = MACD.signal\n        self.hist = MACD.histo\n        self.crossover = bt.ind.CrossOver(self.macd, self.signal)\n\n    def next(self):\n        if not self.position:\n            if self.params.long_above_zero:\n                if self.crossover > 0 and self.macd >= 0:\n                    self.buy(size=int(self.broker.getcash() / self.data.close[0] * 0.9))\n                    self.is_long_above = True\n            if self.params.long_below_zero:\n                if self.crossover > 0 and self.macd < 0:\n                    self.buy(size=int(self.broker.getcash() / self.data.close[0] * 0.9))\n                    self.is_long_below = True\n        else:\n            if self.is_long_above:\n                if self.crossover < 0 and self.is_long_above:\n                    self.close()\n                    self.is_long_above = False\n            if self.is_long_below:\n                if self.macd < 0 and self.hist[-1] > self.hist or (self.macd >= 0 and self.crossover < 0):\n                    self.close()\n                    self.is_long_below = False\n",
+      "fills": 86,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "pfast": 13,
+        "pslow": 26,
+        "psignal": 9,
+        "long_above_zero": true,
+        "long_below_zero": true
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "094841232530d35d770cbb64a1406560459753f20c8a78062a30ad812eda1915",
+          "directions": "dce4dae123d1d4b76a47329745a1c190345dbca5ffb59ac9f38a26dfc11d476f"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "47b930893167d06ba7b897b3b60d477b164a4dd254f9c4d284632d44f522033d",
+          "directions": "ac7a9374b09e0765b2d9f7ddd41cb843a740d0a340a090ce6d76bc151a6305f9"
+        },
+        "shock": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "6267fa9f2da77cd4d6c79c5251bc60336e0c31d94dafa681849926a98ca5b3d4",
+          "directions": "6455943d9cea09b54a5ab36f682430a1496f1b80bebc57da911bde2cb0f62015"
+        }
+      }
+    }
+  ]
+}

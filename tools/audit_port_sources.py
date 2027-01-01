@@ -34,6 +34,7 @@ import import_daily50 as daily50
 import import_daily52 as daily52
 import import_daily54 as daily54
 import import_daily55 as daily55
+import import_daily56 as daily56
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -101,6 +102,10 @@ if __name__ == "__main__":
     parser.add_argument("nexus", type=Path)
     parser.add_argument("academy", type=Path)
     parser.add_argument("him", type=Path)
+    parser.add_argument("dolinska", type=Path)
+    parser.add_argument("emmadi", type=Path)
+    parser.add_argument("raven", type=Path)
+    parser.add_argument("liu", type=Path)
     parser.add_argument("duckling", type=Path)
     parser.add_argument("ludoon", type=Path)
     parser.add_argument("pine", type=Path)
@@ -153,6 +158,10 @@ if __name__ == "__main__":
             (a.nexus, daily55.importer(daily55.B)),
             (a.academy, daily55.importer(daily55.C)),
             (a.him, daily55.importer(daily55.D)),
+            (a.dolinska, daily56.importer(daily56.A)),
+            (a.emmadi, daily56.importer(daily56.B)),
+            (a.raven, daily56.importer(daily56.C)),
+            (a.liu, daily56.importer(daily56.D)),
             (a.duckling, daily54.importer(daily54.A)),
             (a.ludoon, daily47.importer(daily47.Q)),
             (a.pine, import_pine_signals),
