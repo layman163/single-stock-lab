@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "dad72233cf0cf0d8",
+      "title": "StockDaily · 排列与动量冷却",
+      "entry": "StockDaily_s1_trend_signal",
+      "path": "scripts/strategies.py",
+      "sourceUrl": "https://github.com/yudabitrends/stock-daily/blob/a7d08b0cb0f7da3290d3510afe151a39bb4896f0/scripts/strategies.py",
+      "framework": "StockDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原SPY或QQQ日线信号转单股，按原signal字段，未就绪不持仓。原版没有股数、账户或费用。平台持多一股或空仓，次开市价、默认单边0.05%，无额外滑点。资金利用率可能极低，拒单可能导致持仓偏离目标，不代表可投资业绩。第26根起内部判定，第30根才输出。收盘低于7日均线且7日线低于20日线则退出。非此排列且10日收益为正、距退出至少7根时进入。1万、10万演示及趋势、周期、冲击的成交/拒单分别为44/0、44/0、19/0、39/0、43/0。两档演示最低权益约9991、99991，三组10万探针最低约99946。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "yudabitrends",
+      "sourceFunction": "s1_trend_signal",
+      "sourceLines": [
+        65,
+        131
+      ],
+      "sourceSha256": "674f5c0eb56569fc81916a8c7d54a17165db50f11d41bab957b86ec0a40ec40c",
+      "sourceFiles": {
+        "scripts/strategies.py": "674f5c0eb56569fc81916a8c7d54a17165db50f11d41bab957b86ec0a40ec40c",
+        "scripts/report.py": "38f1c8a6e232bf1de3b09e2eb3357e34352d9b76584db2003245915cbf537eeb",
+        "LICENSE": "2428aec7531520644e49a30163111fda8e041b4bfde180c1129b2bed95029470"
+      },
+      "fingerprint": "af4c886817357c00ab939b2afe9266f679c238c6a2094998b27fbb20a591e4d2",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/yudabitrends/stock-daily/blob/a7d08b0cb0f7da3290d3510afe151a39bb4896f0/scripts/strategies.py#L65-L131\n# Modified for StockLab: stream daily signals, map LONG to one share at next open\n# MIT License\n#\n# Copyright (c) 2026 yudabitrends\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.long=False\n        self.last_sell=-999\n        self.previous=0\n        self.macd=0\n        self.vols=[]\n\n    def std(self,values):\n        mean=math.fsum(values)/20\n        return math.sqrt(math.fsum((x-mean)**2 for x in values)/19)\n\n    def step(self,c,month):\n        xs=self.prices\n        i=len(xs)\n        xs.append(c)\n        if i>=25:\n            fast=math.fsum(xs[-7:])/7\n            bearish=c<fast<math.fsum(xs[-20:])/20\n            if bearish and self.long:\n                self.long=False\n                self.last_sell=i\n            elif not bearish and i-self.last_sell>=7 and c>xs[-11]:\n                self.long=True\n        return int(i>=29 and self.long)\n\nclass StockDaily_s1_trend_signal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c,self.data.datetime.date(0).month)\n        self.order_target_size(target=w)\n",
+      "fills": 44,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "c99ede838fa0b8f6244996254345fa0c67e0388cbd93e97d0d089e33168b80d7",
+          "directions": "5496af14af73c5d74819fbf9f987a64906e340bbf8633e8b4ac19a45cdb51bb6"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "d7dbe5954c8830b5a8e6dd361483d38e8de1bc2cce9a3cb0a8c2910bb17a1a37",
+          "directions": "059fa3be62213ddea9c5a9163104cab384aaf74daf6be8abbd7364ebe2d877f6"
+        },
+        "shock": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "8ff60e789c5f244ac7307e75c910e3dabf8c586f1d426fc2de61b2b884556510",
+          "directions": "9482c6c9c22fc970f46c6072e9f6f97bcb515a357a87f14ab137ef2359558551"
+        }
+      }
+    },
+    {
+      "id": "03151a88bbc87e9f",
+      "title": "StockDaily · 多指标积分与持有期",
+      "entry": "StockDaily_s2_score_signal",
+      "path": "scripts/strategies.py",
+      "sourceUrl": "https://github.com/yudabitrends/stock-daily/blob/a7d08b0cb0f7da3290d3510afe151a39bb4896f0/scripts/strategies.py",
+      "framework": "StockDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原SPY或QQQ日线信号转单股，按原signal字段，未就绪不持仓。原版没有股数、账户或费用。平台持多一股或空仓，次开市价、默认单边0.05%，无额外滑点。资金利用率可能极低，拒单可能导致持仓偏离目标，不代表可投资业绩。第253根起按均线排列、MACD、动量、RSI、布林带和波动率评分，第260根才输出。至少5分且离场满3根才入。持有满3根且当日非正分，或满2根空头排列且RSI大于50时退。另以信号日收盘价为基数，收盘跌超8%即退，或涨超20%且RSI大于70时退。只按收盘判断，不模拟盘中保护单。1万、10万演示及趋势、周期、冲击的成交/拒单分别为56/0、56/0、25/0、27/0、31/0。两档演示最低权益约9958、99958，三组10万探针最低约99954。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "yudabitrends",
+      "sourceFunction": "s2_score_signal",
+      "sourceLines": [
+        151,
+        266
+      ],
+      "sourceSha256": "674f5c0eb56569fc81916a8c7d54a17165db50f11d41bab957b86ec0a40ec40c",
+      "sourceFiles": {
+        "scripts/strategies.py": "674f5c0eb56569fc81916a8c7d54a17165db50f11d41bab957b86ec0a40ec40c",
+        "scripts/report.py": "38f1c8a6e232bf1de3b09e2eb3357e34352d9b76584db2003245915cbf537eeb",
+        "LICENSE": "2428aec7531520644e49a30163111fda8e041b4bfde180c1129b2bed95029470"
+      },
+      "fingerprint": "8aa5098b8475b43516a9a99e54d6d0cbd53c883610884915975f8c501ed79e10",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/yudabitrends/stock-daily/blob/a7d08b0cb0f7da3290d3510afe151a39bb4896f0/scripts/strategies.py#L151-L266\n# Modified for StockLab: stream daily signals, map LONG to one share at next open\n# MIT License\n#\n# Copyright (c) 2026 yudabitrends\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.long=False\n        self.last_sell=-999\n        self.previous=0\n        self.macd=0\n        self.vols=[]\n\n    def std(self,values):\n        mean=math.fsum(values)/20\n        return math.sqrt(math.fsum((x-mean)**2 for x in values)/19)\n\n    def step(self,c,month):\n        xs=self.prices\n        i=len(xs)\n        xs.append(c)\n        if not i:\n            self.fast=self.slow=c\n        self.fast+=(c-self.fast)*2/13\n        self.slow+=(c-self.slow)*2/27\n        diff=self.fast-self.slow\n        self.macd+=(diff-self.macd)*0.2\n        if i>=20:\n            returns=[math.log(xs[j]/xs[j-1]) for j in range(-20,0)]\n            self.vols.append(self.std(returns))\n        if i>=252:\n            fast=math.fsum(xs[-7:])/7\n            mid=math.fsum(xs[-20:])/20\n            bearish=c<fast<mid\n            moves=[xs[j]-xs[j-1] for j in range(-14,0)]\n            gain=math.fsum(max(x,0) for x in moves)\n            loss=math.fsum(max(-x,0) for x in moves)\n            rsi=100*gain/(gain+loss) if gain+loss else 50\n            score=-2 if bearish else 2\n            score+=int(diff>self.macd)+int(c>math.fsum(xs[-200:])/200)\n            score+=int(c>xs[-22])+int(c>xs[-64])\n            score+=2*int(rsi<30)-2*int(rsi>75)\n            score+=int(c<mid-2*self.std(xs[-20:]))\n            score+=int(self.vols[-1]>1.25*math.fsum(self.vols[-20:])/20)\n            if self.long:\n                self.hold+=1\n                if ((score<=0 and self.hold>=3) or (bearish and rsi>50 and self.hold>=2)\n                    or c<self.entry*0.92 or (c>self.entry*1.20 and rsi>70)):\n                    self.long=False\n                    self.last_sell=i\n            elif score>=5 and i-self.last_sell>=3:\n                self.entry=c\n                self.long=True\n                self.hold=0\n        return int(i>=259 and self.long)\n\nclass StockDaily_s2_score_signal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c,self.data.datetime.date(0).month)\n        self.order_target_size(target=w)\n",
+      "fills": 56,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "2829b9450f01733a64f0a43ea44efa33add92d66872d35bab18ad64a97cc8e20",
+          "directions": "93ef1f354e9af806a10ed54b1a1fa25728c04a963ac95dca6a4f3eb1ac84ffb0"
+        },
+        "cycle": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "d5ea52fa4f4fcd1ea8d92532ac1c062905e2b6fd0263daa60d7eb7c3648af3b2",
+          "directions": "f9004b95343797cdf057dd70ab22007f8b6a7119f297f4aa8932f3afd4182ca9"
+        },
+        "shock": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "5372b2e864115c6cb7f2ccecbb49dae6bfd8f0b8e1012f0e1924e4a2f7beb10e",
+          "directions": "ee1f8e1e7d9f41f24ed4184d9f460396e51d9f3493a946f11818e06ebf7e40fd"
+        }
+      }
+    },
+    {
+      "id": "1d5246ac99253878",
+      "title": "StockDaily · 月初双区间动量锁存",
+      "entry": "StockDaily_s3_momentum_signal",
+      "path": "scripts/strategies.py",
+      "sourceUrl": "https://github.com/yudabitrends/stock-daily/blob/a7d08b0cb0f7da3290d3510afe151a39bb4896f0/scripts/strategies.py",
+      "framework": "StockDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原SPY或QQQ日线信号转单股，按原signal字段，未就绪不持仓。原版没有股数、账户或费用。平台持多一股或空仓，次开市价、默认单边0.05%，无额外滑点。资金利用率可能极低，拒单可能导致持仓偏离目标，不代表可投资业绩。第253根起仅在月份变化首根决策，第260根才输出。252至21根前涨超5%且近21根收益高于负5%时入，前段跌超5%或后段跌超8%时退。周期探针无成交。1万、10万演示及趋势、周期、冲击的成交/拒单分别为7/0、7/0、4/0、0/0、2/0。两档演示最低权益约9991、99991，三组10万探针最低约99979。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "yudabitrends",
+      "sourceFunction": "s3_momentum_signal",
+      "sourceLines": [
+        272,
+        316
+      ],
+      "sourceSha256": "674f5c0eb56569fc81916a8c7d54a17165db50f11d41bab957b86ec0a40ec40c",
+      "sourceFiles": {
+        "scripts/strategies.py": "674f5c0eb56569fc81916a8c7d54a17165db50f11d41bab957b86ec0a40ec40c",
+        "scripts/report.py": "38f1c8a6e232bf1de3b09e2eb3357e34352d9b76584db2003245915cbf537eeb",
+        "LICENSE": "2428aec7531520644e49a30163111fda8e041b4bfde180c1129b2bed95029470"
+      },
+      "fingerprint": "8ebc9514f8e98c5cc3290599bfb1875a3bf7b7da611fe56822444059264001a3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/yudabitrends/stock-daily/blob/a7d08b0cb0f7da3290d3510afe151a39bb4896f0/scripts/strategies.py#L272-L316\n# Modified for StockLab: stream daily signals, map LONG to one share at next open\n# MIT License\n#\n# Copyright (c) 2026 yudabitrends\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.long=False\n        self.last_sell=-999\n        self.previous=0\n        self.macd=0\n        self.vols=[]\n\n    def std(self,values):\n        mean=math.fsum(values)/20\n        return math.sqrt(math.fsum((x-mean)**2 for x in values)/19)\n\n    def step(self,c,month):\n        xs=self.prices\n        i=len(xs)\n        xs.append(c)\n        if i>=252 and month!=self.previous:\n            older=xs[-22]/xs[-253]-1\n            recent=c/xs[-22]-1\n            if not self.long and older>0.05 and recent>-0.05:\n                self.long=True\n            elif self.long and (older< -0.05 or recent< -0.08):\n                self.long=False\n        self.previous=month\n        return int(i>=259 and self.long)\n\nclass StockDaily_s3_momentum_signal(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c,self.data.datetime.date(0).month)\n        self.order_target_size(target=w)\n",
+      "fills": 7,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "9589238a04e26593469684823d916c909ebe95757078d761620bcc66c2c2498a",
+          "directions": "3075bccb5abda0bdf8658f549f1c255adf367cd019df146d4c893589a27eeb47"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "9e68ca4efb6d744ec58da5d492f97184df261d76852dfdb7e73201e24d29480e",
+          "directions": "581a13fcfc9116a9891a1bbf75f4552361b886ecb496a89fe3e6b7cf6cd95e3b"
+        }
+      }
+    }
+  ]
+}

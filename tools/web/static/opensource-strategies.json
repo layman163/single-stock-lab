@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 926,
-    "validated": 767,
+    "total": 929,
+    "validated": 770,
     "noTrades": 107,
     "excluded": 52
   },
@@ -4182,6 +4182,12 @@
       "commit": "0218f55de06d24ce389a2fc1c2f9ff504d52dbee",
       "license": "MIT",
       "scope": "Quant Research Contributors · daily target weights"
+    },
+    {
+      "repository": "https://github.com/yudabitrends/stock-daily",
+      "commit": "a7d08b0cb0f7da3290d3510afe151a39bb4896f0",
+      "license": "MIT",
+      "scope": "yudabitrends · daily LONG or FLAT signals"
     }
   ],
   "chunks": [
@@ -4456,6 +4462,10 @@
     {
       "file": "opensource-strategies-068.json",
       "sha256": "826791c2ecfe094039629ac33c3d924f6bdd3c6d8a22b5bd313f42e8b1209636"
+    },
+    {
+      "file": "opensource-strategies-069.json",
+      "sha256": "58835700c418ed28e06a2e6676cce2a004b916e18ceee2585b1f445706831e57"
     }
   ]
 }
