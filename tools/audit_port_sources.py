@@ -27,6 +27,7 @@ import import_daily42 as daily42
 import import_daily43 as daily43
 import import_daily44 as daily44
 import import_daily45 as daily45
+import import_daily46 as daily46
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -84,6 +85,7 @@ def audit(root, importer, published):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ludoon", type=Path)
     parser.add_argument("pine", type=Path)
     parser.add_argument("vnpy", type=Path)
     parser.add_argument("ta4j", type=Path)
@@ -123,7 +125,8 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily42.importer(owner)) for owner in daily42.PROJECTS),
             *((getattr(a, owner), daily43.importer(owner)) for owner in daily43.PROJECTS),
             *((getattr(a, owner), daily44.importer(owner)) for owner in daily44.PROJECTS),
-            *((getattr(a, owner), daily45.importer(owner)) for owner in daily45.PROJECTS),
+            (getattr(a, daily46.OWNER), daily46.importer(daily46.OWNER)),
+            (a.ludoon, daily46.importer(daily46.Q)),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),

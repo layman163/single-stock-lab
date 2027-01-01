@@ -179,7 +179,7 @@ def ledger(req, tape):
     return {"equity": equity, "fills": fills, "rejected": rejected, "shortBars": short}
 
 
-def verify(data, proofs=None, *, projects=PROJECTS):
+def verify(data, proofs=None, *, projects=PROJECTS, ledger_for=None):
     frameworks = {r[-1] for r in projects.values()}
     rows = {r["id"]: r for r in oss_catalog.load()["entries"] if r["framework"] in frameworks}
     if set(data) != set(rows) or not rows:
@@ -192,7 +192,7 @@ def verify(data, proofs=None, *, projects=PROJECTS):
             if len(tape) != 768:
                 raise ValueError("Incomplete tape")
             req = market(m, 768)
-            expected = ledger(req, tape)
+            expected = ledger_for(req, tape, row) if ledger_for else ledger(req, tape)
             check = row["prefixChecks"][m]
             fills = expected["fills"]
             if (
@@ -213,7 +213,7 @@ def verify(data, proofs=None, *, projects=PROJECTS):
     return len(rows) * len(MODES)
 
 
-def verify_demo(roots, *, generate_targets=generate):
+def verify_demo(roots, *, generate_targets=generate, account_for=None):
     """Compare both demo budgets with source weights, independently of catalog totals."""
     request = {"source": "demo", "years": 0, "action": "run", "stake": 1, "fee": 0.05}
     rows = studio.history(request)[1]
@@ -228,7 +228,9 @@ def verify_demo(roots, *, generate_targets=generate):
         row = catalog[k]
         stats = []
         for cash in (10000, 100000):
-            _, equity, legacy, fills, rejected, short = account(rows, data[k]["demo"], cash)
+            _, equity, legacy, fills, rejected, short = (
+                account_for(row) if account_for else account
+            )(rows, data[k]["demo"], cash)
             actual = studio.handle(
                 {
                     **request,

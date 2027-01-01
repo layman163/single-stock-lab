@@ -44,5 +44,44 @@
     "comparison": "LiangDaily_Lrolling_std",
     "reason": "年化仅对同一20日样本标准差乘固定系数，调整阈值及敞口档位不足以判定为独立策略。",
     "evidence": "docs/oss-round44.md"
+  },
+  {
+    "repository": "https://github.com/4realinsane300/quant-backtest-strategies",
+    "commit": "2b04fe4ebe33e971b1a8c79c54c0083927b2ff80",
+    "path": "strategies/more.py",
+    "sourceFunction": "momentum_skip",
+    "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+    "entries": [
+      "Ludoon_Qmomentum_skip"
+    ],
+    "comparison": "StockForge_momentum_12_1",
+    "reason": "跳过近月后用更早的两日收盘比较正动量，仅窗口不同",
+    "evidence": "docs/oss-round46.md"
+  },
+  {
+    "repository": "https://github.com/4realinsane300/quant-backtest-strategies",
+    "commit": "2b04fe4ebe33e971b1a8c79c54c0083927b2ff80",
+    "path": "strategies/more.py",
+    "sourceFunction": "rsi_trend",
+    "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+    "entries": [
+      "Ludoon_Qrsi_trend"
+    ],
+    "comparison": "HK_BandRSI",
+    "reason": "同一强弱双阈值顺势锁存，平滑、阈值和仓位变化不足以独立",
+    "evidence": "docs/oss-round46.md"
+  },
+  {
+    "repository": "https://github.com/4realinsane300/quant-backtest-strategies",
+    "commit": "2b04fe4ebe33e971b1a8c79c54c0083927b2ff80",
+    "path": "strategies/more.py",
+    "sourceFunction": "aroon",
+    "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+    "entries": [
+      "Ludoon_Qaroon"
+    ],
+    "comparison": "Saraid_AroonIndicator",
+    "reason": "同一高低点先后判断，加近期高点阈值不足以证明独立",
+    "evidence": "docs/oss-round46.md"
   }
 ]

@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 843,
-    "validated": 691,
+    "total": 851,
+    "validated": 699,
     "noTrades": 100,
     "excluded": 52
   },
@@ -4062,6 +4062,12 @@
       "commit": "4c60b846914cbfd0932e47b39f493636c8f58116",
       "license": "MIT",
       "scope": "mangalvinayak13-vin · single-symbol daily target weights"
+    },
+    {
+      "repository": "https://github.com/4realinsane300/quant-backtest-strategies",
+      "commit": "2b04fe4ebe33e971b1a8c79c54c0083927b2ff80",
+      "license": "MIT",
+      "scope": "ludoonchart · single-symbol daily target weights"
     }
   ],
   "chunks": [
@@ -4280,6 +4286,10 @@
     {
       "file": "opensource-strategies-054.json",
       "sha256": "0f53438e91a1edd07d4a5931817642c2094776680a49cc62b7f03365f5d107b2"
+    },
+    {
+      "file": "opensource-strategies-055.json",
+      "sha256": "17c457acac5a2ab6b1538be1436f177ef254869d35c81f0890a6d5a1b20f5358"
     }
   ]
 }
