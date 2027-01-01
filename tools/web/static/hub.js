@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id),
     return e;
   };
 let credential = "",
+  selectionLimit = null,
   base = [],
   owned = [],
   available = false,
@@ -123,12 +124,16 @@ const runnable = (r) =>
   r.engine === "native" ||
   (available &&
     (r.origin === "oss" || !remote.target || remote.privateEnabled));
+function selectionCount() {
+  const suffix = selectionLimit ? " / " + selectionLimit : "";
+  $("selected").textContent = "已选 " + chosen.size + suffix;
+}
 function draw() {
   const list = $("list"),
     rows = visible();
   list.replaceChildren();
   $("count").textContent = rows.length + " 条";
-  $("selected").textContent = "已选 " + chosen.size;
+  selectionCount();
   for (const r of rows) {
     const line = node("div"),
       c = node("input"),
@@ -141,7 +146,7 @@ function draw() {
     c.onchange = () => {
       if (c.checked) chosen.set(r.uid, r.hash);
       else chosen.delete(r.uid);
-      $("selected").textContent = "已选 " + chosen.size;
+      selectionCount();
     };
     d.append(
       node("b", r.title),
@@ -772,6 +777,10 @@ for (const id of ["ranking", "eligible", "minTrades", "maxDD", "floor"])
   $(id).oninput = display;
 $("run").onclick = safe(async () => {
   if (!chosen.size) throw Error("请先选择策略。");
+  if (selectionLimit && chosen.size > selectionLimit)
+    throw Error(
+      `已选 ${chosen.size} 条，单批上限 ${selectionLimit} 条。请缩小选择范围。`,
+    );
   const data = await api("start", {
     selection: [...chosen].map(([uid, hash]) => ({ uid, hash })),
     source: $("market").value,
@@ -800,6 +809,7 @@ for (const action of ["cancel", "resume"])
 $("load").onclick = safe(() => poll($("history").value));
 safe(async () => {
   const data = await api("public");
+  selectionLimit = data.selectionLimit;
   base = data.rows;
   updateWorker(data);
   $("login").hidden = !data.localLogin;

@@ -17,7 +17,7 @@ import hub_inputs
 import strategy_params
 import studio
 
-LIMIT = 1024
+LIMIT = 1280
 LOCK = threading.Lock()
 RUNNING = {}
 
@@ -332,7 +332,8 @@ def plan_for(row, config):
 
 def prepare(db, req):
     items = req.get("selection")
-    require(isinstance(items, list) and 0 < len(items) <= LIMIT)
+    require(isinstance(items, list) and items, "请先选择策略。")
+    require(len(items) <= LIMIT, f"已选 {len(items)} 条，单批上限 {LIMIT} 条。请缩小选择范围。")
     config = {
         k: req[k]
         for k in ("source", "start", "split", "end", "rolling", "capital", "stake", "symbols")
@@ -456,6 +457,7 @@ def dispatch(root, subject, req):
             "worker": local_worker() or execution.ready(),
             "remote": execution.capabilities(),
             "weights": evaluation_v2.WEIGHTS,
+            "selectionLimit": LIMIT,
         }
     if not subject:
         raise PermissionError

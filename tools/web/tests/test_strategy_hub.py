@@ -134,6 +134,29 @@ class Deploy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 hub.prepare(db, {**CFG, "selection": selection[:1] * 2})
 
+    def test_selection_limit_and_atomic_overflow(self):
+        limit = self.post({"action": "public"})["selectionLimit"]
+        self.assertEqual(limit, 1280)
+        selection = []
+        with (
+            closing(hub.open_db(self.root, "a")) as db,
+            patch.object(hub, "local_worker", return_value=True),
+        ):
+            for r in hub.originals()[0].values():
+                selection.append({"uid": r["uid"], "hash": r["hash"]})
+            while len(selection) <= limit:
+                row = hub.save(db, {**LEGACY, "legacy": str(len(selection))})
+                selection.append({"uid": row["uid"], "hash": row["hash"]})
+            req = {**CFG, "action": "start", "selection": selection[: limit + 1]}
+            self.assertLess(len(json.dumps(req).encode()), 512 * 1024)
+            error = self.post(req, expected=400)["error"]
+            self.assertIn(str(limit + 1), error)
+            self.assertIn(str(limit), error)
+            self.assertEqual(db.execute("SELECT count(*) FROM jobs").fetchone()[0], 0)
+            job = hub.prepare(db, {**req, "selection": selection[:limit]})
+            actual = db.execute("SELECT uid,hash FROM tasks WHERE job=? ORDER BY seq", (job,))
+            self.assertEqual([dict(row) for row in actual], selection[:limit])
+
     def test_native_versioned_batch(self):
         n = hub.originals()[0]["native:w75"]
         fork = self.post(
