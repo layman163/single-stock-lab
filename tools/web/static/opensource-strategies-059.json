@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "78cf4a40d037b43a",
+      "title": "CrazyAlgo · 整根缺口顺势",
+      "entry": "CrazyAlgo_FullGap",
+      "path": "src/technical_analysis/strategies/gap_trading.py",
+      "sourceUrl": "https://github.com/CrazyAlgo/technical-analysis-strategies/blob/49497e6183f8d6278365457a631fbeb87ba14fb3/src/technical_analysis/strategies/gap_trading.py",
+      "framework": "CrazyAlgo",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。来源筛查时0星。上游只给方向，无原生股数或成交反馈。按研究约定将+1/0/−1分别映射为全仓多/空仓/全仓空，逐日再平衡。上游独立评估器按收盘收益及换手0.1%计费，平台次开整股，可能因拒单偏离目标，不代表原收益。源文件第5–36行。当日最低严格高于前高则做多，最高严格低于前低则做空，其余空仓。须等今日收盘确认整根缺口。1万、10万演示及趋势、周期、冲击的成交/拒单分别为60/20、46/27、10/2、8/2、10/2。两档演示最低权益约10000、100000，三组10万探针最低约96653。部分样本成交稀疏。 合成回测中出现 27 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "CrazyAlgo",
+      "sourceFunction": "generate_signals",
+      "sourceLines": [
+        5,
+        36
+      ],
+      "sourceSha256": "585cf30c97257c31e72641a8e864de1bbf61fe957b2dc5d751918b29a0960ee1",
+      "sourceFiles": {
+        "LICENSE": "f2f9c1628b7f7bdda0f213ea3bb58798b656476e25e6a6384dbe4a00f5b59d1d",
+        "src/technical_analysis/indicators/vwap.py": "a918e42ed8c6f1cb4e8e803e79be8dd2304d5013b723ccf1755329cffe90a3bd",
+        "src/technical_analysis/evaluation/backtest.py": "cdba570fe7b0a180ff722e4f338a48715a13b622a03565683090b8e78d7d7e6b",
+        "src/technical_analysis/strategies/gap_trading.py": "585cf30c97257c31e72641a8e864de1bbf61fe957b2dc5d751918b29a0960ee1"
+      },
+      "fingerprint": "028bc900cc115928fa124ba1853b38b634d2a2114f7b324ba9b0b131143afa2f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/CrazyAlgo/technical-analysis-strategies/blob/49497e6183f8d6278365457a631fbeb87ba14fb3/src/technical_analysis/strategies/gap_trading.py#L5-L36\n# Author: CrazyAlgo\n# Modified for StockLab: FullGap, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 CrazyAlgo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if not i:return 0\n        return 1 if l>H[-2] else -1 if h<L[-2] else 0\n\nclass CrazyAlgo_FullGap(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 46,
+      "rejected": 27,
+      "shortBars": 26,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 2,
+          "sha256": "59ea0cb7e513c52c81dd4b53b625275b6dd4780de136cab142733fc6f05b9b1b",
+          "directions": "b434e5456edd484783db7f3a19f7c1669165fd321390c4f6ce72cbad74b92971"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 2,
+          "sha256": "c86756df510963f224470066a312d6aed0a1eae2f3f9483e500aefc42505fb70",
+          "directions": "fb9e7b151e2788d9393aed6ee5ce68763ef562f1bbb88e0c010a619082c832b1"
+        },
+        "shock": {
+          "fills": 10,
+          "rejected": 2,
+          "sha256": "4ef64454b0fc3fbdd030ce17a1cb007ee0e08fe088152aa37cd6ad13b17117c3",
+          "directions": "e0988322649463030bdece852f6d30d4549768f7aa3f1c4e8d90337edb816f4c"
+        }
+      }
+    },
+    {
+      "id": "fa2a409db4c2fae2",
+      "title": "CrazyAlgo · 累计量权均价穿越",
+      "entry": "CrazyAlgo_VWAPCross",
+      "path": "src/technical_analysis/strategies/vwap_crossover.py",
+      "sourceUrl": "https://github.com/CrazyAlgo/technical-analysis-strategies/blob/49497e6183f8d6278365457a631fbeb87ba14fb3/src/technical_analysis/strategies/vwap_crossover.py",
+      "framework": "CrazyAlgo",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。来源筛查时0星。上游只给方向，无原生股数或成交反馈。按研究约定将+1/0/−1分别映射为全仓多/空仓/全仓空，逐日再平衡。上游独立评估器按收盘收益及换手0.1%计费，平台次开整股，可能因拒单偏离目标，不代表原收益。源文件第7–41行。按日线典型价自样本起点累计量权均价，非逐笔均价。仅收盘上穿或下穿当天给多或空，未穿越即空仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为33/3、20/10、10/4、19/5、21/6。两档演示最低权益约10000、100000，三组10万探针最低约95631。 合成回测中出现 10 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "CrazyAlgo",
+      "sourceFunction": "generate_signals",
+      "sourceLines": [
+        7,
+        41
+      ],
+      "sourceSha256": "979879de6d13dab55d8b8091cd1c9b274a70c4705cfb5a68f6d901cca0e6efd5",
+      "sourceFiles": {
+        "LICENSE": "f2f9c1628b7f7bdda0f213ea3bb58798b656476e25e6a6384dbe4a00f5b59d1d",
+        "src/technical_analysis/indicators/vwap.py": "a918e42ed8c6f1cb4e8e803e79be8dd2304d5013b723ccf1755329cffe90a3bd",
+        "src/technical_analysis/evaluation/backtest.py": "cdba570fe7b0a180ff722e4f338a48715a13b622a03565683090b8e78d7d7e6b",
+        "src/technical_analysis/strategies/vwap_crossover.py": "979879de6d13dab55d8b8091cd1c9b274a70c4705cfb5a68f6d901cca0e6efd5"
+      },
+      "fingerprint": "3c0c055f2d364c7739b208e34ed9ef22d41920f2f25cd8d61757af38b5d08729",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/CrazyAlgo/technical-analysis-strategies/blob/49497e6183f8d6278365457a631fbeb87ba14fb3/src/technical_analysis/strategies/vwap_crossover.py#L7-L41\n# Author: CrazyAlgo\n# Modified for StockLab: VWAPCross, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 CrazyAlgo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.flow+=(h+l+c)/3*v\n        s.valid+=v\n        avg=s.flow/s.valid if s.valid else float('nan')\n        prior=s.prev\n        s.prev=avg\n        if not i:return 0\n        return 1 if c>avg and C[-2]<=prior else -1 if c<avg and C[-2]>=prior else 0\n\nclass CrazyAlgo_VWAPCross(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 20,
+      "rejected": 10,
+      "shortBars": 11,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 4,
+          "sha256": "3f97321d7c53f698e552e4dd1ac572912d792e0de6f748f899b7ed36dbcd9233",
+          "directions": "ab4100932ecdad7ad877b3cf72c9adccf6a1c0c6c7bd36433d1527343d068ad5"
+        },
+        "cycle": {
+          "fills": 19,
+          "rejected": 5,
+          "sha256": "f2732be9ea76d824e552cc52d392e222da4792591213c4cb33fd94f6ddfc72a0",
+          "directions": "d0c195ab414e321b925667711862ab55a55e2abde1823059d54d3b90a9172945"
+        },
+        "shock": {
+          "fills": 21,
+          "rejected": 6,
+          "sha256": "dc7d1834a0a553f73eb4313cca4b938018c8ee8010a668a38806b4386aadd53b",
+          "directions": "b2e75a69d25066748484cbd30e3ba47d327645cad40f683dc2650ba572ac78cc"
+        }
+      }
+    },
+    {
+      "id": "291f169b7657e512",
+      "title": "CrazyAlgo · 累计量权回踩确认",
+      "entry": "CrazyAlgo_VWAPRetest",
+      "path": "src/technical_analysis/strategies/vwap_pullback.py",
+      "sourceUrl": "https://github.com/CrazyAlgo/technical-analysis-strategies/blob/49497e6183f8d6278365457a631fbeb87ba14fb3/src/technical_analysis/strategies/vwap_pullback.py",
+      "framework": "CrazyAlgo",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。来源筛查时0星。上游只给方向，无原生股数或成交反馈。按研究约定将+1/0/−1分别映射为全仓多/空仓/全仓空，逐日再平衡。上游独立评估器按收盘收益及换手0.1%计费，平台次开整股，可能因拒单偏离目标，不代表原收益。源文件第7–58行。按日线典型价自样本起点累计量权均价，非逐笔均价。此前五根至少四次收在均价同侧，当天触线回到该侧且实体顺向才给多或空，否则空仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为4/1、4/1、6/1、12/0、10/4。两档演示最低权益约10000、100000，三组10万探针最低约97626。部分样本成交稀疏。 合成回测中出现 1 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "CrazyAlgo",
+      "sourceFunction": "generate_signals",
+      "sourceLines": [
+        7,
+        58
+      ],
+      "sourceSha256": "746b35d0483100502189262702f17426de28ebaa08e87d963defb3bd81cb3fb3",
+      "sourceFiles": {
+        "LICENSE": "f2f9c1628b7f7bdda0f213ea3bb58798b656476e25e6a6384dbe4a00f5b59d1d",
+        "src/technical_analysis/indicators/vwap.py": "a918e42ed8c6f1cb4e8e803e79be8dd2304d5013b723ccf1755329cffe90a3bd",
+        "src/technical_analysis/evaluation/backtest.py": "cdba570fe7b0a180ff722e4f338a48715a13b622a03565683090b8e78d7d7e6b",
+        "src/technical_analysis/strategies/vwap_pullback.py": "746b35d0483100502189262702f17426de28ebaa08e87d963defb3bd81cb3fb3"
+      },
+      "fingerprint": "0f428deffaa34bbca458c5c6379b615342c30bb07290f727befd3d72cc952d37",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/CrazyAlgo/technical-analysis-strategies/blob/49497e6183f8d6278365457a631fbeb87ba14fb3/src/technical_analysis/strategies/vwap_pullback.py#L7-L58\n# Author: CrazyAlgo\n# Modified for StockLab: VWAPRetest, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 CrazyAlgo\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.flow+=(h+l+c)/3*v\n        s.valid+=v\n        avg=s.flow/s.valid if s.valid else float('nan')\n        prior=s.slow[-5:]\n        s.slow.append(1 if c>avg else -1 if c<avg else 0)\n        if i<5:return 0\n        if prior.count(1)>=4 and l<=avg<c and c>o:return 1\n        if prior.count(-1)>=4 and h>=avg>c and c<o:return -1\n        return 0\n\nclass CrazyAlgo_VWAPRetest(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 4,
+      "rejected": 1,
+      "shortBars": 2,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 1,
+          "sha256": "d98d6a1527985c5907c83543679dc16c2d73e917d73f7c2b0bff90b184fdb3df",
+          "directions": "943017389f3c34718f88a7474225739495efe1f7d08d1f0ea7bcec6fcde0d47b"
+        },
+        "cycle": {
+          "fills": 12,
+          "rejected": 0,
+          "sha256": "54cc2ab3fd2bc23d5ac778339efe89727e76b521d9eb098c618df2062931c68b",
+          "directions": "6c53511631871c1e684b7ec931c9f8a76c09799a7316e16ecf5a24843be7354b"
+        },
+        "shock": {
+          "fills": 10,
+          "rejected": 4,
+          "sha256": "ebd5b8b4396b920fede6ff5f262bcd8acaa5287069335fa540acceb12b3af9ef",
+          "directions": "a0667a64e4b7dc7000543d2292d2ed3c9a9f2d95cdcc44dc44487ec500f5d1e2"
+        }
+      }
+    }
+  ]
+}

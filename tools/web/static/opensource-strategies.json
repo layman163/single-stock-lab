@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 866,
-    "validated": 714,
+    "total": 869,
+    "validated": 717,
     "noTrades": 100,
     "excluded": 52
   },
@@ -4086,6 +4086,12 @@
       "commit": "3d94953885d97c1f568dffda38e32fe8aecac078",
       "license": "MIT",
       "scope": "TrendLab Contributors · Rust fixed-share next-open strategies"
+    },
+    {
+      "repository": "https://github.com/CrazyAlgo/technical-analysis-strategies",
+      "commit": "49497e6183f8d6278365457a631fbeb87ba14fb3",
+      "license": "MIT",
+      "scope": "CrazyAlgo · daily directional signals with standardized target mapping"
     }
   ],
   "chunks": [
@@ -4320,6 +4326,10 @@
     {
       "file": "opensource-strategies-058.json",
       "sha256": "43aac71cd9080605c5c6a3144e3e585fa8ecd45dab972988ed36598dfc648ee2"
+    },
+    {
+      "file": "opensource-strategies-059.json",
+      "sha256": "4d05e5e9c76f497aefa1dc2d8048d4b39c9014c891042dfe6aad9c2190758b85"
     }
   ]
 }
