@@ -126,6 +126,7 @@
                 <option value="base">基准情景</option>
                 <option value="cost">高交易成本</option>
                 <option value="lag">延迟成交</option>
+                <option id="sipScenario" value="sip" hidden>模拟 SIP 延迟</option>
                 <option value="div">股息折减</option>
                 <option value="cash">现金计息</option>
                 <option value="combined">综合压力测试</option>
@@ -199,6 +200,22 @@
             <div id="signalPlot" aria-describedby="intensityNote"></div>
             <div id="bandLabels"></div>
           </div>
+          <section id="comboReplay" aria-label="组合复盘" hidden>
+            <div class="replay-head">
+              <label for="replayCombo">组合复盘</label>
+              <select id="replayCombo" aria-label="复盘组合"></select>
+              <div class="replay-step">
+                <button type="button" id="replayPrev" aria-label="上一次目标变化"><i data-icon="left"></i>上一次</button>
+                <button type="button" id="replayNext" aria-label="下一次目标变化">下一次<i data-icon="right"></i></button>
+              </div>
+            </div>
+            <div class="replay-stat">
+              <span id="replayDate"></span><strong id="replayState"></strong>
+              <span>目标 <b id="replayTarget"></b></span><span>实际 <b id="replayActual"></b></span>
+            </div>
+            <div id="replayMembers"></div>
+            <p id="replayReason"></p>
+          </section>
           <div class="signal-settings">
             <div id="signalRange" role="group" aria-label="查看最近的 K 线">
               <span>最近</span>
@@ -487,6 +504,7 @@
     <p>输入 RANDMU2D1 可本地生成初始价格 100、每日收益均匀随机分布在 -1% 至 +2% 之间的合成日线；支持小数比例、固定种子与全部区间。仅用于回测。</p>
     <p>日线默认回测近三年。选择「全部」可使用行情源提供的可用历史。首次运行后可按实际交易日自选起止日期。</p>
     <h3>K 线周期与成交</h3>
+    <p>美股 SIP 分时回测可在「交易情景」选择「模拟 SIP 延迟」。例如 09:30 开始的 5 分钟线于 09:35 收盘，09:50:05 才可见，最早在 09:55 的开盘模拟成交。收市后顺延到下个交易日。绩效表会列出相同信号在下一根开盘直接成交的对照结果。</p>
     <p>股票代码模式支持 1、5、15、30 分钟、1 小时和日线。分时默认取最近 60 个已收盘交易日，可选择单日。不同市场的可用历史长度不同。示例和 CSV 沿用日线。</p>
     <p>均线、MACD、RSI 等技术指标每根 K 线收盘判断一次。5 分钟模式的 200 周期均线使用最近 200 根 5 分钟线。买入持有仍只建仓一次。持仓可以隔夜，卖出资金按交易日交收。</p>
     <h3>怎样读懂策略说明</h3>
@@ -522,7 +540,7 @@
     <p>点击图例可隐藏或恢复曲线。收益率按初始资金计算，权益为每日账户总价值，回撤相对于此前的最高收盘权益计算。回测不足 365 天时，年化收益和夏普比率显示为「—」。</p>
     <p>「K 线信号」上方是回测行情，绿涨红跌，下方每行是一个方向指标，绿买红卖。移到任一列、轻触或用左右键可逐根对照。数字表示含本根在内最近 5 根的同向次数，仅描述信号持续性。无信号时维持原判断。收盘信号与实际成交时间可能不同。</p>
     <p>拖动底部选区或选择最近的根数，比较两行在可见区间内的皮尔逊相关系数。方向模式买入记 +1，卖出记 −1。强度模式再乘以近 5 根的同向次数。两种模式下无信号记 0，未判断的时间跳过。同向和反向只统计两者都给出买卖方向的 K 线。有效样本少于 3 根或任一序列恒定时显示「—」。</p>
-    <p>方向指标来自所选策略与组合成员，相同指标和参数只列一行。若不足两行，图中会补充默认 MACD 或 RSI 作为参考。仓位管理和控波策略请看权益和成交记录。</p>
+    <p>方向指标来自所选策略与组合成员，相同指标和参数只列一行。若不足两行，图中会补充默认 MACD 或 RSI 作为参考。参考指标不参加组合表决。选择组合后，在「组合复盘」可以逐根查看成员的持有票或加权贡献、收盘目标和实际仓位。使用「上一次」「下一次」定位目标变化。</p>
     <p>展开「相关矩阵」可以同时比较已显示的各行。蓝色表示正相关，橙色表示负相关。点击任一数值可查看相应的共同样本和同向、反向次数。切换方向或强度、改变时间范围、筛选指标后，矩阵会同步更新。</p>
     <p>可安装项目的 research 依赖并重启服务，在「回测指标计算」中选择 TA-Lib。它用于 7 种技术策略和对应的组合成员。MACD 初始化与临界值可能影响交易。监控仍使用内置算法。</p>
     <p>切换到「成交记录」可按策略筛选交易。表格 CSV 按交易币种导出。原始账本和成交流水以该币种的百分之一记账，成交单价仍按原币显示。</p>

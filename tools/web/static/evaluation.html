@@ -46,7 +46,7 @@
 </div>
 <div id="scorePanel" class="panel eval-result-panel" hidden>
 <div class="eval-section-head"><h2>策略排名与六维评分</h2><select id="engineFilter" class="eval-input eval-filter" aria-label="筛选引擎"><option value="native">原生引擎</option><option value="studio">Python / Backtrader</option></select></div>
-<p class="eval-note">仅同引擎内排序；缺数据、失败、权益非正或留出段全部无成交的策略不参与排名。评分为研究规则，不代表未来收益。</p>
+<p class="eval-note">仅同引擎内排序。行情覆盖不足、买入持有基准无成交或权益非正等情形会影响排名资格。点击下方矩阵查看各情景的具体原因。</p>
 <div class="eval-scroll"><table id="scoreTable"><thead><tr><th>策略 / 等级</th><th>总分</th><th>中位超额</th><th>最差超额</th><th>中位回撤</th><th>胜率</th><th>留出超额</th><th>滚动超额</th><th>成本冲击</th><th>延迟冲击</th><th>成交覆盖</th></tr></thead><tbody></tbody></table></div>
 <div class="dimension-legend" id="dimensionsLegend"></div>
 </div>
@@ -56,6 +56,6 @@
 <div class="eval-scroll"><table id="matrixTable"><thead></thead><tbody></tbody></table></div>
 <div id="cellDetail" class="cell-details" aria-live="polite"></div>
 </div>
-<div id="methodPanel" class="panel eval-method"><details><summary>评判方法与边界</summary><p>收益 25%、风险 20%、稳健性 20%、留出验证 15%、压力 10%、运行可靠性 10%。固定评分锚点与原始结果随报告导出；全区间、研究段、留出段及重叠滚动窗口不是独立样本。</p><p>原生权益含股息，Python 编辑器按价格收益、区间内拆股复权；成本压力一致，额外延迟仅原生支持。Python 完整期截断前缀一致性检查不等于无未来函数证明；需继续审查源码和样本外数据。每笔交易均仅为模拟。</p></details></div>
+<div id="methodPanel" class="panel eval-method"><details><summary>评判方法与边界</summary><p>新版评判每个窗口至少需要 60 根日线，首尾及中间连续无数据的时长均不超过 14 个自然日。长假、停牌和数据缺失都可能造成间隔，需结合行情核对。各情景的买入持有基准均须成交。可靠性只统计研究段和留出段的基础情景，避免重复计入同一段行情。历史报告保留原有口径。</p><p>收益 25%、风险 20%、稳健性 20%、留出验证 15%、压力 10%、运行可靠性 10%。固定评分锚点与原始结果随报告导出；全区间、研究段、留出段及重叠滚动窗口不是独立样本。</p><p>原生权益含股息，Python 编辑器按价格收益、区间内拆股复权；成本压力一致，额外延迟仅原生支持。Python 完整期截断前缀一致性检查不等于无未来函数证明；需继续审查源码和样本外数据。每笔交易均仅为模拟。</p></details></div>
 </section>
 </div></main></body></html>

@@ -342,6 +342,23 @@ def _lookback(params):
     return max(required)
 
 
+def _catchup(currency, minutes, since, cutoff):
+    """Leave room for indicator history before a batch of missed candles."""
+    if since is None or since >= _stamp(cutoff - timedelta(minutes=minutes * 64)):
+        return 0
+    # Do not ask a rolling quote source for an unlimited history after an
+    # abandoned watch. Count actual slots, not overnight or weekend minutes.
+    first = max(since[:10], (cutoff.date() - timedelta(days=14)).isoformat())
+    day = date.fromisoformat(first)
+    last = _stamp(cutoff)
+    count = 0
+    while day <= cutoff.date():
+        prefix = day.isoformat() + " "
+        count += sum(since < prefix + t <= last for t in _slots(currency, minutes, day))
+        day += timedelta(days=1)
+    return min(count, 4096) if count > 64 else 0
+
+
 def _intraday(symbol, currency, minutes, now, cutoff, last, feed, count, notes, use_daily, pending):
     daily = []
     if currency == "USD":
@@ -383,7 +400,7 @@ def _intraday(symbol, currency, minutes, now, cutoff, last, feed, count, notes, 
     return bars, labels, ends[-len(bars) :], daily, provider
 
 
-def get_series(ticker, timeframe, params, now, feed=None):
+def get_series(ticker, timeframe, params, now, feed=None, *, since=None):
     """Return validated oldest-first observations with market-local open and close labels."""
     try:
         symbol, currency = marketdata.normalize(ticker)
@@ -430,7 +447,7 @@ def get_series(ticker, timeframe, params, now, feed=None):
             )
             if pending:
                 notes.append("等待月末日线确认，最后一根分时信号将在收市半小时后检查")
-            count = _lookback(params)
+            count = _lookback(params) + _catchup(currency, minutes, since, cutoff)
             bars, labels, ends, daily, provider = _intraday(
                 symbol,
                 currency,
@@ -455,8 +472,8 @@ def get_series(ticker, timeframe, params, now, feed=None):
                 if symbol.lower() == code:
                     raise PeriodError("监控标的与基准相同，请更改基准趋势策略。")
                 values, _, _, _, _ = _daily(index, currency, last, None, local, notes, index=True)
-                if any(b.month_end and b.day > values[-1].day for b in bars):
-                    raise PeriodError("当前基准日线尚未更新，请等待行情源刷新。")
+                # The service checks the exact decision dates, retaining the
+                # usable prefix when the newest benchmark quote is delayed.
                 ref = values if market["mode"] == "calendar" else [(v.day, v.tr) for v in values]
             else:
                 base, alt = period_benchmark._PROXIES[currency]
@@ -475,8 +492,6 @@ def get_series(ticker, timeframe, params, now, feed=None):
                     pending,
                 )
                 ref = [(t, b.tr) for t, b in zip(stamps, values, strict=True)]
-                if ref[-1][0] < labels[-1]:
-                    notes.append("基准最新分时未匹配，仅在同一时点计算基准趋势")
             notes.append("基准 " + title)
         if (
             daily

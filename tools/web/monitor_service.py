@@ -25,6 +25,7 @@ from minute_store import LABELS, PeriodError
 UTC = timezone.utc
 DB = Path(__file__).resolve().parents[2] / "private" / "monitor" / "watch.sqlite3"
 name_for = monitor_signal.name_for
+_GRACE = timedelta(minutes=35)
 
 
 def desktop(title, message):
@@ -131,8 +132,107 @@ def _stamp(job, now):
     return _local(job, now).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _lag(job):
+    return timedelta(minutes=job["delay"], seconds=clock.BUFFER_SECONDS)
+
+
+def _close(job, due):
+    return datetime.fromtimestamp(due, UTC) - _lag(job)
+
+
+def _boundary(job):
+    return max(job["start"][:16], job.get("not_before", "")[:16], job["state"].get("last_end", ""))
+
+
+def _gap(job, due, source):
+    stamp = _stamp(job, _close(job, due))[:16]
+    job["gap"] = f"{stamp} 的{source}未在重试期内补齐，该时段的提醒可能不完整。"
+
+
+def _remaining(job, due, now):
+    """Discard expired deadlines, never the more recent closes behind them."""
+    if due is not None and due <= (now - _GRACE).timestamp():
+        _gap(job, due, "行情")
+        return _next(job, now - _GRACE)
+    return due
+
+
+def _coverage(job, rows, now):
+    """Return a safe evaluation boundary and the earliest unresolved deadline.
+
+    A worker may wake up several closes late, or cross a close during the
+    fetch. Only commit a chronological prefix so that retrying never consumes
+    a scheduled decision twice. No quote is inferred from the calendar.
+    """
+    lag = _lag(job)
+    until = _stamp(job, now - lag)[:16]
+    if job["end_date"]:
+        until = min(until, job["end_date"] + " 23:59")
+    due = job["due"]
+    if due > now.timestamp():
+        return until, due, ""
+
+    boundary = _boundary(job)
+    count = job["state"].get("count", 0)
+    markets = [p for k, p in strategy_params.leaves(job["params"]) if k == "market"]
+    monthly = bool(markets) and markets[0]["mode"] == "calendar"
+    ref = rows.get("reference", ())
+    marks = {b.day for b in ref if b.month_end} if monthly else {t for t, _ in ref}
+    latest = max(marks, default="")
+    zone = clock.zone(job["currency"])
+
+    def pending(deadline, source, interior=False):
+        stamp = _stamp(job, _close(job, deadline))[:16]
+        # A missing interior print can be a real no-trade slot, especially
+        # on IEX. Retry the affected range once before moving past it.
+        if deadline <= (now - _GRACE).timestamp() or (
+            interior and stamp <= job.get("retried_through", "")
+        ):
+            _gap(job, deadline, source)
+            return None
+        if interior:
+            job["retried_through"] = until
+        prefix = _stamp(job, _close(job, deadline) - timedelta(minutes=1))[:16]
+        return prefix, deadline, f"等待行情源补齐 {stamp} 的{source}。"
+
+    for end, label, bar in zip(rows["ends"], rows["labels"], rows["bars"], strict=True):
+        if end <= boundary or end > until:
+            continue
+        if job["begin"] and not job["begin"] <= end[11:16] <= job["finish"]:
+            continue
+        close = datetime.fromisoformat(end).replace(tzinfo=zone).astimezone(UTC)
+        actual = (close + lag).timestamp()
+        if due is not None and actual > due:
+            # A long gap can include both expired slots and recent ones
+            # worth retrying. Skip neither a recoverable slot nor real bars.
+            due = _remaining(job, due, now)
+        if due is not None and actual > due:
+            wait = pending(due, "收盘 K 线", interior=True)
+            if wait:
+                return wait
+        # Only require a matching benchmark on a member's actual decision
+        # close. Members of different combinations may have different clocks.
+        if markets:
+            required = (
+                bar.month_end if monthly else any(count % p["interval"] == 0 for p in markets)
+            )
+            stamp = bar.day if monthly else label
+            if required and stamp not in marks:
+                wait = pending(actual, "同期基准行情", interior=latest > stamp)
+                if wait:
+                    return wait
+        count += 1
+        if due is not None and actual >= due:
+            due = _next(job, close + lag)
+
+    due = _remaining(job, due, now)
+    if due is not None and due <= now.timestamp():
+        return pending(due, "收盘 K 线")
+    return until, due, ""
+
+
 def _new(cfg, now):
-    wait = timedelta(minutes=cfg["delay"], seconds=clock.BUFFER_SECONDS)
+    wait = _lag(cfg)
     try:
         due = _next(cfg, now + wait)
     except (OverflowError, ValueError) as exc:
@@ -235,7 +335,11 @@ class WatchService:
         with self.lock:
             items = []
             for job in sorted(self.jobs.values(), key=lambda j: -j["created"]):
-                item = {k: v for k, v in job.items() if k not in ("state", "version", "failures")}
+                item = {
+                    k: v
+                    for k, v in job.items()
+                    if k not in ("state", "version", "failures", "retried_through")
+                }
                 state = job["state"]
                 item.update(
                     last_end=state.get("last_end", ""),
@@ -296,9 +400,7 @@ class WatchService:
                     if action == "pause" and job["status"] == "active":
                         job.update(status="paused", check_at=None)
                     elif action == "resume" and job["status"] == "paused":
-                        due = _next(
-                            job, now + timedelta(minutes=job["delay"], seconds=clock.BUFFER_SECONDS)
-                        )
+                        due = _next(job, now + _lag(job))
                         if not due:
                             raise PeriodError("该任务已过期，请新建监控。")
                         # Continue the same simulated position without sending paused-period events.
@@ -392,23 +494,29 @@ class WatchService:
     def _put_after_error(self, job):
         # Do not continue polling a failed feed all night after a missed close.
         now = self.now()
-        if now.timestamp() - job["due"] > 2100:
-            due = _next(job, now)
+        due = _remaining(job, job["due"], now)
+        if due is None or due > now.timestamp():
             job.update(due=due, check_at=due, status="active" if due else "done")
+        else:
+            job["due"] = due
+            job["check_at"] = min(job["check_at"], due + _GRACE.total_seconds())
         with self.db:
             self._put(job)
 
     def check(self, job):
         now = self.now()
         rows = self.fetch(
-            job["ticker"], job["timeframe"], job["params"], now, feed=job["feed"] or None
+            job["ticker"],
+            job["timeframe"],
+            job["params"],
+            now,
+            feed=job["feed"] or None,
+            since=_boundary(job),
         )
         if not rows["ends"]:
             raise PeriodError("尚未取得已收盘 K 线。")
         current = self.now()
-        local = _stamp(job, current)
-        if job["end_date"]:
-            local = min(local, job["end_date"] + " 23:59:59")
+        local, due, pending = _coverage(job, rows, current)
         state, signals = monitor_signal.evaluate(
             rows,
             job["params"],
@@ -427,35 +535,27 @@ class WatchService:
             state=state,
             provider=rows["provider"],
             notes=list(rows.get("notes", [])),
-            error="",
+            error=pending,
             failures=0,
+            due=due,
+            check_at=due,
+            status="active" if due else "done",
         )
         calendar_note = clock.calendar_note(job["currency"], _local(job, current).date())
         if calendar_note and calendar_note not in job["notes"]:
             job["notes"].append(calendar_note)
         # A slow provider may not have completed the bar at the first poll.
-        due = job["due"]
-        expected = datetime.fromtimestamp(due, UTC) - timedelta(
-            minutes=job["delay"], seconds=clock.BUFFER_SECONDS
-        )
-        late = _stamp(job, expected)[:16] > state.get("last_end", "") and current.timestamp() >= due
-        if late and current.timestamp() - due < 2100:
-            job["error"] = "等待行情源发布最新收盘 K 线。"
+        if pending:
             if rows.get("pending_daily"):
-                retry = expected.timestamp() + 31 * 60
+                retry = _close(job, due).timestamp() + 31 * 60
                 job["check_at"] = max(current.timestamp() + 30, retry)
             else:
                 delta = current.timestamp() - due
-                job["check_at"] = current.timestamp() + (
-                    15 if delta < 90 else 60 if delta < 300 else 180
-                )
-        elif current.timestamp() >= due:
-            if late:
-                job["error"] = "最新收盘 K 线尚未到达，将在下次检查时重试。"
-            upcoming = _next(job, current)
-            job.update(due=upcoming, check_at=upcoming, status="active" if upcoming else "done")
-        else:
-            job["check_at"] = due
+                retry = current.timestamp() + (15 if delta < 90 else 60 if delta < 300 else 180)
+                if job.get("retried_through", "") >= _stamp(job, _close(job, due))[:16]:
+                    retry = current.timestamp() + 15
+                job["check_at"] = min(retry, _next(job, current) or retry)
+            job["check_at"] = min(job["check_at"], due + _GRACE.total_seconds())
         confirmed_ends = set()
         if monitor_feed.use_monthly(job["params"]):
             confirmed_ends = {t for t, b in zip(rows["ends"], rows["bars"]) if b.month_end}

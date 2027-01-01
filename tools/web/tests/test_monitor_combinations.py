@@ -245,7 +245,7 @@ class CombinationSignalTests(unittest.TestCase):
 
     def test_indicator_names_and_reasons(self):
         settings = params(**{k: {} for k in extra_signals.NAMES})
-        self.assertEqual(len(settings), 6)
+        self.assertEqual(len(settings), 8)
         for key, p in settings.items():
             self.assertEqual(monitor_service.name_for(key, p), extra_signals.NAMES[key])
             for buy in (True, False):

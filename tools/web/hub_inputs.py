@@ -106,11 +106,14 @@ def parse(record, symbol, plan, reference):
                 reference_symbol=name, reference_first=ref[0].day, reference_last=ref[-1].day
             )
     days = {b.day for b in ref}
-    for _, _, start, end in plan["periods"]:
+    for _, title, start, end in plan["periods"]:
         tape = tuple(b for b in bars if start <= b.day <= end)
-        evaluation.check_window(tape, start, end)
-        if reference:
-            check(all(b.day in days for b in tape))
+        try:
+            evaluation.check_window(tape, start, end)
+            if reference:
+                evaluation.check_reference((b.day for b in tape), days)
+        except evaluation.CoverageError as exc:
+            raise evaluation.CoverageError(f"{symbol} · {title} · {exc}") from None
     return bars, ref, prices, provenance
 
 

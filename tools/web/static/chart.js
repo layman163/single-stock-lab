@@ -92,6 +92,7 @@
     reset();
     return {
       reset,
+      point,
       dispose() {
         observer.disconnect();
         controller.abort();

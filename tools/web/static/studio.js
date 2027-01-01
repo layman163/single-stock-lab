@@ -271,7 +271,7 @@ function signalTemplate(rule,useLink=false){
   const values=fields.map(([k,s])=>[k,useSaved?saved[k]:s.default]);
   const names=values.map(([k])=>k);
   const className=rule[0].toUpperCase()+rule.slice(1)+'Signal';
-  const useTA=useLink&&query.get('indicators')==='talib'&&!['supertrend','adx','stochastic','cci','mfi','cmf'].includes(rule);
+  const useTA=useLink&&query.get('indicators')==='talib'&&['cross','ma200','macd','channel','rsi','band','pullback'].includes(rule);
   const options="rule='"+rule+"'"+(useTA?", indicators='talib'":'');
   const params=values.map(([k,v])=>k+'='+(schema[k].step<1&&Number.isInteger(v)?v.toFixed(1):v)).join(', ');
   const call=names.map(k=>k+'=self.p.'+k).join(',\n            ');
