@@ -165,7 +165,7 @@ async function poll(){
     }
   }catch(e){error(e.message);busy(false);$("progressText").textContent="连接中断，可刷新页面恢复任务状态。";}
 }
-function selectedEngine(){return $("engineFilter").value;}
+const scoreView=window.stockLabScoreView($("engineFilter"),$("scoreHeading"));
 function render(data){
   report=data;$("exportReport").disabled=false;
   $("reportMeta").hidden=false;
@@ -175,20 +175,21 @@ function render(data){
   $("scorePanel").hidden=false;$("matrixPanel").hidden=false;$("windowFilter").replaceChildren();
   for(const [id,title,start,end] of p.periods)$("windowFilter").append(new Option(title+" · "+start+" – "+end,id));
   const legacy=!data.methodology?.scored_scenarios;
-  $("engineFilter").options[0].disabled=legacy;
-  $("engineFilter").value=legacy?(data.summaries[0]?.engine||"native"):"";
+  scoreView.update(data.summaries,legacy);
   if(legacy)$("reportMeta").textContent+=" · 历史成绩仅按原引擎查看";
   renderScores();renderMatrix();
 }
 function td(row,value,cls){row.append(el("td",value,cls));}
 function renderScores(){
   if(!report)return;
-  const rows=report.summaries.filter(s=>!selectedEngine()||s.engine===selectedEngine()), body=$("scoreTable").tBodies[0];
+  const rows=report.summaries.filter(scoreView.matches), body=$("scoreTable").tBodies[0];
   body.replaceChildren();$("dimensionsLegend").replaceChildren();
+  const places=scoreView.places(rows);
+  const legacy=!report.methodology?.scored_scenarios;
   let rank=0;
   for(const s of rows){
     const tr=el("tr"), title=el("td",s.title);
-    const status=s.eligible?"第 "+(++rank)+" 名":
+    const status=s.eligible?(legacy?"第 "+(++rank)+" 名":places.get(s)||"探索性评分"):
       report.cancelled?"不排名 · 任务已停止":
       s.not_run?"不排名 · "+s.not_run+" 项未运行":
       s.invalid_baselines?"不排名 · "+s.invalid_baselines+" 项基准无效":
@@ -215,7 +216,7 @@ function renderScores(){
 }
 function renderMatrix(){
   if(!report)return;
-  const data=report.summaries.filter(s=>!selectedEngine()||s.engine===selectedEngine()), table=$("matrixTable");
+  const data=report.summaries.filter(scoreView.matches), table=$("matrixTable");
   const head=el("tr");head.append(el("th","股票"));
   for(const s of data)head.append(el("th",s.title));
   table.tHead.replaceChildren(head);table.tBodies[0].replaceChildren();

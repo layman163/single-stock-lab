@@ -6,8 +6,8 @@
   />
   <title>策略管理与评判 · Single Stock Lab</title
   ><link rel="stylesheet" href="/hub.css?v=risk28" />
-  <script defer src="/dependencies.js?v=ledger39"></script>
-<script defer src="/hub.js?v=contract22"></script>
+  <script defer src="/dependencies.js?v=basis1"></script>
+<script defer src="/hub.js?v=basis1"></script>
   <header>
     <nav>
       <a href="/">Single Stock Lab</a><b>策略管理</b
@@ -93,7 +93,7 @@
         <div id="weights"></div>
         <p>
           按策略逐条落盘，最多 <span id="limit"></span>
-          条。停止后保留完整策略结果，恢复时从未完成项开始。按共同评分排序，可按执行器筛选。原生含股息，Studio 仅价格收益，仓位与撮合可能不同，分数不能证明收益等价。
+          条。停止后保留完整策略结果，恢复时从未完成项开始。按共同评分排序，选择同一记账口径后显示名次。原生含股息，Studio 仅价格收益，仓位与撮合可能不同，分数不能证明收益等价。
         </p>
         <button class="primary" id="run">开始评判</button
         ><button id="cancel" disabled>暂停</button
@@ -105,8 +105,8 @@
       </section>
     </div>
     <section id="results" hidden>
-      <h2>评判结果</h2>
-      <p id="accountingWarning">原生按实际股数计入现金股息，Studio 按窗口末股数单位计算价格收益。股息、拆股、余款和仓位会影响超额收益，跨口径分数与收益不可直接比较。可按执行器筛选。</p>
+      <h2 id="scoreHeading">评判结果</h2>
+      <p id="accountingWarning">原生按实际股数计入现金股息，Studio 按窗口末股数单位计算价格收益。股息、拆股、余款和仓位会影响超额收益，跨口径分数与收益不可直接比较。可按记账口径筛选。</p>
       <p id="meta"></p>
       <div class="line">
         <select id="ranking" aria-label="排名引擎">

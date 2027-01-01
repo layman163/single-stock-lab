@@ -51,3 +51,48 @@ window.stockLabLedgerNote = function (row) {
   }
   return row.note;
 };
+
+// Current reports declare an accounting profile. Never infer it from origin or engine.
+window.stockLabScoreView = function (select, heading) {
+  const previous = select.cloneNode(true), title = heading.textContent;
+  let historical = false;
+  return {
+    update(rows, legacy, reset = true) {
+      historical = legacy;
+      if (legacy) {
+        select.replaceChildren(...previous.cloneNode(true).children);
+        select.options[0].disabled = true;
+        select.value = rows[0]?.engine || "native";
+        select.setAttribute("aria-label", previous.getAttribute("aria-label"));
+        heading.textContent = title;
+        return;
+      }
+      const keep = reset ? "" : select.value;
+      const bases = [...new Set(rows.map(s => s.basis).filter(Boolean))].sort();
+      select.setAttribute("aria-label", "筛选记账口径");
+      select.replaceChildren(new Option("全部口径 · 探索性评分", ""),
+        ...bases.map(b => new Option(b, b)));
+      select.value = bases.includes(keep) ? keep : "";
+    },
+    matches(s) {
+      return !select.value || (historical ? s.engine : s.basis) === select.value;
+    },
+    // Input is already sorted by score. Assign equal scores equal places.
+    places(rows) {
+      const places = new Map();
+      if (historical) return places;
+      heading.textContent = select.value ? "同口径排名 · " + select.value
+        : "探索性评分 · 选择同一记账口径后查看名次";
+      if (!select.value) return places;
+      let count = 0, place = 0, last;
+      for (const s of rows) {
+        if (!s.eligible || !Number.isFinite(s.score)) continue;
+        count++;
+        if (s.score !== last) place = count;
+        last = s.score;
+        places.set(s, "第 " + place + " 名");
+      }
+      return places;
+    },
+  };
+};

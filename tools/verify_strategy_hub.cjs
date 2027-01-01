@@ -147,6 +147,22 @@ s.stdout.once("data", async (port) => {
     }
     if (process.argv.includes("--parity")) {
       const source = "oss:1b3e121a4eadf220";
+      async function checkProfiles(page, selector, table, count) {
+        const all = async () => {
+          assert.match(await page.innerText("#scoreHeading"), /探索性评分/);
+          assert.doesNotMatch(await page.innerText(table), /第\s*\d+\s*名/);
+          assert.equal(await page.locator(table + " tr").count(), count);
+        };
+        await all();
+        for (const basis of ["实际股数含股息", "折算股数仅价格"]) {
+          await page.selectOption(selector, basis);
+          const rows = await page.locator(table + " tr").allInnerTexts();
+          assert.equal(rows.length, basis === "实际股数含股息" ? 1 : count-1);
+          assert(rows.every(row => row.includes(basis) && row.includes("第 1 名")), rows.join());
+        }
+        await page.selectOption(selector, "");
+        await all();
+      }
       for (const cash of ["10000", "100000"]) {
         await p.fill("#capital", cash);
         await p.click("#clear");
@@ -177,11 +193,34 @@ s.stdout.once("data", async (port) => {
         assert.deepEqual(valid,[...valid].sort((a,b)=>b-a));
 
         console.log("mixed",cash,scores);
-        await p.selectOption("#ranking","studio");
+        await checkProfiles(p, "#ranking", "#scores", 3);
+        await p.selectOption("#ranking","折算股数仅价格");
         assert.equal(await p.locator("#scores button").count(),2);
         const pair=await p.locator("#scores tr").evaluateAll(rows=>rows.map(r=>r.cells[1].innerText));
         assert.equal(pair[0],pair[1]);
       }
+      await p.goto(new URL("/evaluation", url).href);
+      await p.waitForSelector("#strategyList input");
+      await p.selectOption("#dataSource", "demo");
+      await p.uncheck("#rolling");
+      for (const id of ["w75",source.slice(4)]) {
+        await p.fill("#strategySearch",id);
+        await p.locator("#strategyList input").check();
+      }
+      await p.click("#startEvaluation");
+      await p.waitForSelector("text=评判已完成", { timeout: 90000 });
+      await checkProfiles(p, "#engineFilter", "#scoreTable tbody", 2);
+      // Re-render an in-memory legacy shape without changing the saved report.
+      await p.evaluate(() => {
+        const old = structuredClone(report);
+        delete old.methodology.scored_scenarios;
+        for (const row of old.summaries) delete row.basis;
+        render(old);
+      });
+      assert.equal(await p.locator("#scoreTable tbody tr").count(),1);
+      assert.match(await p.innerText("#scoreTable tbody"), /第 1 名/);
+      assert.equal(await p.locator("#engineFilter option:disabled").count(),1);
+      console.log("mixed, filtered, cleared and legacy views OK");
       return;
     }
     await p.fill("#query", "native:w75");
@@ -360,7 +399,7 @@ s.stdout.once("data", async (port) => {
     );
     assert.match(await p.locator("#meta").innerText(), /行情快照 [a-f0-9]{16}/);
     for (const k of ["studio", "native"]) {
-      await p.selectOption("#ranking", k);
+      await p.selectOption("#ranking", k === "studio" ? "折算股数仅价格" : "实际股数含股息");
       assert.equal(await p.locator("#scores button").count(), 1);
       console.log(k, "result OK");
       await p.click("#scores button");

@@ -555,13 +555,14 @@ async function sync() {
   await historyList();
   $("msg").textContent = "已同步 " + owned.length + " 条私有策略";
 }
+const scoreView = window.stockLabScoreView($("ranking"), $("scoreHeading"));
 function display() {
   if (!job) return;
   const body = $("scores");
   body.replaceChildren();
   const rows = job.summaries.filter(
     (s) =>
-      (!$("ranking").value || s.engine === $("ranking").value) &&
+      scoreView.matches(s) &&
       s.fills >= +$("minTrades").value &&
       (!$("eligible").checked || s.eligible) &&
       ($("floor").value === "" ||
@@ -570,12 +571,13 @@ function display() {
       (s.worst_dd == null || -100 * s.worst_dd <= +$("maxDD").value),
   );
   rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const places = scoreView.places(rows);
   for (const s of rows) {
     const tr = node("tr"),
       td = node("td");
     td.append(
       button(s.title + " · v" + s.revision, () => detail(job.id, s.uid)),
-      node("small", " " + (s.basis || s.engine) + (s.prefix_failures ? " · 前缀异常" : "")),
+      node("small", " " + (s.basis || s.engine) + (places.has(s) ? " · " + places.get(s) : "") + (s.prefix_failures ? " · 前缀异常" : "")),
     );
     tr.append(td);
     for (const x of [
@@ -700,9 +702,8 @@ async function poll(id) {
   const next = await api("status", { id });
   if (seq !== generation) return;
   const legacy = !next.unifiedRanking;
-  $("ranking").options[0].disabled = legacy;
-  if (job?.id !== id)
-    $("ranking").value = legacy ? (next.summaries[0]?.engine || "native") : "";
+  if (!legacy || job?.id !== id)
+    scoreView.update(next.summaries, legacy, job?.id !== id);
   job = next;
   const active = job.state === "running",
     cfg = job.config;

@@ -3,8 +3,8 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>策略评判中心 · Single Stock Lab</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/evaluation.css">
-<script defer src="/dependencies.js"></script>
-<script defer src="/evaluation.js?v=contract12"></script></head>
+<script defer src="/dependencies.js?v=basis1"></script>
+<script defer src="/evaluation.js?v=basis1"></script></head>
 <body class="evaluation-page">
 <header class="topbar"><div class="wrap evaluation-nav">
 <a class="brand" href="/"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#087f72"/><path d="M9 25.5v-7m6 7V13m6 12.5V17m6 8.5V8.7" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>Single Stock Lab</a>
@@ -38,14 +38,14 @@
 <p class="eval-note" id="estimate">正在读取策略库…</p>
 </form></section>
 <section class="eval-results">
-<div class="panel eval-overview"><div class="eval-section-head"><h2>评判结果</h2><button type="button" class="eval-secondary" id="exportReport" disabled>导出报告 JSON</button></div>
+<div class="panel eval-overview"><div class="eval-section-head"><h2 id="scoreHeading">评判结果</h2><button type="button" class="eval-secondary" id="exportReport" disabled>导出报告 JSON</button></div>
 <div id="progressBox" class="eval-progress" aria-live="polite"><p id="progressText">选择股票及策略后运行，结果将显示在下方。</p><progress id="progressBar" value="0" max="1" hidden></progress><p class="eval-note" id="progressDetail"></p></div>
 <div id="errorBox" class="eval-error" role="alert" hidden></div>
 <div id="reportMeta" class="eval-report-meta" hidden></div>
 <div id="historyPanel" class="eval-history"><label for="historySelect">历史报告</label><select class="eval-input" id="historySelect"><option value="">选择已保存的报告</option></select><button type="button" class="eval-secondary" id="loadHistory">查看</button></div>
 </div>
 <div id="scorePanel" class="panel eval-result-panel" hidden>
-<div class="eval-section-head"><h2>策略排名与六维评分</h2><select id="engineFilter" class="eval-input eval-filter" aria-label="筛选引擎"><option value="">全部执行器</option><option value="native">原生引擎</option><option value="studio">Python / Backtrader</option></select></div>
+<div class="eval-section-head"><h2 id="scoreHeading">策略排名与六维评分</h2><select id="engineFilter" class="eval-input eval-filter" aria-label="筛选引擎"><option value="">全部执行器</option><option value="native">原生引擎</option><option value="studio">Python / Backtrader</option></select></div>
 <p class="eval-note">新版按共同分数排序。统一基准为拆股折算后的次开整股买入持有，仅计价格收益。原生计现金股息，Studio 仅计价格收益。股息、拆股与仓位会影响超额收益，跨口径分数与收益不可直接比较。行情覆盖不足、买入持有基准无成交或权益非正等情形会影响排名资格。点击下方矩阵查看各情景的具体原因。</p>
 <div class="eval-scroll"><table id="scoreTable"><thead><tr><th>策略 / 等级</th><th>总分</th><th>中位超额</th><th>最差超额</th><th>中位回撤</th><th>胜率</th><th>留出超额</th><th>滚动超额</th><th>成本冲击</th><th>延迟冲击</th><th>成交覆盖</th></tr></thead><tbody></tbody></table></div>
 <div class="dimension-legend" id="dimensionsLegend"></div>
