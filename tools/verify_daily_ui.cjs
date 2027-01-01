@@ -137,7 +137,10 @@ class Flip(bt.Strategy):
           );
           await q.click("#run");
           const response = await reply;
-          assert.equal(response.status(), 200);
+          if (response.status() !== 200) {
+            const failure = await response.json().catch(() => ({}));
+            assert.fail(`${r.entry} ${budget}: HTTP ${response.status()} ${String(failure.error || "unknown").slice(0, 200)}`);
+          }
           const result = await response.json();
           const sent = response.request().postDataJSON();
           assert.equal(sent.entry, r.entry);
