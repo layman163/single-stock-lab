@@ -10,8 +10,8 @@ from textwrap import indent
 from types import SimpleNamespace
 
 import import_daily38 as prior
+from daily_target_adapter import DAILY
 from import_daily_bt import read
-from import_daily_systems import signal
 from import_user_rules import digest, entry
 
 R = prior.R
@@ -386,17 +386,8 @@ def records(
             RISK + costs[owner] + lines + note + disclosures.get(name, ""),
             framework,
         )
-        logic = "import numpy as np\n" + signal(name, step)
+        logic, strategy = DAILY.build(key, name, step)
         notice = indent(blob("LICENSE").decode().strip(), "# ")
-        strategy = f"""class {key}(bt.Strategy):
-    def __init__(self):
-        self.rule=DailySignal()
-
-    def next(self):
-        c=self.data.close[0]
-        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])
-        self.order_target_size(target=int(self.broker.getvalue()*w/c))
-"""
         row.update(
             author=author,
             sourceLines=[cls.lineno, cls.end_lineno],

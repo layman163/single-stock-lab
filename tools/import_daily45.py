@@ -10,8 +10,8 @@ from textwrap import indent
 from types import SimpleNamespace
 
 import import_daily39 as prior
+from daily_target_adapter import ON_CHANGE
 from import_daily_bt import read
-from import_daily_systems import signal
 from import_user_rules import digest, entry
 
 OWNER = "mangalvinayak13-vin"
@@ -215,20 +215,8 @@ def records(
             RISK + costs[owner] + lines + note + disclosures.get(name, ""),
             framework,
         )
-        logic = "import numpy as np\n" + signal(name, step)
+        logic, strategy = ON_CHANGE.build(key, name, step)
         notice = indent(blob("LICENSE").decode().strip(), "# ")
-        strategy = f"""class {key}(bt.Strategy):
-    def __init__(self):
-        self.rule=DailySignal()
-        self.last_weight=0
-
-    def next(self):
-        c=self.data.close[0]
-        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])
-        if w==self.last_weight:return
-        self.last_weight=w
-        self.order_target_size(target=int(self.broker.getvalue()*w/c))
-"""
         row.update(
             author=author,
             sourceClass=cls.name,

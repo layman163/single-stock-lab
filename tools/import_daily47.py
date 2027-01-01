@@ -10,10 +10,10 @@ from textwrap import indent
 from types import SimpleNamespace
 
 import import_daily46 as previous
+from daily_target_adapter import DAILY, ON_CHANGE
 from import_daily35 import Q
 from import_daily45 import BASE, OWNER
 from import_daily_bt import read
-from import_daily_systems import signal
 from import_user_rules import digest, entry
 
 A = "aryangorde8"
@@ -127,23 +127,8 @@ def records(
             RISK + costs[owner] + lines + note + disclosures.get(name, ""),
             framework,
         )
-        logic = "import numpy as np\n" + signal(name, step)
+        logic, strategy = (DAILY if owner in (Q, A) else ON_CHANGE).build(key, name, step)
         notice = indent(blob("LICENSE").decode().strip(), "# ")
-        init = "" if owner in (Q, A) else "        self.last_weight=0\n"
-        guard_change = (
-            ""
-            if owner in (Q, A)
-            else "        if w==self.last_weight:return\n        self.last_weight=w\n"
-        )
-        strategy = f"""class {key}(bt.Strategy):
-    def __init__(self):
-        self.rule=DailySignal()
-{init}
-    def next(self):
-        c=self.data.close[0]
-        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])
-{guard_change}        self.order_target_size(target=int(self.broker.getvalue()*w/c))
-"""
         row.update(
             author=author,
             **({"sourceClass": cls.name} if owner == OWNER else {"sourceFunction": cls.name}),
