@@ -138,6 +138,15 @@ class Flip(bt.Strategy):
           await q.click("#run");
           const response = await reply;
           if (response.status() !== 200) {
+            // Optional evidence only for this local ephemeral demo server.
+            const dir = process.env.STOCKLAB_UI_FAILURE_DIR;
+            if (dir && manifest) {
+              const fs = require("node:fs");
+              const root = fs.mkdtempSync(require("node:path").join(dir, "ui-failure-"));
+              fs.writeFileSync(require("node:path").join(root, "response.bin"), await response.body(), {mode: 0o600});
+              fs.writeFileSync(require("node:path").join(root, "case.json"),
+                JSON.stringify({id: r.id, budget, status: response.status()}), {mode: 0o600});
+            }
             const failure = await response.json().catch(() => ({}));
             assert.fail(`${r.entry} ${budget}: HTTP ${response.status()} ${String(failure.error || "unknown").slice(0, 200)}`);
           }
