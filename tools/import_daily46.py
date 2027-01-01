@@ -152,6 +152,7 @@ def records(
     disclosures=DISCLOSURES,
     files_by_owner=FILES,
     costs=COSTS,
+    daily_owners=(Q,),
 ):
     repo, commit, license_hash, author, license_id, framework = projects[owner]
 
@@ -187,7 +188,7 @@ def records(
             RISK + costs[owner] + lines + note + disclosures.get(name, ""),
             framework,
         )
-        logic, strategy = (DAILY if owner == Q else ON_CHANGE).build(key, name, step)
+        logic, strategy = (DAILY if owner in daily_owners else ON_CHANGE).build(key, name, step)
         notice = indent(blob("LICENSE").decode().strip(), "# ")
         row.update(
             author=author,

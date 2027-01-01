@@ -42,12 +42,18 @@ def registry(raw, key):
             if node.name in functions:
                 raise ValueError(f"Redefined function: {node.name}")
             functions[node.name] = node
-        if isinstance(node, ast.Assign) and any(
-            isinstance(t, ast.Name) and t.id == key for t in node.targets
-        ):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if not any(isinstance(t, ast.Name) and t.id == key for t in targets):
+                continue
+            if len(targets) != 1:
+                raise ValueError("Shared registry binding requires review")
             assignments.append(node.value)
     if len(assignments) != 1 or not isinstance(assignments[0], ast.Dict):
         raise ValueError(f"Expected one literal registry: {key}")
+    refs = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == key]
+    if sum(isinstance(n.ctx, ast.Store) for n in refs) != 1:
+        raise ValueError("Ambiguous registry binding")
     mapping = assignments[0]
     labels = set()
     names = set()
@@ -183,6 +189,37 @@ def changes(before, after):
     ]
 
 
+def review_changes(before, after):
+    """Separate function changes from review triggers outside its AST."""
+
+    def index(snapshot):
+        return {(r["path"], r["function"]): r for r in snapshot["records"]}
+
+    old, new = index(before), index(after)
+    flags = []
+    for key in sorted(old.keys() & new.keys()):
+        fields = [
+            field
+            for field in ("sourceSha256", "dependencies", "costs", "label", "registry")
+            if old[key].get(field) != new[key].get(field)
+        ]
+        fields += [
+            field
+            for field in (
+                "licenseSha256",
+                "dependencies",
+                "execution",
+                "contract",
+                "input",
+                "output",
+            )
+            if before.get(field) != after.get(field)
+        ]
+        if fields:
+            flags.append({"path": key[0], "function": key[1], "review": sorted(set(fields))})
+    return flags
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -207,6 +244,7 @@ if __name__ == "__main__":
             if old["repository"] != spec["repository"]:
                 raise ValueError("Unrelated baseline")
             result["delta"] = changes(old["records"], rows)
+            result["reviewChanges"] = review_changes(old, result)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         reports, entries = collect(vars(args), bt.oss_catalog.load(args.base)["entries"])

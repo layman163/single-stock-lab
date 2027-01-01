@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from repository_intake.registry import changes, inspect, registry
+from repository_intake.registry import changes, inspect, registry, review_changes
 
 
 class RegistryTests(unittest.TestCase):
@@ -63,3 +63,35 @@ class RegistryTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "license"):
                 inspect(*args, "0" * 64)
+
+    def test_annotations_and_ambiguous_registries(self):
+        prefix = "raise RuntimeError()\ndef f():pass\n"
+        self.assertEqual(
+            list(registry(prefix + "R: never_run() = {'f':f}", "R"))[0]["function"], "f"
+        )
+        for bad in (
+            "R: dict = build()",
+            "R = B = {'f':f}",
+            "R: dict = {'f':f,'g':f}",
+            "R:dict={}\nR={}",
+            "R:dict=alias",
+            "R:dict={}\nR+=other",
+        ):
+            with self.assertRaises(ValueError):
+                list(registry(prefix + bad, "R"))
+
+    def test_helper_and_contract_review(self):
+        def snapshot(n):
+            raw = f"def helper():return {n}\ndef f():return helper()\nR:dict={{'f':f}}"
+            r = list(registry(raw, "R"))[0]
+            return dict(
+                records=[
+                    dict(r, path="s.py", sourceSha256=hashlib.sha256(raw.encode()).hexdigest())
+                ]
+            )
+
+        a, b = snapshot(1), snapshot(2)
+        self.assertEqual(changes(a["records"], b["records"]), [])
+        self.assertEqual(review_changes(a, b)[0]["review"], ["sourceSha256"])
+        b.update(execution="new", licenseSha256="new", dependencies={"x": "new"})
+        self.assertEqual(len(review_changes(a, b)[0]["review"]), 4)

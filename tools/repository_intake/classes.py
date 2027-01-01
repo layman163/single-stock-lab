@@ -106,7 +106,7 @@ def scan(root, revision, license_hash, folder, method):
     return rows
 
 
-def collect(root, base):
+def collect(root, base, batch=batch):
     project, rev, license_hash, author, spdx, _ = batch.PROJECTS[batch.X]
     repo = f"https://github.com/{batch.X}/{project}"
     prior = {identity(r): r for r in base if r.get("code")}
