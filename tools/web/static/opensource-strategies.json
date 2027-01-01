@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 929,
-    "validated": 770,
-    "noTrades": 107,
+    "total": 934,
+    "validated": 773,
+    "noTrades": 109,
     "excluded": 52
   },
   "verification": {
@@ -4188,6 +4188,12 @@
       "commit": "a7d08b0cb0f7da3290d3510afe151a39bb4896f0",
       "license": "MIT",
       "scope": "yudabitrends · daily LONG or FLAT signals"
+    },
+    {
+      "repository": "https://github.com/zdh2292390/swing-agent",
+      "commit": "684a59c3ff937d2208959decdf0d21c3355a4d64",
+      "license": "MIT",
+      "scope": "Swing Agent authors · offline daily targets"
     }
   ],
   "chunks": [
@@ -4466,6 +4472,10 @@
     {
       "file": "opensource-strategies-069.json",
       "sha256": "58835700c418ed28e06a2e6676cce2a004b916e18ceee2585b1f445706831e57"
+    },
+    {
+      "file": "opensource-strategies-070.json",
+      "sha256": "ff8f3e6431f6d1b647558321ac047c039054f9a5bec38722cec131b1d3340564"
     }
   ]
 }

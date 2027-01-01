@@ -39,6 +39,7 @@ import import_daily57 as daily57
 import import_daily58 as daily58
 import import_daily59 as daily59
 import import_daily60 as daily60
+import import_daily61 as daily61
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -115,6 +116,7 @@ if __name__ == "__main__":
     parser.add_argument("niftycash", type=Path)
     parser.add_argument("qrdaily", type=Path)
     parser.add_argument("stockdaily", type=Path)
+    parser.add_argument("swingoffline", type=Path)
     parser.add_argument("duckling", type=Path)
     parser.add_argument("ludoon", type=Path)
     parser.add_argument("pine", type=Path)
@@ -176,6 +178,7 @@ if __name__ == "__main__":
             (a.niftycash, daily58.importer(daily58.B)),
             (a.qrdaily, daily59.importer(daily59.A)),
             (a.stockdaily, daily60.importer(daily60.A)),
+            (a.swingoffline, daily61.importer(daily61.A)),
             (a.duckling, daily54.importer(daily54.A)),
             (a.ludoon, daily47.importer(daily47.Q)),
             (a.pine, import_pine_signals),

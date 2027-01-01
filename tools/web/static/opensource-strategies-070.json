@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "d4edb46de31d7d82",
+      "title": "SwingOffline · 趋势回调转强",
+      "entry": "SwingOffline_TrendPullback",
+      "path": "tradebot/strategies/swing.py",
+      "sourceUrl": "https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/swing.py",
+      "framework": "SwingOffline",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星。按原版离线单股测试，无SPY时不启用大盘过滤。保留五个名额中的一个，目标20%或空仓。原版次开持仓按开盘间收益计，零佣金、换手滑点0.02%，无股数，原未平仓交易表按倒数第二根收盘估值。平台末根收盘估值，逐日收盘按实际权益折整股，次开市价、默认单边0.05%，无额外滑点，拒单可能偏离目标，不代表可投资业绩。ATR14按原版日终用当日最低价判断，跟踪线先用最高收盘更新，触发只改变目标，无盘中保护价成交。退出后同根可重新入场。收盘与50日均线均高于200日均线，RSI14从40下方回升至40时入，RSI超过65或收盘低于200日线时退。2.5倍ATR跟踪。1万、10万演示及趋势、周期、冲击的成交/拒单分别为20/0、42/0、17/0、0/0、2/0。两档演示最低权益约9524、95146，三组10万探针最低约97411。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Swing Agent authors",
+      "sourceFunction": "TrendPullback",
+      "sourceLines": [
+        213,
+        251
+      ],
+      "sourceSha256": "5bf3c62cdb4d9c1de66343a56737efbfcad0ecff703b43f21ec39ee4d37ee306",
+      "sourceFiles": {
+        "tradebot/strategies/base.py": "70c8fdf508d930abda3bc376ad8aff864fde43e50274f8121ca754367503f070",
+        "tradebot/strategies/indicators.py": "5e3c57090117195d07204ffebba082c05c102676022fb04a029ac248d08ff486",
+        "tradebot/strategies/swing.py": "5bf3c62cdb4d9c1de66343a56737efbfcad0ecff703b43f21ec39ee4d37ee306",
+        "tradebot/strategies/reversal.py": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+        "tradebot/strategies/momentum.py": "b6abe340afd5b6c7234eeb3220a675dd597154698a0ccf7845ef851d5e70e286",
+        "tradebot/backtest/metrics.py": "0a64100799fc4a633a272afe5475e84fd82f4f45c8a8dd0cfcfe10d67f882727",
+        "tradebot/backtest/engine.py": "8bfb23276b818d8ec128d4702d5d46747c63a54f1916e592a4f72f3d3ef5a189",
+        "tests/conftest.py": "07c806152ee5c97d81c2edb7da4e80cfd55413483defb2f9d35463f1620cec3b",
+        "tests/test_reversal.py": "a31c2a8921baaff870c0347151734185ad561954491886ff973f755bffb5ba9c",
+        "LICENSE": "a3dbe2e049a9f6707857d0d68034b0237d08710f4aedb34da011e50b17ee61ba"
+      },
+      "fingerprint": "b25935c5ecd35d0dd623be2aced35cabcaea59ab94542e323bba4eecdf8f5515",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/swing.py#L213-L251\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Swing Agent authors\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.closes=[]\n        self.highs=[]\n        self.lows_data=[]\n        self.volumes=[]\n        self.held=False\n        self.bars=0\n        self.prev_rsi=0\n        self.oversold=False\n        self.older=self.bottom=self.prior=0\n        self.lows=[]\n        self.patterns=[]\n\n    def step(self,h,low,c,v):\n        xs,hs,ls,vs=self.closes,self.highs,self.lows_data,self.volumes\n        xs.append(c)\n        hs.append(h)\n        ls.append(low)\n        vs.append(v)\n        n=len(xs)\n        def avg(k):\n            return math.fsum(xs[-k:])/k\n        tr=h-low if n==1 else max(h-low,abs(h-xs[-2]),abs(low-xs[-2]))\n        self.atr=tr if n==1 else self.atr*(1-1/14)+tr/14\n        if n>1:\n            gain=max(0,c-xs[-2])\n            loss=max(0,xs[-2]-c)\n            self.gain=gain if n==2 else self.gain*(1-1/14)+gain/14\n            self.loss=loss if n==2 else self.loss*(1-1/14)+loss/14\n        rsi=(100-100/(1+self.gain/self.loss) if self.loss else 100) if n>=15 else 50\n        pivot=n>=11 and ls[-6]<min(ls[-11:-6]) and ls[-6]<=min(ls[-5:])\n        if self.held:\n            self.bars+=1\n        enter=n>=200 and c>avg(200) and avg(50)>avg(200) and self.prev_rsi<40<=rsi\n        leave=rsi>65 or (n>=200 and c<avg(200))\n        self.prev_rsi=rsi\n        if self.held:\n            if True:\n                self.peak=max(self.peak,c)\n                self.stop=max(self.stop,self.peak-2.5*self.atr)\n            if leave or low<=self.stop:\n                self.held=False\n        if not self.held and enter:\n            self.held=True\n            self.peak=c\n            self.stop=c-2.5*self.atr\n            self.bars=0\n        return 0.2 if self.held else 0\n\nclass SwingOffline_TrendPullback(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 42,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "9e40e44e6528a6c751b4d2411adba2ffab9fdc29671737640d5afd6073b7002f",
+          "directions": "d95417e8422384bf7e9bff260b947911c9ebe40dd8c9b9e60da751f29391acc2"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "73982014347ab124c0e545cc8864567d80cad641c6e4cb7703d9e6d6c07589b7",
+          "directions": "07a667431878c8ad9dc0aaafc469143df2453b67eeca1a05e3154d2d547971c0"
+        }
+      }
+    },
+    {
+      "id": "b1fbbb161928491f",
+      "title": "SwingOffline · 量确认通道突破",
+      "entry": "SwingOffline_Breakout",
+      "path": "tradebot/strategies/swing.py",
+      "sourceUrl": "https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/swing.py",
+      "framework": "SwingOffline",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星。按原版离线单股测试，无SPY时不启用大盘过滤。保留五个名额中的一个，目标20%或空仓。原版次开持仓按开盘间收益计，零佣金、换手滑点0.02%，无股数，原未平仓交易表按倒数第二根收盘估值。平台末根收盘估值，逐日收盘按实际权益折整股，次开市价、默认单边0.05%，无额外滑点，拒单可能偏离目标，不代表可投资业绩。ATR14按原版日终用当日最低价判断，跟踪线先用最高收盘更新，触发只改变目标，无盘中保护价成交。退出后同根可重新入场。收盘突破前55日最高收盘且高于100日均线，成交量超过含当日20日均量1.2倍时入。收盘跌破前20日最低收盘时退。2.5倍ATR跟踪。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、61/0、35/0、40/0。两档演示最低权益约10000、100000，三组10万探针最低约97554。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Swing Agent authors",
+      "sourceFunction": "Breakout",
+      "sourceLines": [
+        255,
+        287
+      ],
+      "sourceSha256": "5bf3c62cdb4d9c1de66343a56737efbfcad0ecff703b43f21ec39ee4d37ee306",
+      "sourceFiles": {
+        "tradebot/strategies/base.py": "70c8fdf508d930abda3bc376ad8aff864fde43e50274f8121ca754367503f070",
+        "tradebot/strategies/indicators.py": "5e3c57090117195d07204ffebba082c05c102676022fb04a029ac248d08ff486",
+        "tradebot/strategies/swing.py": "5bf3c62cdb4d9c1de66343a56737efbfcad0ecff703b43f21ec39ee4d37ee306",
+        "tradebot/strategies/reversal.py": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+        "tradebot/strategies/momentum.py": "b6abe340afd5b6c7234eeb3220a675dd597154698a0ccf7845ef851d5e70e286",
+        "tradebot/backtest/metrics.py": "0a64100799fc4a633a272afe5475e84fd82f4f45c8a8dd0cfcfe10d67f882727",
+        "tradebot/backtest/engine.py": "8bfb23276b818d8ec128d4702d5d46747c63a54f1916e592a4f72f3d3ef5a189",
+        "tests/conftest.py": "07c806152ee5c97d81c2edb7da4e80cfd55413483defb2f9d35463f1620cec3b",
+        "tests/test_reversal.py": "a31c2a8921baaff870c0347151734185ad561954491886ff973f755bffb5ba9c",
+        "LICENSE": "a3dbe2e049a9f6707857d0d68034b0237d08710f4aedb34da011e50b17ee61ba"
+      },
+      "fingerprint": "97e32408016d64b047544b3610576cc56bb152b533c0ea681f4b39e53d8767c1",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/swing.py#L255-L287\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Swing Agent authors\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.closes=[]\n        self.highs=[]\n        self.lows_data=[]\n        self.volumes=[]\n        self.held=False\n        self.bars=0\n        self.prev_rsi=0\n        self.oversold=False\n        self.older=self.bottom=self.prior=0\n        self.lows=[]\n        self.patterns=[]\n\n    def step(self,h,low,c,v):\n        xs,hs,ls,vs=self.closes,self.highs,self.lows_data,self.volumes\n        xs.append(c)\n        hs.append(h)\n        ls.append(low)\n        vs.append(v)\n        n=len(xs)\n        def avg(k):\n            return math.fsum(xs[-k:])/k\n        tr=h-low if n==1 else max(h-low,abs(h-xs[-2]),abs(low-xs[-2]))\n        self.atr=tr if n==1 else self.atr*(1-1/14)+tr/14\n        if n>1:\n            gain=max(0,c-xs[-2])\n            loss=max(0,xs[-2]-c)\n            self.gain=gain if n==2 else self.gain*(1-1/14)+gain/14\n            self.loss=loss if n==2 else self.loss*(1-1/14)+loss/14\n        rsi=(100-100/(1+self.gain/self.loss) if self.loss else 100) if n>=15 else 50\n        pivot=n>=11 and ls[-6]<min(ls[-11:-6]) and ls[-6]<=min(ls[-5:])\n        if self.held:\n            self.bars+=1\n        enter=n>=100 and c>max(xs[-56:-1]) and c>avg(100) and v>1.2*math.fsum(vs[-20:])/20\n        leave=n>20 and c<min(xs[-21:-1])\n        if self.held:\n            if True:\n                self.peak=max(self.peak,c)\n                self.stop=max(self.stop,self.peak-2.5*self.atr)\n            if leave or low<=self.stop:\n                self.held=False\n        if not self.held and enter:\n            self.held=True\n            self.peak=c\n            self.stop=c-2.5*self.atr\n            self.bars=0\n        return 0.2 if self.held else 0\n\nclass SwingOffline_Breakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 61,
+          "rejected": 0,
+          "sha256": "352bb46f984cf7e3f19a912e9f373d653385e63773b97657e349cb592c9bb42f",
+          "directions": "f53d4dea4cd8bb34ccb64d867a708bb07590abeef79f32795e91160d5ed3bb6b"
+        },
+        "cycle": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "b38a540461e03c0f7979051ce2ebd60043bc699d69c4d05c758b4fae340dd98b",
+          "directions": "7844f8e1a93e5d9a252b6fc9d39b56a51bf62c0b8258b48dc8d626a613c0f397"
+        },
+        "shock": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "87b985a0da89ab45f6e82747adc215463ca8a5cd36790e6d17c5169d6b22603c",
+          "directions": "ba45ae8a7e2566f5832ba63123d3ecd35533358f0bcccd93b363e335b717765e"
+        }
+      }
+    },
+    {
+      "id": "c8cfd2d5d3346c67",
+      "title": "SwingOffline · 深跌后阳向确认",
+      "entry": "SwingOffline_OversoldBounce",
+      "path": "tradebot/strategies/reversal.py",
+      "sourceUrl": "https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/reversal.py",
+      "framework": "SwingOffline",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星。按原版离线单股测试，无SPY时不启用大盘过滤。保留五个名额中的一个，目标20%或空仓。原版次开持仓按开盘间收益计，零佣金、换手滑点0.02%，无股数，原未平仓交易表按倒数第二根收盘估值。平台末根收盘估值，逐日收盘按实际权益折整股，次开市价、默认单边0.05%，无额外滑点，拒单可能偏离目标，不代表可投资业绩。ATR14按原版日终用当日最低价判断，跟踪线先用最高收盘更新，触发只改变目标，无盘中保护价成交。退出后同根可重新入场。较前20日最高价跌至少8%并满足其一（RSI14低于30或收盘跌破两倍标准差下轨），次日收涨才入。RSI超过55、收复20日线或持满10根退。固定2倍ATR。1万、10万演示及趋势、周期、冲击的成交/拒单分别为117/0、237/0、216/0、206/0、204/0。两档演示最低权益约9032、90181，三组10万探针最低约74865。换手频繁，成本敏感。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Swing Agent authors",
+      "sourceFunction": "OversoldBounce",
+      "sourceLines": [
+        18,
+        67
+      ],
+      "sourceSha256": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+      "sourceFiles": {
+        "tradebot/strategies/base.py": "70c8fdf508d930abda3bc376ad8aff864fde43e50274f8121ca754367503f070",
+        "tradebot/strategies/indicators.py": "5e3c57090117195d07204ffebba082c05c102676022fb04a029ac248d08ff486",
+        "tradebot/strategies/swing.py": "5bf3c62cdb4d9c1de66343a56737efbfcad0ecff703b43f21ec39ee4d37ee306",
+        "tradebot/strategies/reversal.py": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+        "tradebot/strategies/momentum.py": "b6abe340afd5b6c7234eeb3220a675dd597154698a0ccf7845ef851d5e70e286",
+        "tradebot/backtest/metrics.py": "0a64100799fc4a633a272afe5475e84fd82f4f45c8a8dd0cfcfe10d67f882727",
+        "tradebot/backtest/engine.py": "8bfb23276b818d8ec128d4702d5d46747c63a54f1916e592a4f72f3d3ef5a189",
+        "tests/conftest.py": "07c806152ee5c97d81c2edb7da4e80cfd55413483defb2f9d35463f1620cec3b",
+        "tests/test_reversal.py": "a31c2a8921baaff870c0347151734185ad561954491886ff973f755bffb5ba9c",
+        "LICENSE": "a3dbe2e049a9f6707857d0d68034b0237d08710f4aedb34da011e50b17ee61ba"
+      },
+      "fingerprint": "62bdcf0de95afb01db403e38633f5d23a86bf86c7d2ff4a16226e455f4df4378",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/reversal.py#L18-L67\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Swing Agent authors\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.closes=[]\n        self.highs=[]\n        self.lows_data=[]\n        self.volumes=[]\n        self.held=False\n        self.bars=0\n        self.prev_rsi=0\n        self.oversold=False\n        self.older=self.bottom=self.prior=0\n        self.lows=[]\n        self.patterns=[]\n\n    def step(self,h,low,c,v):\n        xs,hs,ls,vs=self.closes,self.highs,self.lows_data,self.volumes\n        xs.append(c)\n        hs.append(h)\n        ls.append(low)\n        vs.append(v)\n        n=len(xs)\n        def avg(k):\n            return math.fsum(xs[-k:])/k\n        tr=h-low if n==1 else max(h-low,abs(h-xs[-2]),abs(low-xs[-2]))\n        self.atr=tr if n==1 else self.atr*(1-1/14)+tr/14\n        if n>1:\n            gain=max(0,c-xs[-2])\n            loss=max(0,xs[-2]-c)\n            self.gain=gain if n==2 else self.gain*(1-1/14)+gain/14\n            self.loss=loss if n==2 else self.loss*(1-1/14)+loss/14\n        rsi=(100-100/(1+self.gain/self.loss) if self.loss else 100) if n>=15 else 50\n        pivot=n>=11 and ls[-6]<min(ls[-11:-6]) and ls[-6]<=min(ls[-5:])\n        if self.held:\n            self.bars+=1\n        enter=self.oversold and c>xs[-2]\n        self.oversold=False\n        if n>20:\n            mid=avg(20)\n            sd=math.sqrt(math.fsum((x-mid)**2 for x in xs[-20:])/19)\n            self.oversold=(rsi<30 or c<mid-2*sd) and c<=max(hs[-21:-1])*0.92\n        leave=rsi>55 or (n>=20 and c>avg(20)) or self.bars>=10\n        if self.held:\n            if False:\n                self.peak=max(self.peak,c)\n                self.stop=max(self.stop,self.peak-2*self.atr)\n            if leave or low<=self.stop:\n                self.held=False\n        if not self.held and enter:\n            self.held=True\n            self.peak=c\n            self.stop=c-2*self.atr\n            self.bars=0\n        return 0.2 if self.held else 0\n\nclass SwingOffline_OversoldBounce(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 237,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 216,
+          "rejected": 0,
+          "sha256": "e6ccd13bfe1b5e6623ce21ca4e8385fb75f3e14d45c88f63dc4ee8efb8898cdf",
+          "directions": "437145421e735c3d110e27badc7e400d9e905b545688a3c48ba46404e5bf13bd"
+        },
+        "cycle": {
+          "fills": 206,
+          "rejected": 0,
+          "sha256": "9059487ffff2d8de1c8352d5734f3bf7ec8f62e096318188b254fada4f7f2f2c",
+          "directions": "2d95646ecbc1b76f6e7127dbdbfc07fc058421532c240ff517c7d2d46dfd5486"
+        },
+        "shock": {
+          "fills": 204,
+          "rejected": 0,
+          "sha256": "50f8b0a7b0c34114696ab3aefbff45afc914b3e3eca85e8ae926399236a15dc6",
+          "directions": "f5025f2b976ffbc5b516af54680ece999b2d2d783387866ca358c80c3e5cf6ca"
+        }
+      }
+    },
+    {
+      "id": "f8300914af1c5416",
+      "title": "SwingOffline · 低点抬高后突破",
+      "entry": "SwingOffline_BottomRecovery",
+      "path": "tradebot/strategies/reversal.py",
+      "sourceUrl": "https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/reversal.py",
+      "framework": "SwingOffline",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星。按原版离线单股测试，无SPY时不启用大盘过滤。保留五个名额中的一个，目标20%或空仓。原版次开持仓按开盘间收益计，零佣金、换手滑点0.02%，无股数，原未平仓交易表按倒数第二根收盘估值。平台末根收盘估值，逐日收盘按实际权益折整股，次开市价、默认单边0.05%，无额外滑点，拒单可能偏离目标，不代表可投资业绩。ATR14按原版日终用当日最低价判断，跟踪线先用最高收盘更新，触发只改变目标，无盘中保护价成交。退出后同根可重新入场。低点左右各5根确认，较含该低点的120根高点回落至少12%，低点抬高后突破前10日最高且站上较5日前抬升的20日线。跌破低点或20日线减ATR时退。2.5倍ATR跟踪。1万、10万演示及趋势、周期、冲击的成交/拒单分别为102/0、255/0、71/0、88/0、81/0。两档演示最低权益约9936、99354，三组10万探针最低约95107。换手频繁，成本敏感。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Swing Agent authors",
+      "sourceFunction": "BottomRecovery",
+      "sourceLines": [
+        71,
+        136
+      ],
+      "sourceSha256": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+      "sourceFiles": {
+        "tradebot/strategies/base.py": "70c8fdf508d930abda3bc376ad8aff864fde43e50274f8121ca754367503f070",
+        "tradebot/strategies/indicators.py": "5e3c57090117195d07204ffebba082c05c102676022fb04a029ac248d08ff486",
+        "tradebot/strategies/swing.py": "5bf3c62cdb4d9c1de66343a56737efbfcad0ecff703b43f21ec39ee4d37ee306",
+        "tradebot/strategies/reversal.py": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+        "tradebot/strategies/momentum.py": "b6abe340afd5b6c7234eeb3220a675dd597154698a0ccf7845ef851d5e70e286",
+        "tradebot/backtest/metrics.py": "0a64100799fc4a633a272afe5475e84fd82f4f45c8a8dd0cfcfe10d67f882727",
+        "tradebot/backtest/engine.py": "8bfb23276b818d8ec128d4702d5d46747c63a54f1916e592a4f72f3d3ef5a189",
+        "tests/conftest.py": "07c806152ee5c97d81c2edb7da4e80cfd55413483defb2f9d35463f1620cec3b",
+        "tests/test_reversal.py": "a31c2a8921baaff870c0347151734185ad561954491886ff973f755bffb5ba9c",
+        "LICENSE": "a3dbe2e049a9f6707857d0d68034b0237d08710f4aedb34da011e50b17ee61ba"
+      },
+      "fingerprint": "8b79bb656923f14ba503ba3813565a9f0999ba19388f5c776ff8ef88052f6d3d",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/reversal.py#L71-L136\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Swing Agent authors\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.closes=[]\n        self.highs=[]\n        self.lows_data=[]\n        self.volumes=[]\n        self.held=False\n        self.bars=0\n        self.prev_rsi=0\n        self.oversold=False\n        self.older=self.bottom=self.prior=0\n        self.lows=[]\n        self.patterns=[]\n\n    def step(self,h,low,c,v):\n        xs,hs,ls,vs=self.closes,self.highs,self.lows_data,self.volumes\n        xs.append(c)\n        hs.append(h)\n        ls.append(low)\n        vs.append(v)\n        n=len(xs)\n        def avg(k):\n            return math.fsum(xs[-k:])/k\n        tr=h-low if n==1 else max(h-low,abs(h-xs[-2]),abs(low-xs[-2]))\n        self.atr=tr if n==1 else self.atr*(1-1/14)+tr/14\n        if n>1:\n            gain=max(0,c-xs[-2])\n            loss=max(0,xs[-2]-c)\n            self.gain=gain if n==2 else self.gain*(1-1/14)+gain/14\n            self.loss=loss if n==2 else self.loss*(1-1/14)+loss/14\n        rsi=(100-100/(1+self.gain/self.loss) if self.loss else 100) if n>=15 else 50\n        pivot=n>=11 and ls[-6]<min(ls[-11:-6]) and ls[-6]<=min(ls[-5:])\n        if self.held:\n            self.bars+=1\n        if pivot:\n            self.older,self.bottom=self.bottom,ls[-6]\n            if n>=25:\n                self.prior=max(hs[-125:-5])\n        enter=(n>=25 and self.prior>0 and self.older>0 and self.bottom>self.older and 1-self.bottom/self.prior>=0.12\n               and c>max(hs[-11:-1]) and c>self.bottom and c>avg(20) and avg(20)>math.fsum(xs[-25:-5])/20)\n        leave=c<self.bottom or (n>=20 and c<avg(20)-self.atr)\n        if self.held:\n            if True:\n                self.peak=max(self.peak,c)\n                self.stop=max(self.stop,self.peak-2.5*self.atr)\n            if leave or low<=self.stop:\n                self.held=False\n        if not self.held and enter:\n            self.held=True\n            self.peak=c\n            self.stop=c-2.5*self.atr\n            self.bars=0\n        return 0.2 if self.held else 0\n\nclass SwingOffline_BottomRecovery(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 255,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 71,
+          "rejected": 0,
+          "sha256": "61efcf33697f9e6833989f777033290ac2b132fb5a9652430726930aaaf124e8",
+          "directions": "dd9b1d60752d61345f7153b13f4a5ba3b0685c22fd5a422125d8a8fb552bffb6"
+        },
+        "cycle": {
+          "fills": 88,
+          "rejected": 0,
+          "sha256": "f6ddb0841f2dc83dae74a3568cc14d8dd1698d2a417611a820ff8ac6b1a3358d",
+          "directions": "b07d7c9c8825c916c209c8ec84c0ebf3ccd3f57093de79c4702cbb731b24d9c9"
+        },
+        "shock": {
+          "fills": 81,
+          "rejected": 0,
+          "sha256": "e18b7f267b78c3bb0485868bef25b3a23a1561b5ef70efccdb1ef607d483c4ed",
+          "directions": "b7f176f3006094110edabe83792a8c6f4db868c08881f473cdcfda78ecaf9558"
+        }
+      }
+    },
+    {
+      "id": "7279546ba5f3aed8",
+      "title": "SwingOffline · 双底颈线收盘确认",
+      "entry": "SwingOffline_DoubleBottom",
+      "path": "tradebot/strategies/reversal.py",
+      "sourceUrl": "https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/reversal.py",
+      "framework": "SwingOffline",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星。按原版离线单股测试，无SPY时不启用大盘过滤。保留五个名额中的一个，目标20%或空仓。原版次开持仓按开盘间收益计，零佣金、换手滑点0.02%，无股数，原未平仓交易表按倒数第二根收盘估值。平台末根收盘估值，逐日收盘按实际权益折整股，次开市价、默认单边0.05%，无额外滑点，拒单可能偏离目标，不代表可投资业绩。ATR14按原版日终用当日最低价判断，跟踪线先用最高收盘更新，触发只改变目标，无盘中保护价成交。退出后同根可重新入场。左右各5根确认两低点，间隔15至60根，价差不超3%，首底回落至少10%，颈线反弹至少5%，次底40根内收盘破颈线才入。跌破次底或20日线减ATR时退。2.5倍ATR跟踪。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、9/0、23/0、15/0。两档演示最低权益约10000、100000，三组10万探针最低约96028。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Swing Agent authors",
+      "sourceFunction": "DoubleBottom",
+      "sourceLines": [
+        202,
+        258
+      ],
+      "sourceSha256": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+      "sourceFiles": {
+        "tradebot/strategies/base.py": "70c8fdf508d930abda3bc376ad8aff864fde43e50274f8121ca754367503f070",
+        "tradebot/strategies/indicators.py": "5e3c57090117195d07204ffebba082c05c102676022fb04a029ac248d08ff486",
+        "tradebot/strategies/swing.py": "5bf3c62cdb4d9c1de66343a56737efbfcad0ecff703b43f21ec39ee4d37ee306",
+        "tradebot/strategies/reversal.py": "0f12d2cf5ed56e10933179e0bd4fc07955825f794b6724d425cda4c11fd3f3c9",
+        "tradebot/strategies/momentum.py": "b6abe340afd5b6c7234eeb3220a675dd597154698a0ccf7845ef851d5e70e286",
+        "tradebot/backtest/metrics.py": "0a64100799fc4a633a272afe5475e84fd82f4f45c8a8dd0cfcfe10d67f882727",
+        "tradebot/backtest/engine.py": "8bfb23276b818d8ec128d4702d5d46747c63a54f1916e592a4f72f3d3ef5a189",
+        "tests/conftest.py": "07c806152ee5c97d81c2edb7da4e80cfd55413483defb2f9d35463f1620cec3b",
+        "tests/test_reversal.py": "a31c2a8921baaff870c0347151734185ad561954491886ff973f755bffb5ba9c",
+        "LICENSE": "a3dbe2e049a9f6707857d0d68034b0237d08710f4aedb34da011e50b17ee61ba"
+      },
+      "fingerprint": "ede4153eaadc297ad4b63984966439f1dc7b5b4cf24dc0c11255f4dac136a540",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/zdh2292390/swing-agent/blob/684a59c3ff937d2208959decdf0d21c3355a4d64/tradebot/strategies/reversal.py#L202-L258\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Swing Agent authors\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.closes=[]\n        self.highs=[]\n        self.lows_data=[]\n        self.volumes=[]\n        self.held=False\n        self.bars=0\n        self.prev_rsi=0\n        self.oversold=False\n        self.older=self.bottom=self.prior=0\n        self.lows=[]\n        self.patterns=[]\n\n    def step(self,h,low,c,v):\n        xs,hs,ls,vs=self.closes,self.highs,self.lows_data,self.volumes\n        xs.append(c)\n        hs.append(h)\n        ls.append(low)\n        vs.append(v)\n        n=len(xs)\n        def avg(k):\n            return math.fsum(xs[-k:])/k\n        tr=h-low if n==1 else max(h-low,abs(h-xs[-2]),abs(low-xs[-2]))\n        self.atr=tr if n==1 else self.atr*(1-1/14)+tr/14\n        if n>1:\n            gain=max(0,c-xs[-2])\n            loss=max(0,xs[-2]-c)\n            self.gain=gain if n==2 else self.gain*(1-1/14)+gain/14\n            self.loss=loss if n==2 else self.loss*(1-1/14)+loss/14\n        rsi=(100-100/(1+self.gain/self.loss) if self.loss else 100) if n>=15 else 50\n        pivot=n>=11 and ls[-6]<min(ls[-11:-6]) and ls[-6]<=min(ls[-5:])\n        if self.held:\n            self.bars+=1\n        if pivot:\n            b=n-6\n            for a in reversed(self.lows):\n                if b-a>60:\n                    break\n                if b-a<15 or abs(ls[b]/ls[a]-1)>0.03 or min(ls[a+1:b])<min(ls[a],ls[b]):\n                    continue\n                neck=max(hs[a:b+1])\n                if neck/max(ls[a],ls[b])-1<0.05 or 1-ls[a]/max(hs[max(0,a-120):a+1])<0.10:\n                    continue\n                self.patterns.append((b,neck))\n                break\n            self.lows.append(b)\n        waiting=[]\n        enter=False\n        for b,neck in self.patterns:\n            if n-1>b+40 or c<ls[b]:\n                continue\n            if c>neck:\n                enter=True\n                self.bottom=ls[b]\n            else:\n                waiting.append((b,neck))\n        self.patterns=waiting\n        leave=c<self.bottom or (n>=20 and c<avg(20)-self.atr)\n        if self.held:\n            if True:\n                self.peak=max(self.peak,c)\n                self.stop=max(self.stop,self.peak-2.5*self.atr)\n            if leave or low<=self.stop:\n                self.held=False\n        if not self.held and enter:\n            self.held=True\n            self.peak=c\n            self.stop=c-2.5*self.atr\n            self.bars=0\n        return 0.2 if self.held else 0\n\nclass SwingOffline_DoubleBottom(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "c0948038df12b4956a3c9e49b36b354877dc6ae285165af00a0005d407853adc",
+          "directions": "84d9f92e49ad893c72daa3bd0b8bda3e482cbcb4ba8125e3943360c2f7f42ebe"
+        },
+        "cycle": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "1495844f4cb28f0b67a3c1951890fb720b67adb46e4775bc31ee3daa33ccd2b2",
+          "directions": "dc65d2cc5f18eccb77470afe2fdc8f07505657ebe6c7122390426eca1fe6c35f"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "4c6bb2a92eb879815b3671a2a1e7cf50ef74178fca4955a3dd05b21f8d2f24bd",
+          "directions": "2847559db0e05b6b4b1facb11ca38c430d7eb428d18acf727010f2e3f664e04a"
+        }
+      }
+    }
+  ]
+}
