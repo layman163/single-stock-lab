@@ -17,7 +17,7 @@ import import_daily28 as daily28
 import import_daily29 as daily29
 import import_daily30 as daily30
 import import_daily31 as daily31
-import import_daily34 as daily34
+import import_daily66 as daily66
 import import_daily35 as daily35
 import import_daily36 as daily36
 import import_daily37 as daily37
@@ -131,7 +131,7 @@ if __name__ == "__main__":
     parser.add_argument("quantstrat", type=Path)
     parser.add_argument("ai", type=Path)
     parser.add_argument("pts", type=Path)
-    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily34.PROJECTS, *daily35.PROJECTS, daily36.OWNER, *daily37.PROJECTS, *daily38.PROJECTS, daily39.X, daily42.Q, daily43.OWNER, daily44.OWNER, daily45.OWNER):
+    for owner in (*scale.PROJECTS, *users.PROJECTS, *daily.PROJECTS, *daily_bt.PROJECTS, *cohort.PROJECTS, *selection.PROJECTS, *batch20.PROJECTS, *pandas21.PROJECTS, *forge.PROJECTS, *daily25.PROJECTS, *daily26.PROJECTS, *daily27.PROJECTS, *daily28.PROJECTS, *daily29.PROJECTS, *daily30.PROJECTS, *daily31.PROJECTS, *daily66.PROJECTS, *daily35.PROJECTS, daily36.OWNER, *daily37.PROJECTS, *daily38.PROJECTS, daily39.X, daily42.Q, daily43.OWNER, daily44.OWNER, daily45.OWNER):
         parser.add_argument(owner, type=Path)
     parser.add_argument("ampyfin", type=Path)
     parser.add_argument("viprasol", type=Path)
@@ -153,7 +153,7 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily29.importer(owner)) for owner in daily29.PROJECTS),
             *((getattr(a, owner), daily30.importer(owner)) for owner in daily30.PROJECTS),
             *((getattr(a, owner), daily31.importer(owner)) for owner in daily31.PROJECTS),
-            *((getattr(a, owner), daily34.importer(owner)) for owner in daily34.PROJECTS),
+            *((getattr(a, owner), daily66.importer(owner)) for owner in daily66.PROJECTS),
             *((getattr(a, owner), daily35.importer(owner)) for owner in daily35.PROJECTS if owner not in daily36.PROJECTS),
             *((getattr(a, owner), daily36.importer(owner)) for owner in daily36.PROJECTS),
             *((getattr(a, owner), daily37.importer(owner)) for owner in daily37.PROJECTS),

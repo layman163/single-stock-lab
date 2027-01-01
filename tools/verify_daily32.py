@@ -78,7 +78,7 @@ def reference():
         results[key] = {}
         for mode, frame in frames.items():
             full = original(cls, frame, True)
-            for n in (257, 513, 768):
+            for n in (257, 513, len(frame)):
                 df = frame.iloc[:n]
                 stream = space["DailySignal"]()
                 live = [
@@ -86,7 +86,7 @@ def reference():
                     for r in df.itertuples()
                 ]
                 if not np.array_equal(full[:n], live) or (
-                    n < 768 and not np.array_equal(full[:n], original(cls, df, False))
+                    n < len(frame) and not np.array_equal(full[:n], original(cls, df, False))
                 ):
                     raise ValueError((name, mode, n, np.flatnonzero(full[:n] != live)[:5]))
             results[key][mode] = np.diff(full, prepend=0).astype(int).tolist()
