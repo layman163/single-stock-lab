@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "31f3f428afad053e",
+      "title": "BLLResearch · 均线越界固定持仓",
+      "entry": "BLLResearch_BFMA",
+      "path": "src/techrules/rules.py",
+      "sourceUrl": "https://github.com/adibhos/technical-rules-replication/blob/80d315fc01ca02a4f172b798c7bdde851f5c129a/src/techrules/rules.py",
+      "framework": "BLLResearch",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现指数研究的无费多空目标，原版按收盘到收盘计对数收益，不是另行配置的ETF实盘模型。平台用所选个股每天再平衡。来源筛查时0星。源文件第124–136行。当日收盘与50日均线比较，首次越过均线才触发，前日须已形成均线。持有10根，期间忽略新信号，第11根强制空仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为82/6、79/46、49/29、183/138、147/63。两档演示最低权益约9106、91823，三组10万探针最低约87774。部分场景拒单频繁，现金约束显著影响回放。 合成回测中出现 46 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Adib Hossain",
+      "sourceFunction": "positions",
+      "sourceLines": [
+        124,
+        136
+      ],
+      "sourceSha256": "5ab58ea3dd0f02dde6a6217654d202b076847662aab35c7908bccd0b61844635",
+      "sourceFiles": {
+        "LICENSE": "9700af6f8bd735f7aaa3d2b44a78d0cc19bc2051057fc14e9fce355dc160f6f3",
+        "src/techrules/reality_check.py": "e8a5e7591d513e6be50ec4b4b88783f8db2fdccd09d91e5b47880566b269fe9e",
+        "scripts/index_study.py": "0564fb58e91d665f61c2e4d9448ba14e9fb122645b0afff1451858753c7aefee",
+        "src/techrules/rules.py": "5ab58ea3dd0f02dde6a6217654d202b076847662aab35c7908bccd0b61844635"
+      },
+      "fingerprint": "40023a0341dc71e1815838b452c44797dc2856b0703367da241e75485301f1c3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/adibhos/technical-rules-replication/blob/80d315fc01ca02a4f172b798c7bdde851f5c129a/src/techrules/rules.py#L124-L136\n# Author: Adib Hossain\n# Modified for StockLab: BFMA, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Adib Hossain\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.flow+=c\n        s.vols.append(s.flow)\n        if i<49:return 0\n        avg=(s.flow-(s.vols[-51] if i>=50 else 0))/50\n        state=1 if c>avg else -1 if c<avg else 0\n        trigger=state if i>=50 and state!=s.prev else 0\n        s.prev=state\n        if i<s.until:return s.side\n        if i==s.until:return 0\n        if trigger:\n            s.side=trigger\n            s.until=i+10\n        return trigger\n\nclass BLLResearch_BFMA(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 79,
+      "rejected": 46,
+      "shortBars": 70,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 49,
+          "rejected": 29,
+          "sha256": "e77fd6bb509fc0bde843eda277b68fe617c16689cd23e5d4c411bcc2260708cb",
+          "directions": "559ce7185c06fc01f5c5ae566f5b2b955d5ce1db7aff8ab666d28bb3a4775da5"
+        },
+        "cycle": {
+          "fills": 183,
+          "rejected": 138,
+          "sha256": "e060525ea58424cf75eba03d59a44dfa854cf8968376ba34d9e97e7e19ff1497",
+          "directions": "734660c698904670bb5ac0063b221a6a3e53be4adba18481bd4d761887e54873"
+        },
+        "shock": {
+          "fills": 147,
+          "rejected": 63,
+          "sha256": "c235d0ddd0b692d711b3aeb5dfbf7feb12620466377c97e32af96530c1b838e4",
+          "directions": "bb41f950ab72f490e3e658f633c08bc322d310bb243643dda436062455d2298e"
+        }
+      }
+    },
+    {
+      "id": "d78dc8b6f7a84bf4",
+      "title": "BLLResearch · 前收盘区间定时突破",
+      "entry": "BLLResearch_BTRB",
+      "path": "src/techrules/rules.py",
+      "sourceUrl": "https://github.com/adibhos/technical-rules-replication/blob/80d315fc01ca02a4f172b798c7bdde851f5c129a/src/techrules/rules.py",
+      "framework": "BLLResearch",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现指数研究的无费多空目标，原版按收盘到收盘计对数收益，不是另行配置的ETF实盘模型。平台用所选个股每天再平衡。来源筛查时0星。源文件第124–136行。收盘突破前50根收盘极值即触发多空，可连续创新高或新低。持有10根，期间忽略新信号，第11根强制空仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为374/23、395/107、296/118、167/51、180/77。两档演示最低权益约8662、54996，三组10万探针最低约69629。换手频繁，成本敏感。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 107 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Adib Hossain",
+      "sourceFunction": "positions",
+      "sourceLines": [
+        124,
+        136
+      ],
+      "sourceSha256": "5ab58ea3dd0f02dde6a6217654d202b076847662aab35c7908bccd0b61844635",
+      "sourceFiles": {
+        "LICENSE": "9700af6f8bd735f7aaa3d2b44a78d0cc19bc2051057fc14e9fce355dc160f6f3",
+        "src/techrules/reality_check.py": "e8a5e7591d513e6be50ec4b4b88783f8db2fdccd09d91e5b47880566b269fe9e",
+        "scripts/index_study.py": "0564fb58e91d665f61c2e4d9448ba14e9fb122645b0afff1451858753c7aefee",
+        "src/techrules/rules.py": "5ab58ea3dd0f02dde6a6217654d202b076847662aab35c7908bccd0b61844635"
+      },
+      "fingerprint": "8156869578a1796d79fcaef1594c027b3c5beb8b01d63217b8b6b53c2c47da19",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/adibhos/technical-rules-replication/blob/80d315fc01ca02a4f172b798c7bdde851f5c129a/src/techrules/rules.py#L124-L136\n# Author: Adib Hossain\n# Modified for StockLab: BTRB, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Adib Hossain\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<50:return 0\n        prior=C[-51:-1]\n        trigger=1 if c>max(prior) else -1 if c<min(prior) else 0\n        if i<s.until:return s.side\n        if i==s.until:return 0\n        if trigger:\n            s.side=trigger\n            s.until=i+10\n        return trigger\n\nclass BLLResearch_BTRB(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 395,
+      "rejected": 107,
+      "shortBars": 296,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 296,
+          "rejected": 118,
+          "sha256": "ee5622e8421728ada1d3da326d0aeeeec77f46b029ad810cb23d201c4ff984da",
+          "directions": "c604d13190c0a0056c4af017b247c98d354cc812cb5628eee00e93dfeb0bbe5d"
+        },
+        "cycle": {
+          "fills": 167,
+          "rejected": 51,
+          "sha256": "0c6ffa04a82a08db92592ce1161abe9c367558c874edada27888bdd2685b4e86",
+          "directions": "6c823a2696d8e0eed0c01eda7e012ff8551f435eec52c76dd7dcc7418e5d14bf"
+        },
+        "shock": {
+          "fills": 180,
+          "rejected": 77,
+          "sha256": "2b327bb5d00f12cca6ee3ced047e45db0f54de9af3be953cec04ddbcaed40b2a",
+          "directions": "be8cfa2bf8852d7c52127a7e5a5741dbe18b1e224151eb3294aaee4f6c5055bd"
+        }
+      }
+    }
+  ]
+}

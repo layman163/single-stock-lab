@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 855,
-    "validated": 703,
+    "total": 857,
+    "validated": 705,
     "noTrades": 100,
     "excluded": 52
   },
@@ -4074,6 +4074,12 @@
       "commit": "caa394ac1f673b2999574010a9a7e47b612701c7",
       "license": "MIT",
       "scope": "Aryan Gorde · single-series target functions only"
+    },
+    {
+      "repository": "https://github.com/adibhos/technical-rules-replication",
+      "commit": "80d315fc01ca02a4f172b798c7bdde851f5c129a",
+      "license": "MIT",
+      "scope": "Adib Hossain · index study FMA and TRB position functions only"
     }
   ],
   "chunks": [
@@ -4300,6 +4306,10 @@
     {
       "file": "opensource-strategies-056.json",
       "sha256": "9c0c74497055481100695053bc5aa2512d3925284e8c06f077f603bef6084270"
+    },
+    {
+      "file": "opensource-strategies-057.json",
+      "sha256": "489e6b570b1452e5ed9d628ffb643b324072ed7dd4737d98a49a6a51b1c055a9"
     }
   ]
 }
