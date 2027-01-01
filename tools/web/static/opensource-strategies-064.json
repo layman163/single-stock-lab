@@ -1,0 +1,467 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "fd69fa2f24ab5d84",
+      "title": "TradeBotResearch · 放量顺势阴阳线",
+      "entry": "TradeBotResearch_PriceVolumeStrategy",
+      "path": "strategy/experiment/volumn.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/volumn.py",
+      "framework": "TradeBotResearch",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星，实验类单股日线，无模型。买入按可用现金比例除当日收盘，保留原小数股，不保证可实盘下单。收盘判断、次开市价全退，无盘中保护。原不利滑点0.1%裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续股数。跳空可能拒单，不代表可投资业绩。策略源文件第10–31行。短均线高于长均线且放量收阳买10%，短均线低于长均线且放量收阴退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为26/0、26/0、13/0、39/0、29/0。两档演示最低权益约9943、99432，三组10万探针最低约97097。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "PriceVolumeStrategy",
+      "sourceLines": [
+        10,
+        31
+      ],
+      "sourceSha256": "e3ab4d19f4a9f28be74df7e0bfe56f2495db9a87a3a518cf67024611fe8149bd",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/experiment/volumn.py": "e3ab4d19f4a9f28be74df7e0bfe56f2495db9a87a3a518cf67024611fe8149bd"
+      },
+      "fingerprint": "04b8ca920548b30cf90d9c553112fd96f20b69fddb66ba4d101c4726a833f844",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/volumn.py#L10-L31\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass TradeBotResearch_PriceVolumeStrategy(bt.Strategy):\n    NAME = 'PVS'\n    params = (('short_period', 5), ('long_period', 20))\n\n    def __init__(self):\n        super().__init__()\n        self.sma_short = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.short_period)\n        self.sma_long = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.long_period)\n\n    def next(self):\n        if self.sma_short[0] > self.sma_long[0] and self.data.close[0] > self.data.open[0] and (self.data.volume[0] > self.data.volume[-1]):\n            if not self.position:\n                size = self.broker.get_cash() * 0.1 / self.data.close[0]\n                self.buy(self.data, size=size)\n        elif self.sma_short[0] < self.sma_long[0] and self.data.close[0] < self.data.open[0] and (self.data.volume[0] > self.data.volume[-1]):\n            if self.position:\n                self.sell(self.data, size=self.position.size)\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n",
+      "fills": 26,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "short_period": 5,
+        "long_period": 20
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 0,
+          "sha256": "6807f7ff72b9692a430ef44d7fa660387b80603cf680ca35f19b7707d8257b71",
+          "directions": "2e4191f4692c6b83f8fabb9b1c7fecd4968f086a1263333172bd920a0b59cc9a"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "7312acbd1b6973ab5aa73fa96d9a2db6e2673b246c675b196222e37560b668df",
+          "directions": "797bb7ade1b410408dca7c4e616b4c14696d63d01fa7228b97c409101bdcf5f7"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "27e3c5a1b64b31d60de4fd928c9482d39d16d750e9ecf6372e2595ddbfe470a8",
+          "directions": "d241c50e9eddafa4f5b80d4c32101bdd0ddc166c18b580dff18fb7df1298f3ec"
+        }
+      }
+    },
+    {
+      "id": "7d2bd93fb627b61d",
+      "title": "TradeBotResearch · 倍量阴阳线切换",
+      "entry": "TradeBotResearch_VolumeSpikeStrategy",
+      "path": "strategy/experiment/volumn.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/volumn.py",
+      "framework": "TradeBotResearch",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星，实验类单股日线，无模型。买入按可用现金比例除当日收盘，保留原小数股，不保证可实盘下单。收盘判断、次开市价全退，无盘中保护。原不利滑点0.1%裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续股数。跳空可能拒单，不代表可投资业绩。策略源文件第141–162行。超过含当天均量两倍时，阳线买10%，阴线退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、20/0、20/0、20/0。两档演示最低权益约10000、100000，三组10万探针最低约91046。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "VolumeSpikeStrategy",
+      "sourceLines": [
+        141,
+        162
+      ],
+      "sourceSha256": "e3ab4d19f4a9f28be74df7e0bfe56f2495db9a87a3a518cf67024611fe8149bd",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/experiment/volumn.py": "e3ab4d19f4a9f28be74df7e0bfe56f2495db9a87a3a518cf67024611fe8149bd"
+      },
+      "fingerprint": "d4b4208c77f1223016024578ee7e0f58d470737850a10c9c85ecf039fee72876",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/volumn.py#L141-L162\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass TradeBotResearch_VolumeSpikeStrategy(bt.Strategy):\n    NAME = 'VSS'\n    params = (('volume_spike_factor', 2), ('period', 20))\n\n    def __init__(self):\n        super().__init__()\n        self.avg_volume = bt.indicators.SimpleMovingAverage(self.data.volume, period=self.params.period)\n\n    def next(self):\n        if self.data.volume[0] > self.avg_volume[0] * self.params.volume_spike_factor:\n            if self.data.close[0] > self.data.open[0]:\n                if not self.position:\n                    size = self.broker.get_cash() * 0.1 / self.data.close[0]\n                    self.buy(self.data, size=size)\n            elif self.data.close[0] < self.data.open[0]:\n                if self.position:\n                    self.sell(self.data, size=self.position.size)\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "volume_spike_factor": 2,
+        "period": 20
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "963ab2b6414866b06d2bc4e5dec52af70f8712e6576d9b2b6b729d16e58331dc",
+          "directions": "d4dedad9e09a55547e2c6acd0844fbea5e558e3cd738c9d988dec3f95957fee1"
+        },
+        "cycle": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "d913520b8b4afe7907943bf2f06f2fbd1108e2634a19b8f32366666c4977ba20",
+          "directions": "0ed931c3b663906ed5c48ea1d7e2f3b3819082a45460782299043112ccc1fe98"
+        },
+        "shock": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "978890126aa474c3cdedd5debdc352077d84ecf3bd8f1f812dd0e10b57d14c1f",
+          "directions": "65e0ca92b18b217ef22c62c2b2a72a4b34dbfd2e56c9f376781cb29f54db7854"
+        }
+      }
+    },
+    {
+      "id": "97d52e20fe5f1c90",
+      "title": "TradeBotResearch · 金叉与收盘高水位",
+      "entry": "TradeBotResearch_MovingAverageCrossoverEn",
+      "path": "strategy/experiment/experiment.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/experiment.py",
+      "framework": "TradeBotResearch",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星，实验类单股日线，无模型。买入按可用现金比例除当日收盘，保留原小数股，不保证可实盘下单。收盘判断、次开市价全退，无盘中保护。原不利滑点0.1%裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续股数。跳空可能拒单，不代表可投资业绩。策略源文件第50–115行。均线金叉买20%，短均线低于长均线或收盘跌破跟踪止损退。原止盈先上移，默认无法触发。1万、10万演示及趋势、周期、冲击的成交/拒单分别为40/0、40/0、17/0、39/0、31/0。两档演示最低权益约9492、94916，三组10万探针最低约93545。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "MovingAverageCrossoverEn",
+      "sourceLines": [
+        50,
+        115
+      ],
+      "sourceSha256": "4adad4e87fb7c626c1c59992ff07f867094b4685a745c3254327ab497bf8489b",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/experiment/experiment.py": "4adad4e87fb7c626c1c59992ff07f867094b4685a745c3254327ab497bf8489b"
+      },
+      "fingerprint": "022ff804f818727fd3c0f6b8e6c691a89f0ecb499a876e85941095f5bece0bd1",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/experiment.py#L50-L115\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass TradeBotResearch_MovingAverageCrossoverEn(bt.Strategy):\n    NAME = 'MACE'\n    params = (('short_period', 5), ('long_period', 20), ('risk_per_trade', 0.2), ('trailing_stop_pct', 0.05), ('trailing_takeprofit_pct', 0.1))\n\n    def __init__(self):\n        super().__init__()\n        self.sma_short = {data: bt.indicators.SimpleMovingAverage(data, period=self.params.short_period) for data in self.datas}\n        self.sma_long = {data: bt.indicators.SimpleMovingAverage(data, period=self.params.long_period) for data in self.datas}\n        self.stop_loss = {}\n        self.take_profit = {}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n\n    def next(self):\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if not pos and self.sma_short[data][0] > self.sma_long[data][0] and (self.sma_short[data][-1] <= self.sma_long[data][-1]):\n                size = self.broker.get_cash() * self.params.risk_per_trade / price\n                self.buy(data=data, size=size)\n                self.stop_loss[data] = price * 0.95\n                self.take_profit[data] = price * 1.2\n                self.trailing_stop[data] = price * 0.95\n                self.trailing_takeprofit[data] = price * 1.2\n            elif pos:\n                if price > self.trailing_takeprofit[data]:\n                    self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                if price > self.trailing_stop[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                if price < self.trailing_stop[data]:\n                    self.sell(data=data, size=pos.size)\n                elif price > self.trailing_takeprofit[data]:\n                    self.sell(data=data, size=pos.size)\n                elif self.sma_short[data][0] < self.sma_long[data][0] or price < self.stop_loss[data]:\n                    self.sell(data=data, size=pos.size)\n            else:\n                stop_loss = price * 0.95\n                take_profit = price * 1.2\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n",
+      "fills": 40,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "short_period": 5,
+        "long_period": 20,
+        "risk_per_trade": 0.2,
+        "trailing_stop_pct": 0.05,
+        "trailing_takeprofit_pct": 0.1
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "d797347f4fc82bb52a9a82a8b264a3c96cd80fa5296244b77e88a38991e83b6b",
+          "directions": "fb49de572e9a1bbe148dbb94acda045c4700a4cea8a1bf2699ee761463e9ee2e"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "aa2f613dfd22ea32847d6ac7aaccd34fe396a0b2955f7847b53ac83dfd121d8e",
+          "directions": "e93de9e03c61fe0c5b82651153ac5121bbd600eec02da2e6dbd4cdce49856a1d"
+        },
+        "shock": {
+          "fills": 31,
+          "rejected": 0,
+          "sha256": "8c9525c057f8d1fc441855d6d4a4827b7203efbfb08155deb20e8bc7f9f5ab88",
+          "directions": "d9307ee0e19ee2ebd214ef877461f4c16d1181dcc299c21a97691c61bb73e05b"
+        }
+      }
+    },
+    {
+      "id": "7814a084200ea769",
+      "title": "TradeBotResearch · 前高突破与阶梯跟踪",
+      "entry": "TradeBotResearch_BreakoutMomentumEn",
+      "path": "strategy/experiment/experiment.py",
+      "sourceUrl": "https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/experiment.py",
+      "framework": "TradeBotResearch",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星，实验类单股日线，无模型。买入按可用现金比例除当日收盘，保留原小数股，不保证可实盘下单。收盘判断、次开市价全退，无盘中保护。原不利滑点0.1%裁至日高低，单边佣金原0.1%、平台默认0.05%，影响后续股数。跳空可能拒单，不代表可投资业绩。策略源文件第196–236行。突破此前20日高点买5%，再涨超10%才上调止损，收盘破止损退出。原止盈先上移，默认无法触发。1万、10万演示及趋势、周期、冲击的成交/拒单分别为18/0、18/0、11/0、37/0、23/0。两档演示最低权益约9952、99524，三组10万探针最低约95720。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shaowu / breeze101792",
+      "sourceFunction": "BreakoutMomentumEn",
+      "sourceLines": [
+        196,
+        236
+      ],
+      "sourceSha256": "4adad4e87fb7c626c1c59992ff07f867094b4685a745c3254327ab497bf8489b",
+      "sourceFiles": {
+        "LICENSE": "7fcd0273bd9e31ee3379460c7261f99fde884e5b2f852e1ab140ef3b9d3bea4a",
+        "strategy/basic/basicstrategy.py": "3cae3b32dc82ed4c4cd472df4185a7cc436179a727a93b3868bc1d158d770109",
+        "core/config.py": "17e8ddf2cc26ed02c2fa264da3ca84922e779e2b7270318df28c381bc535d121",
+        "backtest/backtest.py": "afa1162869cd9c849e6faf4762bd50e78fb779e2191d94d8abfff7e3c6346936",
+        "strategy/experiment/experiment.py": "4adad4e87fb7c626c1c59992ff07f867094b4685a745c3254327ab497bf8489b"
+      },
+      "fingerprint": "b7dd8addf07f7c601fa0f81a19f815680cc6d358d3f179c17c25aeb84a51bb27",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/breeze101792/TradeBot/blob/da4d6f03e2f113b4e416df6d819f7af34010eaa4/strategy/experiment/experiment.py#L196-L236\n# Author: Shaowu / breeze101792\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) 2025 Shaowu\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass TradeBotResearch_BreakoutMomentumEn(bt.Strategy):\n    NAME = 'BME'\n    params = {'breakout_period': 20, 'trailing_stop_pct': 0.05, 'trailing_takeprofit_pct': 0.1, 'risk_per_trade': 0.05}\n\n    def __init__(self):\n        super().__init__()\n        self.highest_high = {data: bt.ind.Highest(data.high, period=self.params.breakout_period) for data in self.datas}\n        self.trailing_stop = {}\n        self.trailing_takeprofit = {}\n\n    def next(self):\n        for data in self.datas:\n            pos = self.getposition(data)\n            price = data.close[0]\n            if not pos and price > self.highest_high[data][-1]:\n                size = self.broker.get_cash() * self.params.risk_per_trade / price\n                self.buy(data=data, size=size)\n                self.trailing_stop[data] = price * (1 - self.params.trailing_stop_pct)\n                self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n            elif pos:\n                if price > self.trailing_takeprofit[data]:\n                    self.trailing_stop[data] = max(self.trailing_stop[data], price * (1 - self.params.trailing_stop_pct))\n                    self.trailing_takeprofit[data] = price * (1 + self.params.trailing_takeprofit_pct)\n                if price < self.trailing_stop[data]:\n                    self.sell(data=data, size=pos.size)\n                elif price > self.trailing_takeprofit[data]:\n                    self.sell(data=data, size=pos.size)\n\n    def start(self):\n        self.broker.set_slippage_perc(perc=0.001)\n",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "breakout_period": 20,
+        "trailing_stop_pct": 0.05,
+        "trailing_takeprofit_pct": 0.1,
+        "risk_per_trade": 0.05
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 11,
+          "rejected": 0,
+          "sha256": "4b510a8ed486c767d4772d0f64312d379c570f1240248b7ae1e6a2d82815da70",
+          "directions": "7557f3fa2b4bd0417e24b1ceb634c82814c5fac49c24e36afce5ef8c08ee2066"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "d0331bd44b6ff3d07e154e4fa2d30645b2b7ca29b89a8744540635dd2a6f3773",
+          "directions": "a94457b241b86e41e56c739ca09eac1d01412e2b85a721c91554ab0e4f138c19"
+        },
+        "shock": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "094683d5f8a3cfec04f53afdb819f9eeb81ff6d0798bba2ea4ba88a335c5d1ea",
+          "directions": "e8dd03e250f88f63774cf6174d915011e1753cc6f5c234d3efb7ddb260139d0b"
+        }
+      }
+    },
+    {
+      "id": "78820cab937bdbe2",
+      "title": "NexusDaily · 顺势超卖与逆势超买",
+      "entry": "NexusDaily_CombinedRSIMAStrategy",
+      "path": "strategies/combined_rsi_ma_strategy.py",
+      "sourceUrl": "https://github.com/nexus4812/backtrader-sandbox/blob/4790d4c7b0ef49ac7897a9ce67d6dc9c275a05bc/strategies/combined_rsi_ma_strategy.py",
+      "framework": "NexusDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。日线收盘判断，次开市价，未设滑点。平台默认单边0.05%，可能因跳空拒单，不代表可投资业绩。筛查时0星，原佣金0.1%。每次一股，资金利用率可能极低。RSI在单边上涨窗口可能因零分母失败。策略源文件第4–39行。短均线高于长均线且RSI超卖入，短均线低于长均线且RSI超买才退，可能长期持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为9/0、9/0、6/0、3/0、3/0。两档演示最低权益约9954、99954，三组10万探针最低约99924。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "nexus4812",
+      "sourceFunction": "CombinedRSIMAStrategy",
+      "sourceLines": [
+        4,
+        39
+      ],
+      "sourceSha256": "8e4b428340b56e51891e8afa8987e8b2702bfb7412aadeb815c2c3290cfd7eb2",
+      "sourceFiles": {
+        "LICENSE": "815351a353c7172ecb57268dc2d35dd63cfdbb0f0d9371eeb12b20290550a93c",
+        "strategies/base_strategy.py": "2b94cb845d6afe059fdbb435262b6b1b37ea71902bb969ae6a0108ddfa5928de",
+        "strategies/__init__.py": "2207021da84405371b95f45f970b69e84563a4bec5f1ca3a6c7c063bfb02046c",
+        "streamlit.py": "1d6763e670882bd03f5d144a92c76eff0a30bcf43709d4b809c0029bfdbd6137",
+        "backtest.py": "932a6aa19b3f25ec9370454768459ac9c829782133b6532991b964689c37506f",
+        "strategies/combined_rsi_ma_strategy.py": "8e4b428340b56e51891e8afa8987e8b2702bfb7412aadeb815c2c3290cfd7eb2"
+      },
+      "fingerprint": "d4234ca6063e7801800c340f8cd5779934168cc48e106591bf8826b8e8d55b2f",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/nexus4812/backtrader-sandbox/blob/4790d4c7b0ef49ac7897a9ce67d6dc9c275a05bc/strategies/combined_rsi_ma_strategy.py#L4-L39\n# Author: nexus4812\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) 2024 nexus4812\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass NexusDaily_CombinedRSIMAStrategy(bt.Strategy):\n    params = (('rsi_period', 14), ('rsi_upper', 70), ('rsi_lower', 30), ('short_ma_period', 50), ('long_ma_period', 200))\n\n    def __init__(self):\n        self.rsi = bt.indicators.RSI(self.data.close, period=self.params.rsi_period)\n        self.short_ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.short_ma_period)\n        self.long_ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.long_ma_period)\n\n    def next(self):\n        if not self.position:\n            if self.rsi < self.params.rsi_lower and self.short_ma > self.long_ma:\n                self.buy(size=1)\n        elif self.rsi > self.params.rsi_upper and self.short_ma < self.long_ma:\n            self.sell(size=1)\n",
+      "fills": 9,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rsi_period": 14,
+        "rsi_upper": 70,
+        "rsi_lower": 30,
+        "short_ma_period": 50,
+        "long_ma_period": 200
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "c23636a1a8892015371a0c09e7c74bc3b1e2995dc00a327bba76c5ea13b478a8",
+          "directions": "50d64737db1a270f6e8bf1cb47f27898c08484d7bcdd31569f9499c983eb50f8"
+        },
+        "cycle": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "60e007a32a842aa1f9e02685bcee67f38b08a704738f2479526dbcd07aec1446",
+          "directions": "6ae1a055aebb5e781dd1a5db7aa31b29a23e0aec395de4f444bccd02c11cbca1"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "b52eaee25c3af1edcfcd245e01c629a8614a063700bab2fe5ecc0638d44f9698",
+          "directions": "a5a0d26b54bbae5235a7f69e66c6f1fccc0fd6f0fa87f31e6be7b7f0c9686a60"
+        }
+      }
+    },
+    {
+      "id": "11719439dc3acda6",
+      "title": "NexusDaily · 超卖后固定双界",
+      "entry": "NexusDaily_RSIStrategy",
+      "path": "strategies/rsi_strategy.py",
+      "sourceUrl": "https://github.com/nexus4812/backtrader-sandbox/blob/4790d4c7b0ef49ac7897a9ce67d6dc9c275a05bc/strategies/rsi_strategy.py",
+      "framework": "NexusDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。日线收盘判断，次开市价，未设滑点。平台默认单边0.05%，可能因跳空拒单，不代表可投资业绩。筛查时0星，原佣金0.1%。每次一股，资金利用率可能极低。RSI在单边上涨窗口可能因零分母失败。策略源文件第5–37行。原CLI导入的默认类，非网页选项。RSI超卖买，以信号日收盘为锚，收盘涨跌达5%退出，无盘中保护。1万、10万演示及趋势、周期、冲击的成交/拒单分别为53/0、53/0、62/0、64/0、46/0。两档演示最低权益约9951、99951，三组10万探针最低约99866。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "nexus4812",
+      "sourceFunction": "RSIStrategy",
+      "sourceLines": [
+        5,
+        37
+      ],
+      "sourceSha256": "f7f7bc8cbf26c03a9da7b9a5068b0651a0a4d344fc70ac7d4d7147db04f20aa4",
+      "sourceFiles": {
+        "LICENSE": "815351a353c7172ecb57268dc2d35dd63cfdbb0f0d9371eeb12b20290550a93c",
+        "strategies/base_strategy.py": "2b94cb845d6afe059fdbb435262b6b1b37ea71902bb969ae6a0108ddfa5928de",
+        "strategies/__init__.py": "2207021da84405371b95f45f970b69e84563a4bec5f1ca3a6c7c063bfb02046c",
+        "streamlit.py": "1d6763e670882bd03f5d144a92c76eff0a30bcf43709d4b809c0029bfdbd6137",
+        "backtest.py": "932a6aa19b3f25ec9370454768459ac9c829782133b6532991b964689c37506f",
+        "strategies/rsi_strategy.py": "f7f7bc8cbf26c03a9da7b9a5068b0651a0a4d344fc70ac7d4d7147db04f20aa4"
+      },
+      "fingerprint": "a2a5192c61471f4066712527f28411054a3f919533845fe7e4c6313fe11fb619",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/nexus4812/backtrader-sandbox/blob/4790d4c7b0ef49ac7897a9ce67d6dc9c275a05bc/strategies/rsi_strategy.py#L5-L37\n# Author: nexus4812\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) 2024 nexus4812\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass NexusDaily_RSIStrategy(bt.Strategy):\n    params = (('rsi_period', 14), ('rsi_low', 30), ('take_profit', 0.05), ('stop_loss', 0.05))\n\n    def __init__(self):\n        self.rsi = bt.indicators.RelativeStrengthIndex(period=self.params.rsi_period)\n        self.dataclose = self.datas[0].close\n        self.buy_price = None\n\n    def next(self):\n        if not self.position:\n            if self.rsi < self.params.rsi_low:\n                self.buy(size=1)\n                self.buy_price = self.dataclose[0]\n        elif self.dataclose[0] >= self.buy_price * (1 + self.params.take_profit):\n            self.sell(size=1)\n        elif self.dataclose[0] <= self.buy_price * (1 - self.params.stop_loss):\n            self.sell(size=1)\n",
+      "fills": 53,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rsi_period": 14,
+        "rsi_low": 30,
+        "take_profit": 0.05,
+        "stop_loss": 0.05
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 62,
+          "rejected": 0,
+          "sha256": "f6dd1c006afe0ffe257e2a8d6f06c62b09a001dece6b08ba8d68c4b3ab08e2f9",
+          "directions": "612285c02a60f06d90c2ef8c0811a7a74d274382b8ffeddc3cbfa8cc7c5fa31f"
+        },
+        "cycle": {
+          "fills": 64,
+          "rejected": 0,
+          "sha256": "19409f9caad6b11e86fedb9983617c57556632b498b166fe9c68557867262012",
+          "directions": "a9bf67f89f4d7665a83d75552f3f0d4f65e09c8287b8994b416b552c0ae944d4"
+        },
+        "shock": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "21d5c894c73eaf8dffd8dd31c61c2323d24f9fb9c7065e534aecf8d89be390ff",
+          "directions": "68ceab435152c91b31a1f61330b6759c2c0be30e2f7fffa9563824033b2bc5b2"
+        }
+      }
+    },
+    {
+      "id": "9fadf9e31786def8",
+      "title": "AcademyDaily · 慢K向外穿越",
+      "entry": "AcademyDaily_StochasticOscillatorStrategy",
+      "path": "scripts/backtest_runner.py",
+      "sourceUrl": "https://github.com/10-academy-w-9/crypto-trading-backtesting/blob/a1338f6b77278fa960735e65c4de13963ab04a61/scripts/backtest_runner.py",
+      "framework": "AcademyDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。日线收盘判断，次开市价，未设滑点。平台默认单边0.05%，可能因跳空拒单，不代表可投资业绩。筛查时4星，原ETH/USD日线逻辑转单股，原佣金0.1%。每次一股，资金利用率可能极低。平幅窗口可能因零分母失败。策略源文件第84–100行。平滑慢K向下穿越20买，向上穿越80卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为11/0、11/0、10/0、40/0、28/0。两档演示最低权益约9895、99895，三组10万探针最低约99813。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "10-academy-w-9",
+      "sourceFunction": "StochasticOscillatorStrategy",
+      "sourceLines": [
+        84,
+        100
+      ],
+      "sourceSha256": "f8a1d3a008a9f01e02cb6a1e12b39a1c8e7c4bc84e33cb3262b28fde24c27bed",
+      "sourceFiles": {
+        "LICENSE": "86c9cde0d7d60595e07bdb0379660ce34c7a7de0ff3d505a257853bccbf3b980",
+        "scripts/data_ingestion.py": "a0bd4476aff07fe5fec08112711fe8e6a34288c0be9e371629b5c9691c95f704",
+        "scripts/backtest_runner.py": "f8a1d3a008a9f01e02cb6a1e12b39a1c8e7c4bc84e33cb3262b28fde24c27bed"
+      },
+      "fingerprint": "e383ff72f061192cfc269d464ef3f9bcaa91d333e63aa352da40035d06caa22e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/10-academy-w-9/crypto-trading-backtesting/blob/a1338f6b77278fa960735e65c4de13963ab04a61/scripts/backtest_runner.py#L84-L100\n# Author: 10-academy-w-9\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) 2024 10-academy-w-9\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass AcademyDaily_StochasticOscillatorStrategy(bt.Strategy):\n    params = (('stoch_period', 14), ('stoch_low', 20), ('stoch_high', 80))\n\n    def __init__(self):\n        self.stoch = bt.indicators.Stochastic(period=self.params.stoch_period)\n\n    def next(self):\n        if not self.position:\n            if self.stoch.lines.percK[0] < self.params.stoch_low and self.stoch.lines.percK[-1] >= self.params.stoch_low:\n                self.buy(size=1)\n        elif self.stoch.lines.percK[0] > self.params.stoch_high and self.stoch.lines.percK[-1] <= self.params.stoch_high:\n            self.sell(size=1)\n",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "stoch_period": 14,
+        "stoch_low": 20,
+        "stoch_high": 80
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 0,
+          "sha256": "4faf44cd8d7a13ed786250a5eee197e74d4215dd3ec153dfdbdffea4a01ee599",
+          "directions": "cfb40972efc2fc738463b6538afb03ce0b60d5eda98bf54bc1cb57db501bd573"
+        },
+        "cycle": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "cb2780e72f386dc96232df3914030be90ca9d35678f95e19ab23cfc4f2eb3e38",
+          "directions": "1531d72a09c19c5dda759c97307fb73fbc220f073ef8bcfe58a0910b93c497c8"
+        },
+        "shock": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "1002ab19d5729acba310e19464eb3a6bffea6e1c5cd3b6d18c6285b7aa62ef63",
+          "directions": "c0b3ffa91acfc0dff399ba6b7c0761698fab9302abe93eebf5ac9754a2444b78"
+        }
+      }
+    },
+    {
+      "id": "cd987d26060b82aa",
+      "title": "HimDaily · 一票进三票退",
+      "entry": "HimDaily_MultiSignalStrategy",
+      "path": "strategies/multi_signal_strategy.py",
+      "sourceUrl": "https://github.com/akshayhim/Algorithmic-Trading-Backtester/blob/34be451b52d036853700d25b4b648ebbd5d31c9e/strategies/multi_signal_strategy.py",
+      "framework": "HimDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。日线收盘判断，次开市价，未设滑点。平台默认单边0.05%，可能因跳空拒单，不代表可投资业绩。筛查时0星，原佣金0.01%，近满仓小数股，费用改变后续仓位，跳空易拒单。RSI在单边上涨窗口可能因零分母失败。策略源文件第3–48行。均线多头、RSI超卖或跌破布林下轨任一成立买，现金除收盘乘99%。反向三票全满足或收盘跌破信号价87%平。原两条独立平仓分支保留，若同时触发可能超卖成空头，无借券与强平模拟。1万、10万演示及趋势、周期、冲击的成交/拒单分别为5/0、5/0、17/1、51/0、25/0。两档演示最低权益约6876、68763，三组10万探针最低约35973。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Akshay Himatsingka",
+      "sourceFunction": "MultiSignalStrategy",
+      "sourceLines": [
+        3,
+        48
+      ],
+      "sourceSha256": "62be448187e45a83ba4ed8268a39ccb4e4533fc69f0a6f08d17f22f4fda7d3ac",
+      "sourceFiles": {
+        "LICENSE": "aaa6ba93917af1d927eacf30e7520e9a346737379c78bd3ff49014aba43657ba",
+        "backtest.py": "313881987120d1d7686f0cb75f6f62e95873814b0e7f5f1a3a7f9c53d6ff6863",
+        "data_loader.py": "4e5a46df3563a02cb77be0c88cb6f7f85694486bca0145202df23ee393cf39f1",
+        "strategies/multi_signal_strategy.py": "62be448187e45a83ba4ed8268a39ccb4e4533fc69f0a6f08d17f22f4fda7d3ac"
+      },
+      "fingerprint": "6b0ed4b3263ec15d70ab3a3871aab698ba524b1f85dd3cb5e3d0d780cb798de7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/akshayhim/Algorithmic-Trading-Backtester/blob/34be451b52d036853700d25b4b648ebbd5d31c9e/strategies/multi_signal_strategy.py#L3-L48\n# Author: Akshay Himatsingka\n# Modified for StockLab 2027-01-01: omit reporting, inline original sizing and preserve execution settings.\n# MIT License\n#\n# Copyright (c) [2025] [Akshay Himatsingka]\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nclass HimDaily_MultiSignalStrategy(bt.Strategy):\n    params = (('fast', 18), ('slow', 50), ('rsi_period', 15), ('rsi_lower', 32), ('rsi_upper', 67), ('bb_period', 27))\n\n    def __init__(self):\n        self.sma_fast = bt.indicators.SMA(self.data.close, period=self.params.fast)\n        self.sma_slow = bt.indicators.SMA(self.data.close, period=self.params.slow)\n        self.rsi = bt.indicators.RSI(self.data.close, period=self.params.rsi_period)\n        self.bb = bt.indicators.BollingerBands(self.data.close, period=self.params.bb_period)\n\n    def next(self):\n        if not self.position:\n            buy_signals = sum([self.sma_fast[0] > self.sma_slow[0], self.rsi[0] < self.params.rsi_lower, self.data.close[0] < self.bb.lines.bot[0]])\n            if buy_signals >= 1:\n                self.buy(size=self.broker.getcash() / self.data.close[0] * 0.99)\n                self.stop_loss_price = self.data.close[0] * 0.87\n        else:\n            if self.data.close[0] < self.stop_loss_price:\n                self.close()\n            sell_signals = sum([self.sma_fast[0] < self.sma_slow[0], self.rsi[0] > self.params.rsi_upper, self.data.close[0] > self.bb.lines.top[0]])\n            if sell_signals >= 3:\n                self.close()\n",
+      "fills": 5,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast": 18,
+        "slow": 50,
+        "rsi_period": 15,
+        "rsi_lower": 32,
+        "rsi_upper": 67,
+        "bb_period": 27
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 1,
+          "sha256": "c70f5931b59bf56b2dd82319c0d1309582dba5bcdc6143a640f4a401fd0ee98a",
+          "directions": "84eb4f4d9860a93e960400d99191357c609a3351bec86e439cd2026f02df5c90"
+        },
+        "cycle": {
+          "fills": 51,
+          "rejected": 0,
+          "sha256": "4e2720a79e84b2e1951d67c3e3448242820000ce724fbfb038ab1d3593fcbde3",
+          "directions": "460dba28e188491232c7c61a08266f91dd0b625767d44824acef0bfbbb71bd16"
+        },
+        "shock": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "718b110856309163efd1b20f9502e7748a0ca32d2867f729e3e5d975dda8afcb",
+          "directions": "38625ceb66a4587da90f671764c40277d879e0062cb8c5c2c8401ed12d0eddf7"
+        }
+      }
+    }
+  ]
+}
