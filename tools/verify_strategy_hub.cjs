@@ -193,12 +193,43 @@ s.stdout.once("data", async (port) => {
         assert.deepEqual(valid,[...valid].sort((a,b)=>b-a));
 
         console.log("mixed",cash,scores);
+        for (const item of await p.locator("#scores button").all()) {
+          await item.click();
+          await p.click("#fields details summary");
+          assert.match(await p.innerText("#fields"), /CVaR 95%/);
+          assert.match(await p.innerText("#fields"), /Profit Factor/);
+          const download=p.waitForEvent("download");
+          await p.getByText("导出诊断 CSV").click();
+          const csv=require("fs").readFileSync(await (await download).path(),"utf8");
+          assert.equal(csv.trim().split("\n").length,14);
+          assert(!/import backtrader|equity|prices_sha256/.test(csv));
+          await p.click("#dismiss");
+        }
         await checkProfiles(p, "#ranking", "#scores", 3);
         await p.selectOption("#ranking","折算股数仅价格");
         assert.equal(await p.locator("#scores button").count(),2);
         const pair=await p.locator("#scores tr").evaluateAll(rows=>rows.map(r=>r.cells[1].innerText));
         assert.equal(pair[0],pair[1]);
       }
+      await p.click("#clear");
+      await p.fill("#query","native:w75");
+      await p.locator(".item input").check();
+      await p.getByText("附加诊断（可选，不计分）").click();
+      await p.fill("#slipBp","10");
+      await p.fill("#probeName","weight");
+      await p.fill("#probeValue","70");
+      await p.click("#run");
+      await p.waitForFunction(() => document.querySelector("#progress").textContent.includes("已完成 · 1 / 1"));
+      await p.click("#scores button");
+      const exported=p.waitForEvent("download");
+      await p.getByText("导出单策略报告").click();
+      const reportBody=JSON.parse(require("fs").readFileSync(await (await exported).path(),"utf8"));
+      const diag=reportBody.rows.find(r=>r.window==="full" && r.scenario==="base").metrics.diagnostics;
+      assert.equal(diag.slippage.bp,10);
+      assert.equal(diag.sensitivity.changed,70);
+      assert.equal(reportBody.summaries[0].score,51.88);
+      assert(!JSON.stringify(reportBody).includes("import backtrader"));
+      console.log("probes",diag.slippage.value,diag.sensitivity.value);
       await p.goto(new URL("/evaluation", url).href);
       await p.waitForSelector("#strategyList input");
       await p.selectOption("#dataSource", "demo");
@@ -210,16 +241,22 @@ s.stdout.once("data", async (port) => {
       await p.click("#startEvaluation");
       await p.waitForSelector("text=评判已完成", { timeout: 90000 });
       await checkProfiles(p, "#engineFilter", "#scoreTable tbody", 2);
+      await p.locator("#matrixTable .matrix-cell").first().click();
+      await p.click("#cellDetail summary");
+      assert.match(await p.innerText("#cellDetail"),/Ulcer Index/);
+      assert.equal(await p.locator("#diagExport button").count(),1);
       // Re-render an in-memory legacy shape without changing the saved report.
       await p.evaluate(() => {
         const old = structuredClone(report);
         delete old.methodology.scored_scenarios;
+        delete old.methodology.diagnostics;
         for (const row of old.summaries) delete row.basis;
         render(old);
       });
       assert.equal(await p.locator("#scoreTable tbody tr").count(),1);
       assert.match(await p.innerText("#scoreTable tbody"), /第 1 名/);
       assert.equal(await p.locator("#engineFilter option:disabled").count(),1);
+      assert.equal(await p.locator("#diagExport button").count(),0);
       console.log("mixed, filtered, cleared and legacy views OK");
       return;
     }

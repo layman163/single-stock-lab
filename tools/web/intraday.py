@@ -82,7 +82,7 @@ def make_bars(rows, daily, factors):
 
 
 def replay(
-    bars, states, name, capital, cfg, *, steps=12, allocation=100, labels=None, schedule=None
+    bars, states, name, capital, cfg, *, steps=12, allocation=100, labels=None, schedule=None, slip_bp=0
 ):
     """One decision after each bar close and at most one fill at each eligible open."""
     ledger = Ledger(capital, bars[0].day, name, cfg.fee_bp, cfg.cash_rate)
@@ -124,7 +124,19 @@ def replay(
             # Preserve the clock time of both cycle boundaries. Settlement
             # and overnight accrual still use the unmodified session date.
             fill_bar = b._replace(day=labels[i]) if labels is not None else b
-            ledger.trade(session, fill_bar, qty, b.op, cost(abs(qty), b.op, cfg.fee_bp)[1])
+            # Opt-in stress only. Keep the decision and cap the actual buy by available cash.
+            if slip_bp:
+                price = min(b.high, b.op * (1 + slip_bp/10000)) if qty > 0 else max(b.low, b.op * (1 - slip_bp/10000))
+                fill_bar = fill_bar._replace(op=price)
+                if qty > 0:
+                    available = ledger.cash
+                    if name == "stage" or (name == "hold" and allocation < 100):
+                        available = min(available, budget)
+                    qty = min(qty, afford(available, price, cfg.fee_bp))
+                    if not qty:
+                        ledger.mark(b)
+                        continue
+            ledger.trade(session, fill_bar, qty, fill_bar.op, cost(abs(qty), fill_bar.op, cfg.fee_bp)[1])
             ledger.fills[-1] = ledger.fills[-1]._replace(signal=signal_idx, day=i)
         ledger.mark(b)
     ledger.verify()
@@ -210,6 +222,7 @@ def compare(
     chart=None,
     indicators="builtin",
     schedule=None,
+    slip_bp=0,
 ):
     """Run independent books. A core position always owns its own two legs."""
     tape = bars[offset:]
@@ -276,7 +289,7 @@ def compare(
                 passive = capital * p["core_weight"]
                 return combine(
                     replay(
-                        tape, [1] * len(tape), "hold", passive, cfg, labels=labels, schedule=clock
+                        tape, [1] * len(tape), "hold", passive, cfg, labels=labels, schedule=clock, slip_bp=slip_bp
                     ),
                     replay(
                         tape,
@@ -285,7 +298,7 @@ def compare(
                         capital * 100 - passive,
                         cfg,
                         labels=labels,
-                        schedule=clock,
+                        schedule=clock, slip_bp=slip_bp,
                     ),
                 )
             return replay(
@@ -297,7 +310,7 @@ def compare(
                 steps=p.get("steps", 12),
                 allocation=p.get("allocation", 100),
                 labels=labels,
-                schedule=clock,
+                schedule=clock, slip_bp=slip_bp,
             )
 
         book = simulate(schedule)

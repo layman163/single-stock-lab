@@ -168,6 +168,7 @@ async function poll(){
 const scoreView=window.stockLabScoreView($("engineFilter"),$("scoreHeading"));
 function render(data){
   report=data;$("exportReport").disabled=false;
+  $("diagExport").replaceChildren();window.stockLabDiagnostics($("diagExport"),data,data.rows,true);
   $("reportMeta").hidden=false;
   const p=data.plan, providers=Object.entries(data.provenance).map(([s,r])=>s+"："+r.provider).join("；");
   $("reportMeta").textContent=(p.source==="demo"?"合成演示（非真实行情） · ":"真实日线 · ")+p.symbols.length+" 只股票 · "+p.start+" 至 "+p.end+" · 留出自 "+p.split+" · "+providers;
@@ -246,6 +247,7 @@ function details(symbol,title,rows){
     table.append(tr);
   }
   const scroller=el("div",undefined,"eval-scroll");scroller.append(table);detail.append(scroller);
+  window.stockLabDiagnostics(detail,report,rows);
   const audit=rows.find(r=>r.metrics?.prefix_audit);if(audit)detail.append(el("p","截断前缀检查："+({consistent:"一致",mismatch:"不一致",error:"检查失败"}[audit.metrics.prefix_audit]),"eval-note"));
   const valid=rows.find(r=>r.actual_start);if(valid)detail.append(el("p","实际区间："+valid.actual_start+" 至 "+valid.actual_end+"，"+valid.sessions+" 个交易日。","eval-note"));
 }

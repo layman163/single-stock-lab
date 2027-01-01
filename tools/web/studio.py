@@ -40,6 +40,7 @@ SIGNAL_FILES = (
     "market",
     "rules",
     "indicators",
+    "series",
 )
 MAX_OUTPUT = 4 * 1024 * 1024
 

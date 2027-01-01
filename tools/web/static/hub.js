@@ -637,6 +637,7 @@ async function detail(id, uid) {
     area.append(node("p", "可靠性仅统计研究段与留出段的基础情景，共 " + x.completed +
       " 项，其中 " + x.no_fill + " 项无成交，拒单 " + x.rejected + " 笔。"));
   }
+  window.stockLabDiagnostics(area, report, report.rows);
   for (const r of report.rows) {
     const m = r.metrics;
     area.append(
@@ -784,7 +785,14 @@ $("run").onclick = safe(async () => {
     throw Error(
       `已选 ${chosen.size} 条，单批上限 ${selectionLimit} 条。请缩小选择范围。`,
     );
+  const probes = {};
+  if ($("slipBp").value) probes.slippage = +$("slipBp").value;
+  if ($("probeName").value || $("probeValue").value) {
+    if (!$("probeName").value.trim() || !$("probeValue").value) throw Error("请填写参数名和扰动值。");
+    probes.sensitivity = [$("probeName").value.trim(), +$("probeValue").value];
+  }
   const data = await api("start", {
+    ...(Object.keys(probes).length ? {probes} : {}),
     selection: [...chosen].map(([uid, hash]) => ({ uid, hash })),
     source: $("market").value,
     symbols: $("symbols")

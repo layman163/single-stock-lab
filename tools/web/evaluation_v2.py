@@ -5,7 +5,7 @@ from datetime import date
 from itertools import pairwise
 from statistics import mean, median, pstdev
 
-VERSION = "2.2"
+VERSION = "3.0"
 WEIGHTS = {
     "annual": 20,
     "risk": 20,
@@ -80,7 +80,7 @@ def enrich(metrics, values, baseline, days, capital):
 
 
 def rank_key(row):
-    return (row["score"] is None, -(row["score"] or 0), row["title"], row.get("uid") or row.get("id", ""))
+    return (row["score"] is None, -(row["score"] or 0), row.get("title", ""), row.get("uid") or row.get("id", ""))
 
 
 def score(report):
@@ -91,6 +91,7 @@ def score(report):
         weights=cfg,
         methodology={
             "version": VERSION,
+            "diagnostics": report["methodology"]["diagnostics"],
             "score_anchors": {
                 **{
                     k: v for k, v in report["methodology"]["score_anchors"].items() if k != "return"

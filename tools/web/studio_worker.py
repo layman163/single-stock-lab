@@ -76,6 +76,7 @@ ALLOWED = {
     "decimal",
     "enum",
     "stocklab.btkit",
+    "stocklab.series",
     "stocklab.custom",
     "__future__",
 }
@@ -355,7 +356,18 @@ def run(job, info, tree):
 
     engine = bt.Cerebro(stdstats=False, preload=False, runonce=False)
     engine.adddata(data, name=job["symbol"])
-    engine.setbroker(OpeningPriorityBroker())
+    # Only the trusted local stress runner supplies this field; HTTP requests never forward it.
+    if job.get("market_slip_bp"):
+        class StressBroker(OpeningPriorityBroker):
+            def submit(self, order, check=True):
+                if order.exectype != bt.Order.Market:
+                    raise Invalid("滑点诊断只支持开盘市价单。")
+                return super().submit(order, check=check)
+
+        engine.setbroker(StressBroker())
+        engine.broker.set_slippage_perc(job["market_slip_bp"]/10000, slip_open=True, slip_match=True)
+    else:
+        engine.setbroker(OpeningPriorityBroker())
     engine.broker.setcash(job["cash"])
     engine.broker.setcommission(commission=job["fee"])
     engine.addsizer(bt.sizers.FixedSize, stake=job["stake"])

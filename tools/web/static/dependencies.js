@@ -96,3 +96,47 @@ window.stockLabScoreView = function (select, heading) {
     },
   };
 };
+
+// Only bounded scalar diagnostics leave the report. Never export source, prices or paths.
+window.stockLabDiagnostics = function (parent, report, rows, exportOnly=false) {
+  const defs = report.methodology?.diagnostics;
+  if (!defs) return;
+  const records = rows.filter(r => r.window==="full" && r.scenario==="base");
+  if (!records.length) return;
+  const add = (p, tag, label) => {
+    const child = document.createElement(tag);
+    child.textContent = label;
+    p.append(child);
+    return child;
+  };
+  if (!exportOnly) {
+    for (const r of records) {
+      const section = add(parent,"details","");
+      add(section,"summary",r.symbol+" · 全期基础诊断（不计分）");
+      if (report.probes) add(section,"p","附加情景 · "+JSON.stringify(report.probes));
+      add(section,"p","相对指标使用同股价格持有基准。仅统计已平周期，含实际费用，股息按各自账本处理。留出可能已被用于选策略，重叠窗口不独立。");
+      for (const [key,[name,unit,formula,sample]] of Object.entries(defs)) {
+        const x = r.metrics?.diagnostics?.[key];
+        const result = x?.value == null ? "不可用 · "+(x?.reason || r.error || "缺少证据")
+          : Number(x.value.toPrecision(7))+" "+unit;
+        add(section,"p",name+" · "+result+" · "+sample+" "+(x?.n ?? "未知")+" · "+formula);
+      }
+    }
+  }
+  const btn = add(parent,"button","导出诊断 CSV");
+  btn.type="button";
+  btn.onclick=()=>{
+    const table=[["附加情景","评判版本","执行器","策略ID","标的","指标","值","单位","样本数","样本类型","缺失原因","定义"]];
+    for (const r of records) for (const [key,[name,unit,formula,sample]] of Object.entries(defs)) {
+      const x=r.metrics?.diagnostics?.[key];
+      table.push([JSON.stringify(report.probes||{}),report.methodology.version,r.engine,r.id,r.symbol,name,x?.value,unit,x?.n,sample,
+        x ? x.reason : "缺少证据",formula]);
+    }
+    const quote=x=>'"'+(typeof x==="string" && /^\s*[=@+\-]/.test(x)?"'":"")+String(x??"").replaceAll('"','""')+'"';
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob(["\ufeff"+table.map(r=>r.map(quote).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+    a.download="diagnostics.csv";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+};

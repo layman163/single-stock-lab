@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import Event, Lock, Thread
 
 import evaluation_v2
+import diagnostics
 import intraday
 import bar_rules
 import technical
@@ -29,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 REPORTS = HERE.parents[1] / "runs" / "evaluation"
 VERSION = 1  # The persisted schema stays readable by the existing client.
-METHOD_VERSION = "1.2"
+METHOD_VERSION = "1.3"
 MIN_SESSIONS = 60
 MAX_GAP_DAYS = 14
 WEIGHTS = {"return": 25, "risk": 20, "robustness": 20, "holdout": 15, "stress": 10, "reliability": 10}
@@ -286,9 +287,11 @@ def native_trace(strategy, plan, bars, reference, scenario, *, warmup=True):
         if warmup and not ready:
             raise EvaluationError(f"{name} 暖机历史不足，不能将无成交视为策略表现。")
     books, results = intraday.compare(bars, 0, bars, ref, names, plan["capital"], cfg, labels,
-                                     params=params, daily_mode=True)
+                                     params=params, daily_mode=True, slip_bp=plan.get("_slip_bp", 0))
     key = strategy["id"]
     book = books[key]
+    if "_books" in plan:
+        plan["_books"].append(book)
     dates = {day: i for i, day in enumerate(labels)}
     fills = [(dates[f.day], f.units, f.price, f.fee) for f in book.fills]
     from stocklab.ledger import quote
@@ -298,12 +301,17 @@ def native_trace(strategy, plan, bars, reference, scenario, *, warmup=True):
 
 
 def native_case(strategy, plan, bars, reference, scenario, *, audit=False):
-    values, fills, turnover = native_trace(strategy, plan, bars, reference, scenario)
+    books = []
+    values, fills, turnover = native_trace(strategy, dict(plan, _books=books), bars, reference, scenario)
     metrics = curve_metrics(values, plan["capital"], len(fills), turnover)
     baseline, control = price_hold(bars, plan["capital"], scenario)
     if plan.get("v2"):
         evaluation_v2.enrich(metrics, values, baseline, [b.day for b in bars], plan["capital"])
     if audit:
+        labels = [b.day for b in bars]
+        metrics["diagnostics"] = diagnostics.diagnose(values, baseline, lambda: diagnostics.native_book(books[0], labels))
+        if "_capture" in plan:
+            plan["_capture"](labels, values, fills)
         n = len(bars) * 2 // 3
         try:
             # A cold prefix may legitimately still be waiting for warm-up.
@@ -335,6 +343,10 @@ def studio_case(strategy, plan, prices, bars, scenario, *, audit=False, execute=
     if plan.get("v2"):
         evaluation_v2.enrich(result_metrics, equity, baseline, labels, plan["capital"])
     if audit:
+        result_metrics["diagnostics"] = diagnostics.diagnose(equity, baseline, lambda: diagnostics.studio_book(
+            equity, fills, [r[4] for r in result["rows"]], plan["capital"]))
+        if "_capture" in plan:
+            plan["_capture"](labels, equity, fills)
         # Re-run on the exact normalized prefix, not a re-adjusted history.
         # End-of-series behavior on the final prefix bar is not compared.
         n = len(equity) * 2 // 3
@@ -515,7 +527,7 @@ def requires_reference(plan):
     )
 
 
-def compute(plan, cancel, progress, *, execute=None, frozen=None):
+def compute(plan, cancel, progress, *, execute=None, frozen=None, capture=None):
     rows, provenance = [], {}
     total = sum(len(plan["symbols"]) * len(plan["periods"]) * len(adapter(s).scenarios)
                 for s in plan["strategies"])
@@ -553,8 +565,11 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                         if window_error:
                             raise EvaluationError(window_error)
                         row.update(actual_start=tape[0].day, actual_end=tape[-1].day, sessions=len(tape))
+                        run_plan = plan
+                        if capture is not None:
+                            run_plan = dict(plan, _capture=lambda *args: capture(symbol, strategy, *args))
                         m, b = adapter(strategy).run(
-                            strategy, plan, tape, ref, prices, scenario, execute=execute,
+                            strategy, run_plan, tape, ref, prices, scenario, execute=execute,
                             audit=window == "full" and scenario == "base")
                         if not baseline_valid(b):
                             row["baseline"] = b
@@ -570,6 +585,7 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                         row.update(status="error", error="回测执行失败。")
                     rows.append(row)
                     progress(len(rows), total, symbol, strategy["title"], title, scenario)
+    diagnostics.add_decay(rows)
     summaries = [summarize([r for r in rows if r["id"] == s["id"] and r["engine"] == s["engine"]], s,
                            expected=len(plan["symbols"])*len(plan["periods"])*len(adapter(s).scenarios),
                            required=len(plan["symbols"])*len(plan["periods"])*len(SCORED))
@@ -582,7 +598,7 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                                                           for s in plan["strategies"]]},
                 provenance=provenance, rows=rows, summaries=summaries, weights=WEIGHTS,
                 cancelled=cancel.is_set(), expected=total, completed=len(rows),
-                methodology={"version": METHOD_VERSION, "capital_reset": True,
+                methodology={"diagnostics": diagnostics.DEFINITIONS, "version": METHOD_VERSION, "capital_reset": True,
                              "coverage": {"min_sessions": MIN_SESSIONS,
                                           "max_endpoint_gap_days": MAX_GAP_DAYS,
                                           "max_interior_unobserved_days": MAX_GAP_DAYS,

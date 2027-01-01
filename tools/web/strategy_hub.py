@@ -16,6 +16,7 @@ import hub_execution as execution
 import hub_inputs
 import strategy_params
 import studio
+import stress
 
 LIMIT = 1280
 LOCK = threading.Lock()
@@ -369,6 +370,10 @@ def prepare(db, req):
         inputVersion=hub_inputs.VERSION,
         needsReference=False,
     )
+    if "probes" in req:
+        require(len(items) == 1, "附加回放仅限单条策略。")
+        stress.validate(req["probes"])
+        config["probes"] = req["probes"]
     require(len(pack(config).encode()) <= 8192)
     job = secrets.token_hex(12)
     seen = set()
@@ -388,6 +393,8 @@ def prepare(db, req):
                 "INSERT INTO tasks(job,seq,uid,rev,hash) VALUES(?,?,?,?,?)",
                 (job, i, row["uid"], row["revision"], row["hash"]),
             )
+        if "probes" in config:
+            require(config.get("executor", "local") == "local", "附加回放暂不支持远端执行器，请取消附加选项。")
         if config.get("privateRemote"):
             execution.consent(req, "start")
         db.execute("UPDATE jobs SET config=? WHERE id=?", (pack(config), job))
@@ -429,6 +436,10 @@ def run_job(root, subject, job, event):
                 if event.is_set() or report["cancelled"]:
                     break
                 evaluation_v2.score(report)
+                if cfg.get("probes"):
+                    stress.apply(report, plan, frozen, cfg["probes"], event)
+                    if event.is_set():
+                        break
                 # Do not merge results computed on different price histories.
                 stamps = {k: v["prices_sha256"] for k, v in report["provenance"].items()}
                 require(cfg["prices"] == stamps)
@@ -659,13 +670,13 @@ def dispatch(root, subject, req):
             state = r["state"] if r["state"] != "running" or active else "paused"
             cfg = json.loads(r["config"])
             summaries = [x for x in rows if x]
-            if cfg.get("version") == evaluation_v2.VERSION:
+            if cfg.get("version") in ("2.2", evaluation_v2.VERSION):
                 summaries.sort(key=evaluation_v2.rank_key)
             return {
                 "id": job,
                 "state": state,
                 "compatible": compatible(cfg),
-                "unifiedRanking": cfg.get("version") == evaluation_v2.VERSION,
+                "unifiedRanking": cfg.get("version") in ("2.2", evaluation_v2.VERSION),
                 "config": cfg,
                 "total": len(rows),
                 "summaries": summaries,

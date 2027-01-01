@@ -76,6 +76,14 @@ class Buy(bt.Strategy):
                     ]
                     self.assertEqual(len(pair), 2)
                     self.assertEqual(pair[0]["baseline"], pair[1]["baseline"])
+                    if window == "full" and scenario == "base":
+                        left, right = [r["metrics"]["diagnostics"] for r in pair]
+                        self.assertEqual(left.keys(), right.keys())
+                        for key, x in left.items():
+                            y = right[key]
+                            self.assertEqual((x["n"], x["reason"]), (y["n"], y["reason"]), key)
+                            if x["value"] is not None:
+                                self.assertAlmostEqual(x["value"], y["value"], msg=key)
                     for r in pair:
                         self.assertEqual(r["metrics"]["fills"], 1)
                         self.assertAlmostEqual(r["ret"], -0.1 * rate)
@@ -137,6 +145,13 @@ class Buy(bt.Strategy):
 
             self.assertFalse(call("status")["compatible"])
             self.assertEqual(call("detail"), json.loads(data))
+            with self.assertRaisesRegex(ValueError, "仅可查看"):
+                call("resume")
+            config["version"] = "2.2"
+            with db:
+                db.execute("UPDATE jobs SET config=?", (json.dumps(config),))
+            self.assertTrue(call("status")["unifiedRanking"])
+            self.assertFalse(call("status")["compatible"])
             with self.assertRaisesRegex(ValueError, "仅可查看"):
                 call("resume")
             self.assertEqual(db.execute("SELECT result FROM tasks").fetchone()[0], data)
