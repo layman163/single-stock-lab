@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "ce914270fa0b5292",
+      "title": "QuantVol · 波动分区过滤双均线",
+      "entry": "QuantVol_RegimeFilteredMovingAverageCrossover",
+      "path": "src/quantvol/strategies/ma_crossover.py",
+      "sourceUrl": "https://github.com/shreyescodes/vol-regime-backtester/blob/3fb481ccef36889db696cb0aed3d5f334bb4e231/src/quantvol/strategies/ma_crossover.py",
+      "framework": "QuantVol",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原版按滞后一根的权重计收盘到收盘收益，无股数。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点或现金利息。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。原SPY配置转单股，20日对数收益样本波动按252日年化，原换手费用0.02%、滑点0.03%。20日均线高于100日且年化波动低于20%时目标满仓，其他空仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为81/13、38/150、13/7、3/7、0/43。两档演示最低权益约9680、98818，三组10万探针最低约97070。冲击场景无成交。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 150 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Shreyas (shreyescodes)",
+      "sourceFunction": "RegimeFilteredMovingAverageCrossover",
+      "sourceLines": [
+        12,
+        34
+      ],
+      "sourceSha256": "666262942e162d4cbc1764180ae3a7e0cec30ea544b133b36814d2968b82e976",
+      "sourceFiles": {
+        "src/quantvol/regimes.py": "15feefb6bd2b74d987110fd2d00deaf05493357f250b16af9b2414371438ddfd",
+        "src/quantvol/metrics.py": "5d06c3adab59e9b7c2382da6968b30062870a68fda518590ffed80a5cc2a8cb5",
+        "src/quantvol/engine.py": "4d28d7a2de0b62c1500422bc33ad05e80c9431cc6a15e89a35000c0da0337305",
+        "src/quantvol/strategies/base.py": "285fe81b43ea297745b7f3b879feafb39d1ae7dadc9b65bbc2b2dffe8c10dc2f",
+        "src/quantvol/strategies/ma_crossover.py": "666262942e162d4cbc1764180ae3a7e0cec30ea544b133b36814d2968b82e976",
+        "src/quantvol/assets/spy.yaml": "fcff9d90eace3e07945a583ddd2aae2d866b7a6a1df1fb129c1a7a306e52c0ab",
+        "LICENSE": "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685"
+      },
+      "fingerprint": "4731231790c3d6a851d4884d6437616ae3d4fed9af237c47728988464716a80d",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/shreyescodes/vol-regime-backtester/blob/3fb481ccef36889db696cb0aed3d5f334bb4e231/src/quantvol/strategies/ma_crossover.py#L12-L34\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.weight=0\n\n    def step(self,c):\n        xs=self.prices\n        xs.append(c)\n        if len(xs)>100:\n            xs.pop(0)\n        if len(xs)<100:\n            return 0\n        r=[math.log(xs[i]/xs[i-1]) for i in range(-20,0)]\n        mean=math.fsum(r)/20\n        vol=math.sqrt(math.fsum((x-mean)**2 for x in r)/19*252)\n        avg=math.fsum(xs)/100\n        return int(math.fsum(xs[-20:])/20>avg and vol<0.20)\n\nclass QuantVol_RegimeFilteredMovingAverageCrossover(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 38,
+      "rejected": 150,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 7,
+          "sha256": "0c6f86beba7c3bff29ccf399858d596bdaf219c4647bc4924cf0e7ce5172de42",
+          "directions": "5230c4a633beedc7f69f33ac68f89c2bd2452180d166b8ed599285439961cb52"
+        },
+        "cycle": {
+          "fills": 3,
+          "rejected": 7,
+          "sha256": "f4154881bc12ad8396a0ca7bc032efd215205197b745ccb1f85ff362346b7e36",
+          "directions": "13c50ad321e4e48a45ae2977abd1ed00892b3c0a64fdb8007e10c5ec2cdce33b"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 43,
+          "sha256": "95f2fbb4c5d26ac7004e1732affde1d185722bd1fb16f8e4c7dfecea2071762f",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "296d0cf6947feea9",
+      "title": "NiftyCash · 波动预算与调仓缓冲",
+      "entry": "NiftyCash_run_vol_target",
+      "path": "low_turnover_test.py",
+      "sourceUrl": "https://github.com/Sujal6308/nifty-algo-reality-check/blob/50bf0d31c020e4d35dd939284dbb8ca234bb1f2e/low_turnover_test.py",
+      "framework": "NiftyCash",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原版按滞后一根的权重计收盘到收盘收益，无股数。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点或现金利息。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。原Nifty指数转单股，原闲置资金年息6.5%，单边换手费用0.1%。不设趋势过滤，20日简单收益样本波动按252日年化，目标12%除以波动，上限满仓，零波动或未就绪时空仓。权重变化达到5个百分点或目标到达0或1才更新权重，持有权重期间仍逐日折股。1万、10万演示及趋势、周期、冲击的成交/拒单分别为490/0、932/0、678/0、710/0、697/0。两档演示最低权益约8187、81803，三组10万探针最低约64859。换手频繁，成本敏感。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Sujal6308",
+      "sourceFunction": "run_vol_target",
+      "sourceLines": [
+        153,
+        164
+      ],
+      "sourceSha256": "ae899b7d5ccfda969dbb4fec7945e9080f6984fa3080112f7237c89403b2f532",
+      "sourceFiles": {
+        "low_turnover_test.py": "ae899b7d5ccfda969dbb4fec7945e9080f6984fa3080112f7237c89403b2f532",
+        "LICENSE": "a8d5cd1c71b20c63e1436c509f56c3ae9fc97b7429e8e608f320efeedcaefa48"
+      },
+      "fingerprint": "4252a0cae22cff264496f411e19c4c402bfb136ac41d2bebc1b9c70efa45a8e5",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/Sujal6308/nifty-algo-reality-check/blob/50bf0d31c020e4d35dd939284dbb8ca234bb1f2e/low_turnover_test.py#L153-L164\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Sujal6308\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.weight=0\n\n    def step(self,c):\n        xs=self.prices\n        xs.append(c)\n        if len(xs)>100:\n            xs.pop(0)\n        if len(xs)<21:\n            return 0\n        r=[xs[i]/xs[i-1]-1 for i in range(-20,0)]\n        mean=math.fsum(r)/20\n        vol=math.sqrt(math.fsum((x-mean)**2 for x in r)/19*252)\n        target=min(1,0.12/vol) if vol else 0\n        if target in (0,1) or abs(target-self.weight)>=0.05:\n            self.weight=target\n        return self.weight\n\nclass NiftyCash_run_vol_target(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 932,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 678,
+          "rejected": 0,
+          "sha256": "61932b61a4e381a07b6cc1e08d123ee6495b78cc637481cb6557eeb0bfc4b6c6",
+          "directions": "9acc21d8806802838ad85f91226abd5f5e4b3d97b0d949a29f0153063c9fe65d"
+        },
+        "cycle": {
+          "fills": 710,
+          "rejected": 0,
+          "sha256": "aa31cbbec52ad42a53e33b80fa74562afb34881a16130a4bf8296a433a65acb0",
+          "directions": "4856073b45f155b9368fe0e580c12d730d0160d249af474a83ba3bc718c0a916"
+        },
+        "shock": {
+          "fills": 697,
+          "rejected": 0,
+          "sha256": "968c1dc601f2f33b81edbe0bb0de24a436000869840b101bbb1e23869923651e",
+          "directions": "9c7f79334481e6cd463cd3a8038327bbab71355d7483073ea7d56ade118e6331"
+        }
+      }
+    }
+  ]
+}

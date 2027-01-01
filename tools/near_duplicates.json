@@ -122,5 +122,18 @@
     "comparison": "Saraid_KeltnerChannel",
     "reason": "同为收盘高于EMA加两倍平均真幅入场，低于EMA退出。下轨退出被中线条件包含。",
     "evidence": "docs/oss-round49.md"
+  },
+  {
+    "repository": "https://github.com/shreyescodes/vol-regime-backtester",
+    "commit": "3fb481ccef36889db696cb0aed3d5f334bb4e231",
+    "path": "src/quantvol/strategies/vol_target.py",
+    "sourceFunction": "VolatilityTargetingStrategy",
+    "sourceSha256": "3144cbb145f93446bb876bdf8c2e58980860362ba3f3531a6541f4a12eb25101",
+    "entries": [
+      "QuantVol_VolatilityTargetingStrategy"
+    ],
+    "comparison": "TGTBT_TrendVolTarget",
+    "reason": "收盘高于均线才按20日波动率反比配置并封顶满仓。窗口、收益定义与目标波动调整未改变交易结构。",
+    "evidence": "docs/oss-round58.md"
   }
 ]

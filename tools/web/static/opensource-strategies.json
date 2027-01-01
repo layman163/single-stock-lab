@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 922,
-    "validated": 764,
+    "total": 924,
+    "validated": 766,
     "noTrades": 106,
     "excluded": 52
   },
@@ -4164,6 +4164,18 @@
       "commit": "f7a29deb5b2aadc67a5acefaf7db271e68917c9e",
       "license": "MIT",
       "scope": "Aleksandr Kovalko · daily target weights"
+    },
+    {
+      "repository": "https://github.com/shreyescodes/vol-regime-backtester",
+      "commit": "3fb481ccef36889db696cb0aed3d5f334bb4e231",
+      "license": "MIT",
+      "scope": "Shreyas (shreyescodes) · daily target weights"
+    },
+    {
+      "repository": "https://github.com/Sujal6308/nifty-algo-reality-check",
+      "commit": "50bf0d31c020e4d35dd939284dbb8ca234bb1f2e",
+      "license": "MIT",
+      "scope": "Sujal6308 · daily target weights"
     }
   ],
   "chunks": [
@@ -4430,6 +4442,10 @@
     {
       "file": "opensource-strategies-066.json",
       "sha256": "954f94428ee0f31bcfc98a4fb2109f4ae637db23500b0dce0e51d2bd3492a042"
+    },
+    {
+      "file": "opensource-strategies-067.json",
+      "sha256": "d747a7baff9fd6f4496a8b1f903433ea026da388fa4baed63185d336122f133a"
     }
   ]
 }
