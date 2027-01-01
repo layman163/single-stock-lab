@@ -10,7 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import verify_daily39 as batch
-from import_daily39 import FILES, PROJECTS, RULES, R, signal
+from import_daily39 import FILES, PROJECTS, RULES, R
+from import_daily_systems import signal
 
 
 def tapes():
