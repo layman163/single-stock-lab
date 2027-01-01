@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "717673d95e8fca15",
+      "title": "QRDaily · 长影线方向锁存",
+      "entry": "QRDaily_hammer_pattern",
+      "path": "src/strategies/rules.py",
+      "sourceUrl": "https://github.com/0xh0551/Quant_research/blob/0218f55de06d24ce389a2fc1c2f9ff504d52dbee/src/strategies/rules.py",
+      "framework": "QRDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星。原加密日线转单股，目标在事件间保持。原版无股数，信号后一根变仓并按换手扣0.1%费和0.02%滑点，再下一根计收盘间收益。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。下影至少两倍实体且上影短于实体则满仓，反向则清仓，不限阴阳，实体下限1e-9。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、25/24、15/116、24/13。两档演示最低权益约10000、100000，三组10万探针最低约29921。两档演示无成交，仅探针有成交。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Quant Research Contributors",
+      "sourceFunction": "hammer_pattern",
+      "sourceLines": [
+        499,
+        517
+      ],
+      "sourceSha256": "3d46774ae7840197a97fd32d9e780d54e829618f3adfaf5ab92bb2bdd32e939f",
+      "sourceFiles": {
+        "src/features/library.py": "52c27cd19ca103f9030dd9c0ce74b108b61dea58a655370988df60006eaaf2a8",
+        "src/strategies/rules.py": "3d46774ae7840197a97fd32d9e780d54e829618f3adfaf5ab92bb2bdd32e939f",
+        "src/backtesting/engine.py": "c85f79b5f670ec137817324809ea11ff35ede8d97621a955741ef960f78cc182",
+        "src/analysis/global_report.py": "c6575c7cbb0b9477b1037856e2dd70ff1a41265a23c3da481edc36dfa8d3d8f6",
+        "configs/research.yaml": "3b67c4839070f512375b874ca11fe909acec9ceddd454f1c3393a8605eca9ca5",
+        "LICENSE": "4308c5193474373a80ac4f93802ac77a99aa125a895ed04a562fe8d5478608a4"
+      },
+      "fingerprint": "83551e958b9109ead19fe3845e6a6b5c06a37b5c6622eee9831bd67f0e653950",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/0xh0551/Quant_research/blob/0218f55de06d24ce389a2fc1c2f9ff504d52dbee/src/strategies/rules.py#L499-L517\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Quant Research Contributors\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n#\nimport backtrader as bt\nclass DailySignal:\n    def __init__(self):\n        self.weight=0\n        self.previous=0\n\n    def step(self,o,h,low,c):\n        size=max(1e-9,abs(c-o))\n        upper=h-max(o,c)\n        lower=min(o,c)-low\n        if lower>=2*size and upper<size:\n            self.weight=1\n        elif upper>=2*size and lower<size:\n            self.weight=0\n        return self.weight\n\nclass QRDaily_hammer_pattern(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.open[0],self.data.high[0],self.data.low[0],c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 25,
+          "rejected": 24,
+          "sha256": "a0b8ef4c2c0782a22a784871abe6992a187975dfa60a6a0b679b1685f5baca0c",
+          "directions": "b46797d17d278a07d65984af7204b05f239c32475c68b88453656bf7b5620822"
+        },
+        "cycle": {
+          "fills": 15,
+          "rejected": 116,
+          "sha256": "b00ca70240bb4c1885ec95375242101d64014abdde9166e00660cf219a9b0f10",
+          "directions": "b5b5449c5cc0ec6c6ec460b979e65ef26f906b757d21e466c0917c066d5663f8"
+        },
+        "shock": {
+          "fills": 24,
+          "rejected": 13,
+          "sha256": "dcaf79f447e177b6fee5afde9c27d34dfb6eceef00716ad28c052352274ad928",
+          "directions": "2d44f215f7f509e83922f2c2eaedbb02ea95b6ade8e82b7bd3447f78fe1ea8da"
+        }
+      }
+    },
+    {
+      "id": "a762dbb000e49caa",
+      "title": "QRDaily · 异色实体放大锁存",
+      "entry": "QRDaily_engulfing",
+      "path": "src/strategies/rules.py",
+      "sourceUrl": "https://github.com/0xh0551/Quant_research/blob/0218f55de06d24ce389a2fc1c2f9ff504d52dbee/src/strategies/rules.py",
+      "framework": "QRDaily",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时0星。原加密日线转单股，目标在事件间保持。原版无股数，信号后一根变仓并按换手扣0.1%费和0.02%滑点，再下一根计收盘间收益。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。前阴今阳且实体超过前日实体1.2倍则满仓，前阳今阴且同样放大则清仓。前实体下限1e-9。原名吞没，实际不要求覆盖前日实体。1万、10万演示及趋势、周期、冲击的成交/拒单分别为22/8、21/66、52/141、70/122、70/145。两档演示最低权益约9285、82891，三组10万探针最低约57899。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。 合成回测中出现 66 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Quant Research Contributors",
+      "sourceFunction": "engulfing",
+      "sourceLines": [
+        520,
+        537
+      ],
+      "sourceSha256": "3d46774ae7840197a97fd32d9e780d54e829618f3adfaf5ab92bb2bdd32e939f",
+      "sourceFiles": {
+        "src/features/library.py": "52c27cd19ca103f9030dd9c0ce74b108b61dea58a655370988df60006eaaf2a8",
+        "src/strategies/rules.py": "3d46774ae7840197a97fd32d9e780d54e829618f3adfaf5ab92bb2bdd32e939f",
+        "src/backtesting/engine.py": "c85f79b5f670ec137817324809ea11ff35ede8d97621a955741ef960f78cc182",
+        "src/analysis/global_report.py": "c6575c7cbb0b9477b1037856e2dd70ff1a41265a23c3da481edc36dfa8d3d8f6",
+        "configs/research.yaml": "3b67c4839070f512375b874ca11fe909acec9ceddd454f1c3393a8605eca9ca5",
+        "LICENSE": "4308c5193474373a80ac4f93802ac77a99aa125a895ed04a562fe8d5478608a4"
+      },
+      "fingerprint": "accd2feb13cfad14b9e3f13e047a11d56289b406dc40208f2862289f700a6532",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/0xh0551/Quant_research/blob/0218f55de06d24ce389a2fc1c2f9ff504d52dbee/src/strategies/rules.py#L520-L537\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Quant Research Contributors\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n#\nimport backtrader as bt\nclass DailySignal:\n    def __init__(self):\n        self.weight=0\n        self.previous=0\n\n    def step(self,o,h,low,c):\n        body=c-o\n        if abs(body)>1.2*max(1e-9,abs(self.previous)):\n            if self.previous<0 and body>0:\n                self.weight=1\n            elif self.previous>0 and body<0:\n                self.weight=0\n        self.previous=body\n        return self.weight\n\nclass QRDaily_engulfing(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.open[0],self.data.high[0],self.data.low[0],c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 21,
+      "rejected": 66,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 52,
+          "rejected": 141,
+          "sha256": "b72f2771e175cc44e77e99227c8ae968d4e9d650209094a9a10ff1fca87aa850",
+          "directions": "d051f06dee52bdec7bb00f9d988dd2c51b8dc7fbcd8c1d8968f8ddc09b056226"
+        },
+        "cycle": {
+          "fills": 70,
+          "rejected": 122,
+          "sha256": "03d05584cc9f9b5e0a4bf5787527f956043382b2b345fe19619986e75d6120d9",
+          "directions": "f770297c50f17239e03c302e34fb36d8ff74c61e35dd23155310cbd3468f1b86"
+        },
+        "shock": {
+          "fills": 70,
+          "rejected": 145,
+          "sha256": "412385f89f8780be3899c06bde100eca61b0c0e763206cef59a8462bb9428e46",
+          "directions": "dda9ed1d72d124ec81a93f04c05552866e2eb0242f95e5b4d695cc668f680ea2"
+        }
+      }
+    }
+  ]
+}

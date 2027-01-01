@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 924,
-    "validated": 766,
-    "noTrades": 106,
+    "total": 926,
+    "validated": 767,
+    "noTrades": 107,
     "excluded": 52
   },
   "verification": {
@@ -4176,6 +4176,12 @@
       "commit": "50bf0d31c020e4d35dd939284dbb8ca234bb1f2e",
       "license": "MIT",
       "scope": "Sujal6308 · daily target weights"
+    },
+    {
+      "repository": "https://github.com/0xh0551/Quant_research",
+      "commit": "0218f55de06d24ce389a2fc1c2f9ff504d52dbee",
+      "license": "MIT",
+      "scope": "Quant Research Contributors · daily target weights"
     }
   ],
   "chunks": [
@@ -4446,6 +4452,10 @@
     {
       "file": "opensource-strategies-067.json",
       "sha256": "d747a7baff9fd6f4496a8b1f903433ea026da388fa4baed63185d336122f133a"
+    },
+    {
+      "file": "opensource-strategies-068.json",
+      "sha256": "826791c2ecfe094039629ac33c3d924f6bdd3c6d8a22b5bd313f42e8b1209636"
     }
   ]
 }
