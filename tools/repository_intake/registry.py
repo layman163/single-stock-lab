@@ -54,6 +54,16 @@ def registry(raw, key):
     refs = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == key]
     if sum(isinstance(n.ctx, ast.Store) for n in refs) != 1:
         raise ValueError("Ambiguous registry binding")
+    # Restrict module-level use to the definition. Even a second name can
+    # hide a later update. Function bodies may read the registry at runtime.
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            continue
+        if any(
+            isinstance(n, ast.Name) and n.id == key and not isinstance(n.ctx, ast.Store)
+            for n in ast.walk(node)
+        ):
+            raise ValueError("Registry alias or dynamic use requires review")
     mapping = assignments[0]
     labels = set()
     names = set()
@@ -71,6 +81,22 @@ def registry(raw, key):
             raise ValueError(f"Alias of {target.id} requires review")
         names.add(target.id)
         func = functions[target.id]
+        if func.lineno >= mapping.lineno or func.decorator_list:
+            raise ValueError("Unresolved or decorated function requires review")
+        for stmt in tree.body:
+            if isinstance(stmt, ast.FunctionDef):
+                continue
+            if any(
+                (
+                    isinstance(x, ast.Name)
+                    and x.id == func.name
+                    and isinstance(x.ctx, (ast.Store, ast.Del))
+                )
+                or (isinstance(x, ast.alias) and (x.asname or x.name.split(".")[0]) == func.name)
+                or (isinstance(x, (ast.ClassDef, ast.AsyncFunctionDef)) and x.name == func.name)
+                for x in ast.walk(stmt)
+            ):
+                raise ValueError("Rebound registry function requires review")
         yield {
             "label": label.value,
             "function": func.name,

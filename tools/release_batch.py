@@ -26,6 +26,7 @@ def runner_hash():
     # Includes demo generation, broker, fixture, application, validation and JS runners.
     files = [
         *HERE.glob("*.py"),
+        *HERE.joinpath("repository_intake").glob("*.py"),
         HERE / "near_duplicates.json",
         *HERE.glob("verify*.cjs"),
         *WEB.glob("*.py"),

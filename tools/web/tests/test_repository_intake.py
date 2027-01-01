@@ -67,7 +67,7 @@ class RegistryTests(unittest.TestCase):
     def test_annotations_and_ambiguous_registries(self):
         prefix = "raise RuntimeError()\ndef f():pass\n"
         self.assertEqual(
-            list(registry(prefix + "R: never_run() = {'f':f}", "R"))[0]["function"], "f"
+            next(iter(registry(prefix + "R: never_run() = {'f':f}", "R")))["function"], "f"
         )
         for bad in (
             "R: dict = build()",
@@ -75,6 +75,9 @@ class RegistryTests(unittest.TestCase):
             "R: dict = {'f':f,'g':f}",
             "R:dict={}\nR={}",
             "R:dict=alias",
+            "R:dict={'f':f}\nS=R",
+            "R:dict={'f':f}\nR.update(more)",
+            "f=other\nR:dict={'f':f}",
             "R:dict={}\nR+=other",
         ):
             with self.assertRaises(ValueError):
@@ -83,12 +86,12 @@ class RegistryTests(unittest.TestCase):
     def test_helper_and_contract_review(self):
         def snapshot(n):
             raw = f"def helper():return {n}\ndef f():return helper()\nR:dict={{'f':f}}"
-            r = list(registry(raw, "R"))[0]
-            return dict(
-                records=[
+            r = next(iter(registry(raw, "R")))
+            return {
+                "records": [
                     dict(r, path="s.py", sourceSha256=hashlib.sha256(raw.encode()).hexdigest())
                 ]
-            )
+            }
 
         a, b = snapshot(1), snapshot(2)
         self.assertEqual(changes(a["records"], b["records"]), [])
