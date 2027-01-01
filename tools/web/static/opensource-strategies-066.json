@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "67ac8a857c7c3acc",
+      "title": "TradeLab · 长趋势门控均线状态",
+      "entry": "TradeLab_RegimeSMACrossStrategy",
+      "path": "src/trade_lab/strategies/regime_sma_cross.py",
+      "sourceUrl": "https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/regime_sma_cross.py",
+      "framework": "TradeLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原加密资产日线转单股。原版按滞后一根的权重计收盘到收盘收益，按换手扣0.1%费用和0.05%滑点，无股数。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。20日均线高于100日且收盘高于200日均线时目标满仓，其余空仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为13/8、15/36、22/15、6/34、3/52。两档演示最低权益约9407、83828，三组10万探针最低约73349。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。 合成回测中出现 36 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Aleksandr Kovalko",
+      "sourceFunction": "RegimeSMACrossStrategy",
+      "sourceLines": [
+        9,
+        53
+      ],
+      "sourceSha256": "4c90fc57d753620bfd79e5fc8eb93f5c15ea78d2efc6a5fccba11a3ff85e9fdb",
+      "sourceFiles": {
+        "src/trade_lab/strategies/base.py": "4a6586075758ff8df2fb4e7cc5d0e22ced00ba1974b9130dbe87d55ce51e29d3",
+        "src/trade_lab/strategies/_trend_layers.py": "a3cd47e5dfa622685ce6efc52ffcd178bb627cecf846b312553386e5442ead45",
+        "src/trade_lab/strategies/donchian_trend.py": "2142c0680da82741ee754ed6ff73e0579484ab2a545d7c88da0dccc026758889",
+        "src/trade_lab/strategies/pma_ratio.py": "160e08c78c5ce2ecf204db9d1b34ad13ef50d7bacf5df9f4f7f883c239eebdf8",
+        "src/trade_lab/strategies/tsmom.py": "86bcad68abfa338c71b98d8565ea64096c3be9a8c5219fd29cf7ee698f75966a",
+        "src/trade_lab/strategies/regime_sma_cross.py": "4c90fc57d753620bfd79e5fc8eb93f5c15ea78d2efc6a5fccba11a3ff85e9fdb",
+        "src/trade_lab/backtest/engine.py": "e3774e762d10dfcf7047a3ad2f93f2725b8848f927d96c5a482f66e7c7d4b07b",
+        "src/trade_lab/backtest/compare.py": "f809175b2eecc00d05b76453f62aa5303b332b146f7af818ecb7c5f5d4bf68d2",
+        "src/trade_lab/backtest/yearly.py": "82c8e29f28455759d3b3ae8588abdd75f0833ba32560073707261989ff1a48b4",
+        "LICENSE": "deaa49cba5fec52007be65d83b05c23a619299da2e661658d8869cf2ba4d4dea"
+      },
+      "fingerprint": "4976d498502bd4a8e6499f73cd1c8bdcaa8a448a6b46801c9a2ee628caa4f6b6",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/regime_sma_cross.py#L9-L53\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Aleksandr Kovalko\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.states={20:0,50:0,100:0}\n        self.weight=0\n\n    def step(self,c):\n        xs=self.prices\n        xs.append(c)\n        if len(xs)>366:\n            xs.pop(0)\n        def above(n):\n            return len(xs)>=n and c>math.fsum(xs[-n:])/n\n        return int(len(xs)>=200 and math.fsum(xs[-20:])/20>math.fsum(xs[-100:])/100 and above(200))\nclass TradeLab_RegimeSMACrossStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 15,
+      "rejected": 36,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 22,
+          "rejected": 15,
+          "sha256": "25a2c7975698a2a04d46cbf0406d46baa7129b352e29a55a43c4073f3f4238ce",
+          "directions": "cb8a6ee056a3048651531bbd19c7f1b9c4dabb15c416bdecfd4a3e939ef3f666"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 34,
+          "sha256": "043a225a89e02e9bdd9f08883ab36a41031049ac41b0ce781b2811a0a034c1b2",
+          "directions": "e1bd5a4b4311646a3eccf129c94cfe0867c9a7dab7be22c4765f2eaee4d2b983"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 52,
+          "sha256": "0afcc6ac11777b09e8f5043007bfae1c1b6821b7e446fb2877b37ba650e514fa",
+          "directions": "47869f9455dc75f4d6f8dd790bdc6e290d31c80c43d6f7f2077dc0a3dbd80296"
+        }
+      }
+    },
+    {
+      "id": "9a1c165ad888f0d0",
+      "title": "TradeLab · 多周期通道状态与双均线过滤",
+      "entry": "TradeLab_DonchianTrendEnsembleStrategy",
+      "path": "src/trade_lab/strategies/donchian_trend.py",
+      "sourceUrl": "https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/donchian_trend.py",
+      "framework": "TradeLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原加密资产日线转单股。原版按滞后一根的权重计收盘到收盘收益，按换手扣0.1%费用和0.05%滑点，无股数。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。保留365年化、30日样本波动率、25%目标波动和100%上限。进出不设门槛，其他权重变化至少5个百分点才更新。按前20、50、100日收盘通道独立锁存突破状态，三票均值再要求收盘同时在100和200日均线上方。不启用可选BTC过滤。1万、10万演示及趋势、周期、冲击的成交/拒单分别为84/0、204/2、128/1、99/0、95/0。两档演示最低权益约10000、100000，三组10万探针最低约80286。换手频繁，成本敏感。 合成回测中出现 2 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Aleksandr Kovalko",
+      "sourceFunction": "DonchianTrendEnsembleStrategy",
+      "sourceLines": [
+        92,
+        200
+      ],
+      "sourceSha256": "2142c0680da82741ee754ed6ff73e0579484ab2a545d7c88da0dccc026758889",
+      "sourceFiles": {
+        "src/trade_lab/strategies/base.py": "4a6586075758ff8df2fb4e7cc5d0e22ced00ba1974b9130dbe87d55ce51e29d3",
+        "src/trade_lab/strategies/_trend_layers.py": "a3cd47e5dfa622685ce6efc52ffcd178bb627cecf846b312553386e5442ead45",
+        "src/trade_lab/strategies/donchian_trend.py": "2142c0680da82741ee754ed6ff73e0579484ab2a545d7c88da0dccc026758889",
+        "src/trade_lab/strategies/pma_ratio.py": "160e08c78c5ce2ecf204db9d1b34ad13ef50d7bacf5df9f4f7f883c239eebdf8",
+        "src/trade_lab/strategies/tsmom.py": "86bcad68abfa338c71b98d8565ea64096c3be9a8c5219fd29cf7ee698f75966a",
+        "src/trade_lab/strategies/regime_sma_cross.py": "4c90fc57d753620bfd79e5fc8eb93f5c15ea78d2efc6a5fccba11a3ff85e9fdb",
+        "src/trade_lab/backtest/engine.py": "e3774e762d10dfcf7047a3ad2f93f2725b8848f927d96c5a482f66e7c7d4b07b",
+        "src/trade_lab/backtest/compare.py": "f809175b2eecc00d05b76453f62aa5303b332b146f7af818ecb7c5f5d4bf68d2",
+        "src/trade_lab/backtest/yearly.py": "82c8e29f28455759d3b3ae8588abdd75f0833ba32560073707261989ff1a48b4",
+        "LICENSE": "deaa49cba5fec52007be65d83b05c23a619299da2e661658d8869cf2ba4d4dea"
+      },
+      "fingerprint": "bdeac468c468f5cec4915460a36f38995d1e71c23e389b4f60dc191abab24a22",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/donchian_trend.py#L92-L200\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Aleksandr Kovalko\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.states={20:0,50:0,100:0}\n        self.weight=0\n\n    def step(self,c):\n        xs=self.prices\n        xs.append(c)\n        if len(xs)>366:\n            xs.pop(0)\n        def above(n):\n            return len(xs)>=n and c>math.fsum(xs[-n:])/n\n        for n in (20,50,100):\n            if len(xs)>n:\n                prev=xs[-n-1:-1]\n                if c>max(prev):\n                    self.states[n]=1\n                elif c<min(prev):\n                    self.states[n]=0\n        raw=sum(self.states.values())/3 if above(100) and above(200) else 0\n        target=0\n        if raw and len(xs)>30:\n            r=[xs[i]/xs[i-1]-1 for i in range(-30,0)]\n            mean=math.fsum(r)/30\n            vol=math.sqrt(math.fsum((x-mean)**2 for x in r)/29*365)\n            if vol:\n                target=min(1,raw*0.25/vol)\n        if not target or not self.weight or abs(target-self.weight)>=0.05:\n            self.weight=target\n        return self.weight\n\nclass TradeLab_DonchianTrendEnsembleStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 204,
+      "rejected": 2,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 128,
+          "rejected": 1,
+          "sha256": "ee8c76ca3075bf1dfaab9dd360d8bbe92852ecbb67e80c759278e9e7936aca7a",
+          "directions": "bfd93b63a8bfb14682a03ec33e09932cb8dc79fa71ddc7ad36e1e396c29d36ed"
+        },
+        "cycle": {
+          "fills": 99,
+          "rejected": 0,
+          "sha256": "dc964242079fe730c3083a45bdf60827fb9120697658bd8387744795660f0c8c",
+          "directions": "436f4a9c65b479055c5209ee4e67c666d394390c50348c81bcc499ced32e60c4"
+        },
+        "shock": {
+          "fills": 95,
+          "rejected": 0,
+          "sha256": "473189e194e8524f8cb73cb2d6b24cc2af52b20387f10499c4b6d6402b558283",
+          "directions": "d1354c8d62934ccbf94134887b48852d6231a42aa9088ad7beb6cdb801320a53"
+        }
+      }
+    },
+    {
+      "id": "05bb42c4f9484d95",
+      "title": "TradeLab · 价格均线五票波动调仓",
+      "entry": "TradeLab_PriceMaRatioStrategy",
+      "path": "src/trade_lab/strategies/pma_ratio.py",
+      "sourceUrl": "https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/pma_ratio.py",
+      "framework": "TradeLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原加密资产日线转单股。原版按滞后一根的权重计收盘到收盘收益，按换手扣0.1%费用和0.05%滑点，无股数。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。保留365年化、30日样本波动率、25%目标波动和100%上限。进出不设门槛，其他权重变化至少5个百分点才更新。收盘高于5、10、20、50、100日均线的票数除以5。未就绪的窗口计零，无额外趋势过滤。1万、10万演示及趋势、周期、冲击的成交/拒单分别为493/8、636/52、476/4、498/0、514/0。两档演示最低权益约9819、98161，三组10万探针最低约80676。换手频繁，成本敏感。 合成回测中出现 52 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Aleksandr Kovalko",
+      "sourceFunction": "PriceMaRatioStrategy",
+      "sourceLines": [
+        41,
+        125
+      ],
+      "sourceSha256": "160e08c78c5ce2ecf204db9d1b34ad13ef50d7bacf5df9f4f7f883c239eebdf8",
+      "sourceFiles": {
+        "src/trade_lab/strategies/base.py": "4a6586075758ff8df2fb4e7cc5d0e22ced00ba1974b9130dbe87d55ce51e29d3",
+        "src/trade_lab/strategies/_trend_layers.py": "a3cd47e5dfa622685ce6efc52ffcd178bb627cecf846b312553386e5442ead45",
+        "src/trade_lab/strategies/donchian_trend.py": "2142c0680da82741ee754ed6ff73e0579484ab2a545d7c88da0dccc026758889",
+        "src/trade_lab/strategies/pma_ratio.py": "160e08c78c5ce2ecf204db9d1b34ad13ef50d7bacf5df9f4f7f883c239eebdf8",
+        "src/trade_lab/strategies/tsmom.py": "86bcad68abfa338c71b98d8565ea64096c3be9a8c5219fd29cf7ee698f75966a",
+        "src/trade_lab/strategies/regime_sma_cross.py": "4c90fc57d753620bfd79e5fc8eb93f5c15ea78d2efc6a5fccba11a3ff85e9fdb",
+        "src/trade_lab/backtest/engine.py": "e3774e762d10dfcf7047a3ad2f93f2725b8848f927d96c5a482f66e7c7d4b07b",
+        "src/trade_lab/backtest/compare.py": "f809175b2eecc00d05b76453f62aa5303b332b146f7af818ecb7c5f5d4bf68d2",
+        "src/trade_lab/backtest/yearly.py": "82c8e29f28455759d3b3ae8588abdd75f0833ba32560073707261989ff1a48b4",
+        "LICENSE": "deaa49cba5fec52007be65d83b05c23a619299da2e661658d8869cf2ba4d4dea"
+      },
+      "fingerprint": "39041d7ea0b40645049071b246c53b44311216f2bdfe5b6bdd31caaf288c9dab",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/pma_ratio.py#L41-L125\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Aleksandr Kovalko\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.states={20:0,50:0,100:0}\n        self.weight=0\n\n    def step(self,c):\n        xs=self.prices\n        xs.append(c)\n        if len(xs)>366:\n            xs.pop(0)\n        def above(n):\n            return len(xs)>=n and c>math.fsum(xs[-n:])/n\n        raw=sum(above(n) for n in (5,10,20,50,100))/5\n        target=0\n        if raw and len(xs)>30:\n            r=[xs[i]/xs[i-1]-1 for i in range(-30,0)]\n            mean=math.fsum(r)/30\n            vol=math.sqrt(math.fsum((x-mean)**2 for x in r)/29*365)\n            if vol:\n                target=min(1,raw*0.25/vol)\n        if not target or not self.weight or abs(target-self.weight)>=0.05:\n            self.weight=target\n        return self.weight\n\nclass TradeLab_PriceMaRatioStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 636,
+      "rejected": 52,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 476,
+          "rejected": 4,
+          "sha256": "5b10932a335d8f7441e675bb9e51366dc9f20a0854fc368faf5e931cb14c6bbc",
+          "directions": "2971eb32080cab25ab1d5394a69b6964ac59521027f917c94a9e96fba3f45a59"
+        },
+        "cycle": {
+          "fills": 498,
+          "rejected": 0,
+          "sha256": "24e4ccabb6e93dc13f0d92119a164e167361489e81ece50a7d7c777f26dc1c62",
+          "directions": "3ed112ca07ebf39e5f3658f3e460d544d421a9b3d4caff62938773afd3dcc139"
+        },
+        "shock": {
+          "fills": 514,
+          "rejected": 0,
+          "sha256": "7568478318d80b19a339b92d55a0023831beadc15d1476b5f814b02caadaaa06",
+          "directions": "50d677e412951aac704a62ea8aa029b5af51a897e34bd31caa0abdfc0d8b95ac"
+        }
+      }
+    },
+    {
+      "id": "c67da6e19d5def18",
+      "title": "TradeLab · 多期收益投票与长均线过滤",
+      "entry": "TradeLab_TimeSeriesMomentumStrategy",
+      "path": "src/trade_lab/strategies/tsmom.py",
+      "sourceUrl": "https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/tsmom.py",
+      "framework": "TradeLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。筛查时1星。原加密资产日线转单股。原版按滞后一根的权重计收盘到收盘收益，按换手扣0.1%费用和0.05%滑点，无股数。平台每日按收盘权益折整股，次开市价，默认单边0.05%，不另模拟滑点。满仓或跳空可能反复拒单，实际持仓可能持续偏离目标，不代表可投资业绩。保留365年化、30日样本波动率、25%目标波动和100%上限。进出不设门槛，其他权重变化至少5个百分点才更新。30、90、180、365根正收益各投一票，除以4，未就绪计零。另要求收盘高于200日均线。1万、10万演示及趋势、周期、冲击的成交/拒单分别为174/1、313/18、138/0、101/0、95/0。两档演示最低权益约9744、97399，三组10万探针最低约81983。换手频繁，成本敏感。 合成回测中出现 18 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Aleksandr Kovalko",
+      "sourceFunction": "TimeSeriesMomentumStrategy",
+      "sourceLines": [
+        48,
+        149
+      ],
+      "sourceSha256": "86bcad68abfa338c71b98d8565ea64096c3be9a8c5219fd29cf7ee698f75966a",
+      "sourceFiles": {
+        "src/trade_lab/strategies/base.py": "4a6586075758ff8df2fb4e7cc5d0e22ced00ba1974b9130dbe87d55ce51e29d3",
+        "src/trade_lab/strategies/_trend_layers.py": "a3cd47e5dfa622685ce6efc52ffcd178bb627cecf846b312553386e5442ead45",
+        "src/trade_lab/strategies/donchian_trend.py": "2142c0680da82741ee754ed6ff73e0579484ab2a545d7c88da0dccc026758889",
+        "src/trade_lab/strategies/pma_ratio.py": "160e08c78c5ce2ecf204db9d1b34ad13ef50d7bacf5df9f4f7f883c239eebdf8",
+        "src/trade_lab/strategies/tsmom.py": "86bcad68abfa338c71b98d8565ea64096c3be9a8c5219fd29cf7ee698f75966a",
+        "src/trade_lab/strategies/regime_sma_cross.py": "4c90fc57d753620bfd79e5fc8eb93f5c15ea78d2efc6a5fccba11a3ff85e9fdb",
+        "src/trade_lab/backtest/engine.py": "e3774e762d10dfcf7047a3ad2f93f2725b8848f927d96c5a482f66e7c7d4b07b",
+        "src/trade_lab/backtest/compare.py": "f809175b2eecc00d05b76453f62aa5303b332b146f7af818ecb7c5f5d4bf68d2",
+        "src/trade_lab/backtest/yearly.py": "82c8e29f28455759d3b3ae8588abdd75f0833ba32560073707261989ff1a48b4",
+        "LICENSE": "deaa49cba5fec52007be65d83b05c23a619299da2e661658d8869cf2ba4d4dea"
+      },
+      "fingerprint": "968a0622395212ab3f27de5632e6b2b43fc3bfeeb182aafbf02f81ce8ae4fb1e",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/gistrec/trade-lab/blob/f7a29deb5b2aadc67a5acefaf7db271e68917c9e/src/trade_lab/strategies/tsmom.py#L48-L149\n# Modified for StockLab: stream daily weights, size integer next-open orders\n# MIT License\n#\n# Copyright (c) 2026 Aleksandr Kovalko\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\nimport backtrader as bt\nimport math\n\nclass DailySignal:\n    def __init__(self):\n        self.prices=[]\n        self.states={20:0,50:0,100:0}\n        self.weight=0\n\n    def step(self,c):\n        xs=self.prices\n        xs.append(c)\n        if len(xs)>366:\n            xs.pop(0)\n        def above(n):\n            return len(xs)>=n and c>math.fsum(xs[-n:])/n\n        raw=sum(len(xs)>n and c>xs[-1-n] for n in (30,90,180,365))/4 if above(200) else 0\n        target=0\n        if raw and len(xs)>30:\n            r=[xs[i]/xs[i-1]-1 for i in range(-30,0)]\n            mean=math.fsum(r)/30\n            vol=math.sqrt(math.fsum((x-mean)**2 for x in r)/29*365)\n            if vol:\n                target=min(1,raw*0.25/vol)\n        if not target or not self.weight or abs(target-self.weight)>=0.05:\n            self.weight=target\n        return self.weight\n\nclass TradeLab_TimeSeriesMomentumStrategy(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(c)\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n",
+      "fills": 313,
+      "rejected": 18,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 138,
+          "rejected": 0,
+          "sha256": "f3150baa71692b765b8316a802f79d5756a96de31bff95ebccb4e19c6cc374b9",
+          "directions": "3a13903ffc9b55f85807d1058b236a76d38938a1d9c6945a8af1fc8e43777be1"
+        },
+        "cycle": {
+          "fills": 101,
+          "rejected": 0,
+          "sha256": "5f002cb230d565dc418dcd0b6c868796fb718533274a4464a86e1449bf901a28",
+          "directions": "ec057562987a1df46a3b8e500eb54b652707a31648f7c864c7478c254d0b7cd0"
+        },
+        "shock": {
+          "fills": 95,
+          "rejected": 0,
+          "sha256": "d1e3c7f0ed3901970e3a69be13bf158d014015ae5050d8754c8442b9577ac6d0",
+          "directions": "e9cb564102d56ac03f5fac76ae26971a718fba6c9fdd611385864a58897ff248"
+        }
+      }
+    }
+  ]
+}

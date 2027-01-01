@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 918,
-    "validated": 760,
+    "total": 922,
+    "validated": 764,
     "noTrades": 106,
     "excluded": 52
   },
@@ -4158,6 +4158,12 @@
       "commit": "8c5bcd68a9c021fd0d5a7a468718c76488a9cbcd",
       "license": "MIT",
       "scope": "CancerHenry / ytliu74 · daily Backtrader strategies"
+    },
+    {
+      "repository": "https://github.com/gistrec/trade-lab",
+      "commit": "f7a29deb5b2aadc67a5acefaf7db271e68917c9e",
+      "license": "MIT",
+      "scope": "Aleksandr Kovalko · daily target weights"
     }
   ],
   "chunks": [
@@ -4420,6 +4426,10 @@
     {
       "file": "opensource-strategies-065.json",
       "sha256": "7edc3d7d14b1a961eb76154c61a32ca336e1b5e84a7463c61f8287563fb80419"
+    },
+    {
+      "file": "opensource-strategies-066.json",
+      "sha256": "954f94428ee0f31bcfc98a4fb2109f4ae637db23500b0dce0e51d2bd3492a042"
     }
   ]
 }
