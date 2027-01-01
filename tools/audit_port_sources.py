@@ -31,6 +31,7 @@ import import_daily47 as daily47
 import import_daily48 as daily48
 import import_daily49 as daily49
 import import_daily50 as daily50
+import import_daily51 as daily51
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -92,6 +93,7 @@ if __name__ == "__main__":
     parser.add_argument("techrules", type=Path)
     parser.add_argument("trendlab", type=Path)
     parser.add_argument("crazyalgo", type=Path)
+    parser.add_argument("wcclassic", type=Path)
     parser.add_argument("ludoon", type=Path)
     parser.add_argument("pine", type=Path)
     parser.add_argument("vnpy", type=Path)
@@ -137,6 +139,7 @@ if __name__ == "__main__":
             (a.techrules, daily48.importer(daily48.A)),
             (a.trendlab, daily49.importer()),
             (a.crazyalgo, daily50.importer(daily50.A)),
+            (a.wcclassic, daily51.importer(daily51.A)),
             (a.ludoon, daily47.importer(daily47.Q)),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),

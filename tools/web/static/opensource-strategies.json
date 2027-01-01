@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 869,
-    "validated": 717,
-    "noTrades": 100,
+    "total": 874,
+    "validated": 720,
+    "noTrades": 102,
     "excluded": 52
   },
   "verification": {
@@ -4092,6 +4092,12 @@
       "commit": "49497e6183f8d6278365457a631fbeb87ba14fb3",
       "license": "MIT",
       "scope": "CrazyAlgo · daily directional signals with standardized target mapping"
+    },
+    {
+      "repository": "https://github.com/whchien/ai-trader",
+      "commit": "7681fe331fb638beab1ae20d3552c802bbaa9174",
+      "license": "GPL-3.0-only",
+      "scope": "whchien / ai-trader contributors · Backtrader classic strategies"
     }
   ],
   "chunks": [
@@ -4330,6 +4336,10 @@
     {
       "file": "opensource-strategies-059.json",
       "sha256": "4d05e5e9c76f497aefa1dc2d8048d4b39c9014c891042dfe6aad9c2190758b85"
+    },
+    {
+      "file": "opensource-strategies-060.json",
+      "sha256": "72c48ec89ae9238514d37257dff6b86daa55c102a8ef967841e2d5431b0be224"
     }
   ]
 }

@@ -1,0 +1,305 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "a326a09d6f48da9c",
+      "title": "WCClassic · 动量入场均线离场",
+      "entry": "WCClassic_MomentumStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/momentum.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/momentum.py",
+      "framework": "WCClassic",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第15–56行。14根收盘动量为正时买入，收盘低于50日均线退出。即使低于均线也可重新入场。1万、10万演示及趋势、周期、冲击的成交/拒单分别为52/0、52/0、37/0、95/0、105/0。两档演示最低权益约9610、96099，三组10万探针最低约57274。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "MomentumStrategy",
+      "sourceLines": [
+        15,
+        56
+      ],
+      "sourceSha256": "86c83d584eea9b1e4686bbcd48f501391c654a12b6de608b5248ea7c1311046b",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/momentum.py": "86c83d584eea9b1e4686bbcd48f501391c654a12b6de608b5248ea7c1311046b"
+      },
+      "fingerprint": "27314c341aebf3da381aee961e266291565ad33da0affffb87be4413acf672a0",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/momentum.py#L15-L56\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass WCClassic_MomentumStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    Momentum Strategy - Trend-following with momentum confirmation.\\n\\n    Uses positive momentum (rate of change) combined with a trend filter\\n    to identify sustained uptrends. Momentum measures the velocity of price\\n    changes; positive momentum indicates accelerating price movements.\\n\\n    Entry Logic (Buy):\\n    - Momentum indicator > 0 (positive rate of change over the period)\\n\\n    Exit Logic (Sell):\\n    - Close price falls below the long-term simple moving average (trend reversal)\\n\\n    Parameters:\\n    - sma_period (int): Period for trend confirmation SMA [default: 50]\\n    - momentum_period (int): Period for momentum calculation [default: 14]\\n\\n    Notes:\\n    - Momentum measures: (Close - Close n periods ago) / Close n periods ago\\n    - Positive momentum suggests strength; entry waits for uptrend context\\n    - SMA acts as trend filter to avoid trading in downtrends\\n    - Works well in persistent trends; whipsaws in choppy markets\\n    '\n    params = dict(sma_period=50, momentum_period=14)\n\n    def __init__(self):\n        self.sma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.sma_period)\n        self.momentum = bt.indicators.Momentum(self.data.close, period=self.params.momentum_period)\n        self.buy_signal = self.momentum > 0\n        self.close_signal = self.data.close < self.sma\n\n    def next(self):\n        if self.position.size == 0:\n            if self.buy_signal[0]:\n                self.buy()\n        elif self.close_signal[0]:\n            self.close()\n",
+      "fills": 52,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "sma_period": 50,
+        "momentum_period": 14
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "d38ab28bfca5fcb89229be446d6a59e80615875b5dfdd6ec5312782b4bf4d923",
+          "directions": "1f0401c33e26a3373eade29b67e1fab7b6f2f3bef86c9720719f4ebd5ac4d78c"
+        },
+        "cycle": {
+          "fills": 95,
+          "rejected": 0,
+          "sha256": "2305d3d6cde23bf41a846d756f0b9fde92d6c6e2e5b573f405d6e433eae862b0",
+          "directions": "af248d6f337a46f9eb9aa6001dfc46637d8b5fc868bdc3a1e23d3adc8aa9f54d"
+        },
+        "shock": {
+          "fills": 105,
+          "rejected": 0,
+          "sha256": "5db525a7c05c0a7af12c87b487a6edc580c2d377eabffa9940b90926f6684f2a",
+          "directions": "c4b3b9f9a196b33bece1bad554dab11619efce92381239374d24fdb73c8e3a31"
+        }
+      }
+    },
+    {
+      "id": "1069d730e7e75768",
+      "title": "WCClassic · 正动量随机低位",
+      "entry": "WCClassic_ROCStochStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/roc.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/roc.py",
+      "framework": "WCClassic",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第15–66行。12日ROC为正且随机指标慢K低于20买入，ROC为负且慢K高于80退出。两档演示仅买入未平仓，未完成交易闭环。1万、10万演示及趋势、周期、冲击的成交/拒单分别为1/0、1/0、0/0、0/0、4/0。两档演示最低权益约7038、70376，三组10万探针最低约80090。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "ROCStochStrategy",
+      "sourceLines": [
+        15,
+        66
+      ],
+      "sourceSha256": "868774b3714569af9d1c278be3994595a80c800b64d97ff1434adaafb59b4508",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/roc.py": "868774b3714569af9d1c278be3994595a80c800b64d97ff1434adaafb59b4508"
+      },
+      "fingerprint": "49416b2dae8a6d5225e6d1006b4c1e67a4565353aafcc7127f9319dfa276ce5d",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/roc.py#L15-L66\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass WCClassic_ROCStochStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    ROC + Stochastic Strategy - Momentum with mean reversion confirmation.\\n\\n    Combines positive momentum (ROC > 0) with oversold conditions (Stoch < 20)\\n    for entry, and negative momentum with overbought (Stoch > 80) for exit.\\n    Generates stronger signals by requiring both indicators to align.\\n\\n    Entry Logic (Buy):\\n    - Rate of Change > 0 (positive momentum) AND\\n    - Stochastic %K < 20 (oversold, ready to bounce)\\n\\n    Exit Logic (Sell):\\n    - Rate of Change < 0 (negative momentum) AND\\n    - Stochastic %K > 80 (overbought, vulnerable to pullback)\\n\\n    Parameters:\\n    - roc_period (int): Period for ROC calculation [default: 12]\\n    - stoch_period (int): Period for Stochastic calculation [default: 14]\\n    - stoch_smooth (int): Smoothing period for Stochastic %K [default: 3]\\n    - oversold (int): Stochastic level for oversold condition [default: 20]\\n    - overbought (int): Stochastic level for overbought condition [default: 80]\\n\\n    Notes:\\n    - ROC = (Close - Close n periods ago) / Close n periods ago\\n    - Stochastic values range 0-100; typical levels: <20 oversold, >80 overbought\\n    - Dual confirmation reduces false signals vs single indicator\\n    '\n    params = dict(roc_period=12, stoch_period=14, stoch_smooth=3, oversold=20, overbought=80)\n\n    def __init__(self):\n        self.roc = bt.indicators.RateOfChange(self.data.close, period=self.params.roc_period)\n        self.stoch = bt.indicators.Stochastic(self.data, period=self.params.stoch_period, period_dfast=self.params.stoch_smooth)\n\n    def next(self):\n        signal_buy = self.roc[0] > 0 and self.stoch.lines.percK[0] < self.params.oversold\n        signal_sell = self.roc[0] < 0 and self.stoch.lines.percK[0] > self.params.overbought\n        if self.position.size == 0:\n            if signal_buy:\n                self.buy()\n        if self.position.size > 0:\n            if signal_sell:\n                self.close()\n",
+      "fills": 1,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "roc_period": 12,
+        "stoch_period": 14,
+        "stoch_smooth": 3,
+        "oversold": 20,
+        "overbought": 80
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "12d5057c82391e72d9659cd22af80b7918cac9f1dd5a0a655b0a00d2966ba54d",
+          "directions": "8706184bf1231d2ff68e9ed7325eb4804a265b00614d65cfb584bb09a79e3f4a"
+        }
+      }
+    },
+    {
+      "id": "df51488d118deab3",
+      "title": "WCClassic · 动量过滤双均线交叉",
+      "entry": "WCClassic_ROCMAStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/roc.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/roc.py",
+      "framework": "WCClassic",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第69–120行。12日ROC为正且10日均线上穿30日线买入，ROC为负或均线下穿退出。按原代码要求交叉当天。1万、10万演示及趋势、周期、冲击的成交/拒单分别为16/0、16/0、9/0、39/0、29/0。两档演示最低权益约9769、97689，三组10万探针最低约69498。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "ROCMAStrategy",
+      "sourceLines": [
+        69,
+        120
+      ],
+      "sourceSha256": "868774b3714569af9d1c278be3994595a80c800b64d97ff1434adaafb59b4508",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/roc.py": "868774b3714569af9d1c278be3994595a80c800b64d97ff1434adaafb59b4508"
+      },
+      "fingerprint": "adb45ef17b02fb63e911cfbb23cbb1fe74e0e4967ff6a9c6e5eadd92e255c415",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/roc.py#L69-L120\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass WCClassic_ROCMAStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    ROC + Moving Average Strategy - Momentum with trend confirmation.\\n\\n    Requires positive momentum (ROC > 0) AND bullish moving average crossover\\n    (fast MA > slow MA) for entry. Exits on negative momentum OR bearish crossover.\\n    More selective than pure momentum, reduces whipsaws in choppy markets.\\n\\n    Entry Logic (Buy):\\n    - Rate of Change > 0 (positive momentum) AND\\n    - Fast MA > Slow MA (bullish trend crossover)\\n\\n    Exit Logic (Sell):\\n    - Rate of Change < 0 (momentum loss) OR\\n    - Fast MA < Slow MA (bearish trend crossover)\\n\\n    Parameters:\\n    - roc_period (int): Period for ROC calculation [default: 12]\\n    - fast_ma_period (int): Period for fast moving average [default: 10]\\n    - slow_ma_period (int): Period for slow moving average [default: 30]\\n\\n    Notes:\\n    - Combined indicators provide confirmation on both momentum and trend\\n    - Entry requires both conditions; exit on either condition\\n    - MA crossover acts as trend filter to avoid counter-trend trades\\n    '\n    params = dict(roc_period=12, fast_ma_period=10, slow_ma_period=30)\n\n    def __init__(self):\n        self.roc = bt.indicators.RateOfChange(self.data.close, period=self.params.roc_period)\n        self.fast_ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.fast_ma_period)\n        self.slow_ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.slow_ma_period)\n        self.crossover = bt.indicators.CrossOver(self.fast_ma, self.slow_ma)\n\n    def next(self):\n        buy_signal = self.roc[0] > 0 and self.crossover[0] > 0\n        close_signal = self.roc[0] < 0 or self.crossover[0] < 0\n        if self.position.size == 0:\n            if buy_signal:\n                self.buy()\n        if self.position.size > 0:\n            if close_signal:\n                self.close()\n",
+      "fills": 16,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "roc_period": 12,
+        "fast_ma_period": 10,
+        "slow_ma_period": 30
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "3aefaf87f551fe3ae1b04950a8107957cac60f12f7fb4fde46a08bc5152867f3",
+          "directions": "ef14b63148c8844a5ad29ce7ed04226a0f787089a139121bb300050811818fc9"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "e9947613b2c54aadf4a4c63de3251129eefea484dc303fa0a9bdb8b0b641a873",
+          "directions": "cd03f1f3fa83579f792796c95fd38d84a4c8dfbd35865a6babe537761f54d266"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "cbf560f855f025bc39736a67f2fc37944eb02f72d22242bfe27a9118af77ca84",
+          "directions": "2217d73aafab028f053af129c83598526183b370ee0d8fe7969fc60b81622b36"
+        }
+      }
+    },
+    {
+      "id": "157efcbbcb6dece5",
+      "title": "WCClassic · 量价收缩后创新高",
+      "entry": "WCClassic_VCPStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/vcp.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/vcp.py",
+      "framework": "WCClassic",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第7–95行。近五根有量价同步收缩、收盘百日新高、量能达标、量价乘积超200万且高于250日线并满足窄幅条件才买，低于60日线离场。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、4/0、0/0、0/0。两档演示最低权益约10000、100000，三组10万探针最低约85269。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "VCPStrategy",
+      "sourceLines": [
+        7,
+        95
+      ],
+      "sourceSha256": "66d92c3315dd1cb20773fb33b401846dcacbdf8d6c6b7dd99af9099dd571c570",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/vcp.py": "66d92c3315dd1cb20773fb33b401846dcacbdf8d6c6b7dd99af9099dd571c570",
+        "ai_trader/backtesting/strategies/indicators.py": "e3751a5958aa05cab145e6db8d883e47c3827de1d2df3480e5c8140443ff69b0"
+      },
+      "fingerprint": "bd713c6ebb57f2b18b2d34a60dbc1b67d7e93d93c26fb69dee52f82d7166150e",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/vcp.py#L7-L95\n# Indicator: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/indicators.py#L333-L387\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass VCPPattern(bt.Indicator):\n    lines = ('vcp',)\n\n    def __init__(self, period_short: int=10, period_long: int=60, period_long_discount: float=0.7, highest_close: int=100, mean_vol: int=20):\n        volume_short_avg = bt.indicators.MovingAverageSimple(self.data.volume, period=period_short)\n        volume_long_avg = bt.indicators.MovingAverageSimple(self.data.volume, period=period_long)\n        self.volume_reduce = volume_short_avg < volume_long_avg * period_long_discount\n        price_short_std = bt.indicators.StandardDeviation(self.data.close, period=period_short)\n        price_long_std = bt.indicators.StandardDeviation(self.data.close, period=period_long)\n        self.price_contract = price_short_std < price_long_std * period_long_discount\n        self.highest_close = bt.indicators.Highest(self.data.close, period=highest_close)\n        self.mean_vol = bt.indicators.MovingAverageSimple(self.data.volume, period=mean_vol)\n\n    def next(self):\n        volume_reduce_5d = [i for i in self.volume_reduce.get(size=5)]\n        price_contract_5d = [i for i in self.price_contract.get(size=5)]\n        cond_1 = any((v > 0.0 and p > 0.0 for v, p in zip(volume_reduce_5d, price_contract_5d)))\n        cond_2 = self.data.close[0] == self.highest_close[0]\n        cond_3 = self.data.volume[0] > self.mean_vol[0] * 0.8\n        self.lines.vcp[0] = 1 if cond_1 & cond_2 & cond_3 else -1\n\nclass WCClassic_VCPStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    The Volatility Contraction Pattern (VCP) strategy is a trading strategy popularized by the famous trader\\n    Mark Minervini. It is used to identify stocks that are poised for a significant breakout after a period of\\n    decreasing volatility and volume contraction. The idea is that stocks often go through periods of consolidation\\n    where price movements and trading volumes contract, creating a setup for a potential breakout when\\n    volatility returns.\\n    '\n    params = dict(period_short=10, period_long=60, period_long_discount=0.7, highest_close=100, mean_vol=20, sustain_period=5, min_volume_ratio=0.8, sma_long=250, sma_short=60, recent_price_period=20)\n\n    def __init__(self):\n        self.vcp = VCPPattern(self.data, period_short=self.params.period_short, period_long=self.params.period_long, period_long_discount=self.params.period_long_discount, highest_close=self.params.highest_close, mean_vol=self.params.mean_vol)\n        self.sma_long = bt.indicators.MovingAverageSimple(self.data.close, period=self.params.sma_long)\n        self.sma_short = bt.indicators.MovingAverageSimple(self.data.close, period=self.params.sma_short)\n        recent_close_min = bt.indicators.Lowest(self.data.close, period=self.params.recent_price_period)\n        recent_close_max = bt.indicators.Highest(self.data.close, period=self.params.recent_price_period)\n        self.narrow_channel = recent_close_min > recent_close_max * 0.7\n\n    def next(self):\n        cond_1 = self.vcp > 0\n        cond_2 = self.data.volume[0] * self.data.close[0] > 2000000\n        cond_3 = self.data.close[0] > self.sma_long[0]\n        cond_4 = self.narrow_channel > 0\n        buy_signal = cond_1 & cond_2 & cond_3 & cond_4\n        close_signal = self.data.close[0] < self.sma_short[0]\n        if self.position.size == 0:\n            if buy_signal:\n                self.buy()\n        elif close_signal:\n            self.close()\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period_short": 10,
+        "period_long": 60,
+        "period_long_discount": 0.7,
+        "highest_close": 100,
+        "mean_vol": 20,
+        "sustain_period": 5,
+        "min_volume_ratio": 0.8,
+        "sma_long": 250,
+        "sma_short": 60,
+        "recent_price_period": 20
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "503eb14d3262170d4404480abc8ec9f4810b9ac3171be6e1dcb0b89c4626b5f5",
+          "directions": "8a9e1e902eb79c6c0b9bf2a75ba5226f660d50201f43e6151b193326ba6036da"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "c7ccbe0b273b5ce9",
+      "title": "WCClassic · 波动调节平滑相对强弱",
+      "entry": "WCClassic_AlphaRSIProStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/alpharsi_pro.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/alpharsi_pro.py",
+      "framework": "WCClassic",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第7–108行。ATR相对均值调整超买超卖线，平滑RSI上穿下界且趋势均线上行买入，下穿上界且趋势非上行退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、0/0、3/0、1/0。两档演示最低权益约10000、100000，三组10万探针最低约80123。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "AlphaRSIProStrategy",
+      "sourceLines": [
+        7,
+        108
+      ],
+      "sourceSha256": "23c1a09ec6fd535aa0f2fc532764ff1ea1f1a207b4ab9e49a3655409011598e5",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/alpharsi_pro.py": "23c1a09ec6fd535aa0f2fc532764ff1ea1f1a207b4ab9e49a3655409011598e5",
+        "ai_trader/backtesting/strategies/indicators.py": "e3751a5958aa05cab145e6db8d883e47c3827de1d2df3480e5c8140443ff69b0"
+      },
+      "fingerprint": "e6aee1ee44f9a5d6a619bd3947cbd8a75598da3193f89745a450433d1c81c444",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/alpharsi_pro.py#L7-L108\n# Indicator: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/indicators.py#L390-L485\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass AlphaRSIPro(bt.Indicator):\n    lines = ('rsi_smooth', 'ob_level', 'os_level', 'trend_bias', 'volatility_ratio')\n    params = (('rsi_period', 14), ('smoothing_period', 5), ('smoothing_type', 'SMA'), ('atr_period', 14), ('atr_ma_period', 50), ('trend_sma_period', 50), ('sensitivity', 20), ('ob_base', 70), ('os_base', 30), ('ob_min', 65), ('ob_max', 85), ('os_min', 15), ('os_max', 35))\n\n    def __init__(self):\n        self.rsi = bt.indicators.RSI(period=self.p.rsi_period)\n        if self.p.smoothing_type == 'WMA':\n            self.lines.rsi_smooth = bt.indicators.WeightedMovingAverage(self.rsi, period=self.p.smoothing_period)\n        else:\n            self.lines.rsi_smooth = bt.indicators.MovingAverageSimple(self.rsi, period=self.p.smoothing_period)\n        self.atr = bt.indicators.ATR(period=self.p.atr_period)\n        self.atr_ma = bt.indicators.MovingAverageSimple(self.atr, period=self.p.atr_ma_period)\n        self.trend_sma = bt.indicators.MovingAverageSimple(self.data.close, period=self.p.trend_sma_period)\n        self.addminperiod(max(self.p.rsi_period + self.p.smoothing_period, self.p.atr_ma_period, self.p.trend_sma_period))\n\n    def next(self):\n        try:\n            if self.atr_ma[0] > 0:\n                vr = self.atr[0] / self.atr_ma[0]\n            else:\n                vr = 1.0\n            self.lines.volatility_ratio[0] = vr\n            adjustment = (vr - 1) * self.p.sensitivity\n            ob_adaptive = self.p.ob_base + adjustment\n            self.lines.ob_level[0] = max(self.p.ob_min, min(self.p.ob_max, ob_adaptive))\n            os_adaptive = self.p.os_base - adjustment\n            self.lines.os_level[0] = max(self.p.os_min, min(self.p.os_max, os_adaptive))\n            if self.trend_sma[0] > self.trend_sma[-1]:\n                self.lines.trend_bias[0] = 1\n            else:\n                self.lines.trend_bias[0] = -1\n        except Exception as e:\n            self.lines.volatility_ratio[0] = 1.0\n            self.lines.ob_level[0] = self.p.ob_base\n            self.lines.os_level[0] = self.p.os_base\n            self.lines.trend_bias[0] = 0\n\nclass WCClassic_AlphaRSIProStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    AlphaRSI Pro Strategy - Uses adaptive volatility levels and trend confirmation.\\n\\n    Entry Logic (Buy):\\n    - Smoothed RSI crosses above adaptive oversold level (from below)\\n    - AND trend bias is positive (uptrend confirmed by SMA slope)\\n\\n    Exit Logic (Sell):\\n    - Smoothed RSI crosses below adaptive overbought level (from above)\\n    - AND trend bias is negative (downtrend confirmed by SMA slope)\\n\\n    This strategy only takes positions aligned with the underlying trend,\\n    significantly reducing false signals in choppy markets.\\n\\n    Parameters:\\n    - rsi_period (int): RSI calculation period [default: 14]\\n    - smoothing_period (int): Period for smoothing RSI [default: 5]\\n    - smoothing_type (str): Type of smoothing (SMA/EMA) [default: \"SMA\"]\\n    - atr_period (int): ATR period for volatility measurement [default: 14]\\n    - atr_ma_period (int): Moving average period for ATR smoothing [default: 50]\\n    - trend_sma_period (int): SMA period for trend bias calculation [default: 50]\\n    - sensitivity (int): Sensitivity of level adaptation to volatility [default: 20]\\n    - ob_base (int): Base overbought level [default: 70]\\n    - os_base (int): Base oversold level [default: 30]\\n    - ob_min (int): Minimum overbought level in low volatility [default: 65]\\n    - ob_max (int): Maximum overbought level in high volatility [default: 85]\\n    - os_min (int): Minimum oversold level in low volatility [default: 15]\\n    - os_max (int): Maximum oversold level in high volatility [default: 35]\\n\\n    Notes:\\n    - Adaptive levels adjust to volatility; wider in trending markets, tighter in choppy ones\\n    - Trend bias filter prevents counter-trend trades; significantly reduces drawdowns\\n    - RSI smoothing reduces noise while preserving crossover timing\\n    '\n    params = dict(rsi_period=14, smoothing_period=5, smoothing_type='SMA', atr_period=14, atr_ma_period=50, trend_sma_period=50, sensitivity=20, ob_base=70, os_base=30, ob_min=65, ob_max=85, os_min=15, os_max=35)\n\n    def __init__(self):\n        super().__init__()\n        self.indicator = AlphaRSIPro(self.data, rsi_period=self.p.rsi_period, smoothing_period=self.p.smoothing_period, smoothing_type=self.p.smoothing_type, atr_period=self.p.atr_period, atr_ma_period=self.p.atr_ma_period, trend_sma_period=self.p.trend_sma_period, sensitivity=self.p.sensitivity, ob_base=self.p.ob_base, os_base=self.p.os_base, ob_min=self.p.ob_min, ob_max=self.p.ob_max, os_min=self.p.os_min, os_max=self.p.os_max)\n\n    def next(self):\n        rsi_smooth = self.indicator.rsi_smooth[0]\n        os_level = self.indicator.os_level[0]\n        ob_level = self.indicator.ob_level[0]\n        trend_bias = self.indicator.trend_bias[0]\n        rsi_cross_up = rsi_smooth > os_level and self.indicator.rsi_smooth[-1] <= self.indicator.os_level[-1]\n        rsi_cross_down = rsi_smooth < ob_level and self.indicator.rsi_smooth[-1] >= self.indicator.ob_level[-1]\n        buy_signal = rsi_cross_up and trend_bias > 0\n        sell_signal = rsi_cross_down and trend_bias < 0\n        if self.position.size == 0:\n            if buy_signal:\n                self.buy()\n        elif sell_signal:\n            self.close()\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rsi_period": 14,
+        "smoothing_period": 5,
+        "smoothing_type": "SMA",
+        "atr_period": 14,
+        "atr_ma_period": 50,
+        "trend_sma_period": 50,
+        "sensitivity": 20,
+        "ob_base": 70,
+        "os_base": 30,
+        "ob_min": 65,
+        "ob_max": 85,
+        "os_min": 15,
+        "os_max": 35
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "fcb36f838014133adea93f980bcf8f8e4da5be3e7c4caf418dda28d225d252f4",
+          "directions": "ae490f6561372950c56e6c099a89b4d0950998d80285e27d56f5568796978246"
+        },
+        "shock": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "74e8ad1ed088a893d8dd6e98e3018a8d7ee4795fcc3292cf13bad48de2022ea3",
+          "directions": "b043d811ab3c467c1997d5fb9da62d816ec23ad5127901164274f42abee44c3f"
+        }
+      }
+    }
+  ]
+}
