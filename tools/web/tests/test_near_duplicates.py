@@ -10,7 +10,12 @@ class NearDuplicateTests(unittest.TestCase):
     def test_same_content_even_after_revision_change(self):
         self.assertEqual(
             {d["sourceClass"] for d in DECISIONS if "sourceClass" in d},
-            {"VWAPReversion", "WedgePattern"},
+            {
+                "VWAPReversion",
+                "WedgePattern",
+                "SupertrendCooldownStrategy",
+                "KeltnerBreakoutStrategy",
+            },
         )
         for d in DECISIONS:
             field = "sourceFunction" if "sourceFunction" in d else "sourceClass"

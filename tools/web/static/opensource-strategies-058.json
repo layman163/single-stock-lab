@@ -1,0 +1,482 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "8596e3f78df42e75",
+      "title": "TrendLab · 双边真幅通道",
+      "entry": "TrendLab_STARCBreakout",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第624–721行。20日简单均线加减两倍15日简单真幅，越上轨买，跌破下轨退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为12/0、12/0、9/0、37/0、19/0。两档演示最低权益约9997、99997，三组10万探针最低约99950。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "STARCBreakoutStrategy",
+      "sourceLines": [
+        624,
+        721
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "3c6ae4bdc435ec75fd9e228cced5c97b624f1b99f88b6e33dae739a7431ff11d",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L624-L721\n# Modified for StockLab: incremental daily Python port of STARCBreakoutStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        tr=h-l if not i else max(h-l,abs(h-C[-2]),abs(l-C[-2]))\n        s.vols.append(tr)\n        s.flow+=c\n        s.valid+=tr\n        if i>=15:s.valid-=s.vols[-16]\n        if i<20:return False,False\n        s.flow-=C[-21]\n        mid=s.flow/20\n        width=2*(s.valid/15)\n        return c>mid+width,c<mid-width\n\nclass TrendLab_STARCBreakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 12,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "6f262aef4bac3d7640afb40ef545075352a0af5c7e11888b719e18923c813258",
+          "directions": "2cbbd3487e683797f6fd46b02520e18ae4df7308eca84197bec941a54155480d"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "80254d51c96ffc1f7d8ea80a6de8d3b980358b28ae9630c5513c09b3ae001d1c",
+          "directions": "51c66a064e4bb669e06011f5a71881679615c1dab12b4a3a0733a39c87bd16ef"
+        },
+        "shock": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "69446222153b0b1d05771dbca81372dbd2ecc6094d98f32c32cabee7094e1272",
+          "directions": "f1fd35433a80c1ebb0066c58192eb6290e31137eed41e8cc396bc12845c577d0"
+        }
+      }
+    },
+    {
+      "id": "253b653f81a52a0d",
+      "title": "TrendLab · 前日振幅与五日高点",
+      "entry": "TrendLab_LarryWilliams",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第2093–2211行。收盘高于当日开盘加昨日半幅买，收盘低于含当日的五日最高价减两倍14日简单真幅退出。无盘中止损。1万、10万演示及趋势、周期、冲击的成交/拒单分别为128/0、128/0、57/0、47/0、73/0。两档演示最低权益约10000、100000，三组10万探针最低约99948。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "LarryWilliamsStrategy",
+      "sourceLines": [
+        2093,
+        2211
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "817b591388bbe10f1d47863b3e455778eb6df19e6e5f46758772a6fb4329b226",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L2093-L2211\n# Modified for StockLab: incremental daily Python port of LarryWilliamsStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        tr=h-l if not i else max(h-l,abs(h-C[-2]),abs(l-C[-2]))\n        s.vols.append(tr)\n        s.flow+=tr\n        if i<14:return False,False\n        s.flow-=s.vols[-15]\n        return c>o+0.5*(H[-2]-L[-2]),c<max(H[-5:])-2*(s.flow/14)\n\nclass TrendLab_LarryWilliams(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 128,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 57,
+          "rejected": 0,
+          "sha256": "3e777b6bfa87b54b084ca0d7599ff79f7a7ba50ce735fa8fd312d9efbbc0d9a0",
+          "directions": "1b38666430306f10112b22a288a6d3f29cb7894513fdeca2df02073807722acd"
+        },
+        "cycle": {
+          "fills": 47,
+          "rejected": 0,
+          "sha256": "ea1e1f0ebc7fbb4252449446a51b314a6fdfaebf30f24c52b46be091d97d1e24",
+          "directions": "0430e99c0f4a4c2674339d6f027833684cd77cd5c3b9c852ae8f9ca9976b921f"
+        },
+        "shock": {
+          "fills": 73,
+          "rejected": 0,
+          "sha256": "b37c1823356cfc0dcd590378a84145d4e110d8772d988ca717c464dc57cb0372",
+          "directions": "e07391ef6b4f312d5f07cac09f087d7d886a03ba011c2a3e4d80486d0942ec43"
+        }
+      }
+    },
+    {
+      "id": "95770c010643a7be",
+      "title": "TrendLab · 平均蜡烛阴转阳",
+      "entry": "TrendLab_HeikinAshiRegime",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第2221–2308行。前一平均蜡烛严格阴线且本日严格阳线才入场，阴线离场，十字不触发。1万、10万演示及趋势、周期、冲击的成交/拒单分别为148/0、148/0、143/0、86/0、172/0。两档演示最低权益约10000、100000，三组10万探针最低约99972。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "HeikinAshiRegimeStrategy",
+      "sourceLines": [
+        2221,
+        2308
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "75753b3239de6cf0cb25136c6db383c30fe33e9e68fb7adb766b326b0ea11611",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L2221-L2308\n# Modified for StockLab: incremental daily Python port of HeikinAshiRegimeStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        x=(o+c)/2 if not i else (s.top+s.bottom)/2\n        y=(o+h+l+c)/4\n        prior=s.bottom<s.top\n        s.top=x\n        s.bottom=y\n        return prior and y>x,y<x\n\nclass TrendLab_HeikinAshiRegime(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 148,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 143,
+          "rejected": 0,
+          "sha256": "8ca749b51ad6656b6cf9783d062f4918eb8431af90869228fd28913a2da5951d",
+          "directions": "18cbe8e7b36a21dec9ca4a1cb529786496314738f8d7efc4453b74364309c6f9"
+        },
+        "cycle": {
+          "fills": 86,
+          "rejected": 0,
+          "sha256": "578831c61a1260f997440cab156c1b3467612d1a90df43edf4dd8add11fe0c37",
+          "directions": "fd6bafad8bc939b9013b526c64cd53ad431a6ee619c1d30787eb0bc17616971d"
+        },
+        "shock": {
+          "fills": 172,
+          "rejected": 0,
+          "sha256": "60cc49c3b5f05a94c2504b8bb79b3e958a742c6bd9327a765ba6afa6e719421d",
+          "directions": "a635b259f13c0333dd6ac9e4abd957a042be6c660624151bc728f7e50f4cc188"
+        }
+      }
+    },
+    {
+      "id": "d987febc62c2cfe7",
+      "title": "TrendLab · 当日云层与转换线上穿",
+      "entry": "TrendLab_Ichimoku",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第4466–4603行。用未平移的当日云层，转换线上穿基准线且在云上才买，收盘低于云底或交叉转弱退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为2/0、2/0、3/0、35/0、17/0。两档演示最低权益约9994、99994，三组10万探针最低约99930。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "IchimokuStrategy",
+      "sourceLines": [
+        4466,
+        4603
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "edf82b3aca137658c35edd537f943bad199f7e8711c1905e08571f8096328540",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L4466-L4603\n# Modified for StockLab: incremental daily Python port of IchimokuStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<77:return False,False\n        a=(max(H[-9:])+min(L[-9:]))/2\n        b=(max(H[-26:])+min(L[-26:]))/2\n        x=(a+b)/2\n        y=(max(H[-52:])+min(L[-52:]))/2\n        prior=s.active\n        s.active=a>b\n        return i>=78 and c>max(x,y) and a>b and not prior,c<min(x,y) or (prior and a<=b)\n\nclass TrendLab_Ichimoku(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 2,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "91bee444dcc8ce1dfe93ea937b9988fbab73fa74db54151398ec10908cc8611b",
+          "directions": "09b632bbefc0dd55e0b4f404d8f6d7eda08913962a4d9bd7b4627d8a983ca8bb"
+        },
+        "cycle": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "8376ea734e9cf0d9a5a25a77072e9cb5adf1594aecc1761a64d7061193a56e95",
+          "directions": "c163b65365d002733d12a44469ab8019aee79ddfc50005723edc6c858816906e"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "1d5fb08bbbcc9c624addebb439b37bcfeeeca8467a3c0b2a374957b132245e73",
+          "directions": "3c18e802f3f20ee2dfa6e967c821506e165d305fa4ae97e47dca79ec9a5a0099"
+        }
+      }
+    },
+    {
+      "id": "84730fe0bef4c7c2",
+      "title": "TrendLab · 方向强度失效退出",
+      "entry": "TrendLab_DmiAdx",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第1258–1371行。14日方向正值占优且ADX高于25买入，正值不再占优或ADX低于25退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为36/0、36/0、23/0、43/0、35/0。两档演示最低权益约9998、99998，三组10万探针最低约99964。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "DmiAdxStrategy",
+      "sourceLines": [
+        1258,
+        1371
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "3252700c4f749f93c32e6b3070c9bd61eb00b39969b65e859e144e7255c78c55",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L1258-L1371\n# Modified for StockLab: incremental daily Python port of DmiAdxStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        tr=h-l if not i else max(h-l,abs(h-C[-2]),abs(l-C[-2]))\n        s.vols.append(tr)\n        u=h-H[-2] if i else 0\n        d=L[-2]-l if i else 0\n        p=u if u>max(d,0) else 0\n        m=d if d>max(u,0) else 0\n        if i<=13:\n            s.up+=p\n            s.down+=m\n            s.flow+=tr\n            if i<13:return False,False\n            s.up/=14\n            s.down/=14\n            s.flow/=14\n        else:\n            s.up=s.up*(1-1/14)+p*(1/14)\n            s.down=s.down*(1-1/14)+m*(1/14)\n            s.flow=s.flow*(1-1/14)+tr*(1/14)\n        a=100*s.up/s.flow if s.flow else 0\n        b=100*s.down/s.flow if s.flow else 0\n        dx=100*abs(a-b)/(a+b) if a+b else 0\n        s.valid=s.valid+dx if i<=26 else s.valid*(1-1/14)+dx*(1/14)\n        if i==26:s.valid/=14\n        return i>=28 and a>b and s.valid>25,a<=b or s.valid<25\n\nclass TrendLab_DmiAdx(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 36,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "6d2f1ef51cc640605030746ef3a7c673c1a2a41b1cdff38e998c51833bcf8918",
+          "directions": "f5ca35f478e3dc72afa917317665ecaa55787b32a0131c8af8d20397584fda5c"
+        },
+        "cycle": {
+          "fills": 43,
+          "rejected": 0,
+          "sha256": "5c1772cb8a1d82e052f4b552a3b94137d5b5cc76f8a5fc2917f0bd4255a97727",
+          "directions": "a8456216131b34a8ae079260699950155c802667756391ec8c66fd23113c5975"
+        },
+        "shock": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "20ebd2735437e86af0d99fd236f42efb5e9924ec55001cfbca6b74cc06ab5a10",
+          "directions": "7a7be86a1e03b7d676ff7f1cb21800ee379051c56b844f5f3c9dcba5b73bfee9"
+        }
+      }
+    },
+    {
+      "id": "964b170bef849569",
+      "title": "TrendLab · 趋势强度过滤快慢线",
+      "entry": "TrendLab_MACDAdx",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第4125–4272行。12与26日指数均线差上穿9日信号且ADX高于25买入，反向交叉退出，不因强度单独转弱卖出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为90/0、90/0、41/0、33/0、29/0。两档演示最低权益约9953、99953，三组10万探针最低约99992。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "MACDAdxStrategy",
+      "sourceLines": [
+        4125,
+        4272
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "3ffca39ce73646cf693104d4490758b5175225294b8298d3ed1f29478ec360d7",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L4125-L4272\n# Modified for StockLab: incremental daily Python port of MACDAdxStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i==11:s.fast=sum(C)/12\n        if i>11:s.fast=c*(2/13)+s.fast*(1-2/13)\n        tr=h-l if not i else max(h-l,abs(h-C[-2]),abs(l-C[-2]))\n        s.vols.append(tr)\n        u=h-H[-2] if i else 0\n        d=L[-2]-l if i else 0\n        p=u if u>max(d,0) else 0\n        m=d if d>max(u,0) else 0\n        if i<=13:\n            s.up+=p\n            s.down+=m\n            s.flow+=tr\n            if i<13:return False,False\n            s.up/=14\n            s.down/=14\n            s.flow/=14\n        else:\n            s.up=s.up*(1-1/14)+p*(1/14)\n            s.down=s.down*(1-1/14)+m*(1/14)\n            s.flow=s.flow*(1-1/14)+tr*(1/14)\n        a=100*s.up/s.flow if s.flow else 0\n        b=100*s.down/s.flow if s.flow else 0\n        dx=100*abs(a-b)/(a+b) if a+b else 0\n        s.valid=s.valid+dx if i<=26 else s.valid*(1-1/14)+dx*(1/14)\n        if i==26:s.valid/=14\n        if i<25:return False,False\n        s.top=sum(C)/26 if i==25 else c*(2/27)+s.top*(1-2/27)\n        diff=s.fast-s.top\n        s.slow.append(diff)\n        if i<33:return False,False\n        s.bottom=sum(s.slow)/9 if i==33 else diff*0.2+s.bottom*0.8\n        prior=s.active\n        s.active=diff>s.bottom\n        return i>=35 and s.active and not prior and s.valid>25,prior and not s.active\n\nclass TrendLab_MACDAdx(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 90,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 41,
+          "rejected": 0,
+          "sha256": "ec101cd3bc300f0c50537e68fdfb136676cc646eef4a7256ab51c243e4f84c81",
+          "directions": "caeeab24b68bd17020a4a84c4fa3e18febbca1889249316ab6b1661a0aa0b7f5"
+        },
+        "cycle": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "5874c40acbce1c43deab3fdaca00659c1021cd9efad94c55a7d9e04e4f6c4ebd",
+          "directions": "65e0c29010daa6d99d467a28a7d1f37d8779d9837e2283b4e4efb0639c6dce2f"
+        },
+        "shock": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "2e5c92e11f780b509f844236ae845ea71775bc35d9776e4c7665ac55d6e9f8b4",
+          "directions": "55124acb216f106aeec94773ca8028f445605bde382c23d0ab4044deee381177"
+        }
+      }
+    },
+    {
+      "id": "b97f5974a72ce6e3",
+      "title": "TrendLab · 强弱恢复与随机线状态",
+      "entry": "TrendLab_OscillatorConfluence",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第4285–4445行。RSI上穿30且平滑K高于D买，RSI下穿70或K由严格高于变为严格低于D卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为50/0、50/0、28/0、38/0、28/0。两档演示最低权益约9988、99988，三组10万探针最低约99971。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "OscillatorConfluenceStrategy",
+      "sourceLines": [
+        4285,
+        4445
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "af732b230072b07c1ec8c67d9383b79ad511a80cdd1fae739fa832b01c826132",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L4285-L4445\n# Modified for StockLab: incremental daily Python port of OscillatorConfluenceStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<13:return False,False\n        lo=min(L[-14:])\n        span=max(H[-14:])-lo\n        s.vols.append((c-lo)/span*100 if span else 50)\n        s.flow+=s.vols[-1]\n        if i>=16:s.flow-=s.vols[-4]\n        if i>=15:\n            s.slow.append(s.flow/3)\n            s.valid+=s.slow[-1]\n            if i>=18:s.valid-=s.slow[-4]\n        if i<14:return False,False\n        if i==14:\n            ds=[C[j]-C[j-1] for j in range(1,15)]\n            s.g=sum(max(x,0) for x in ds)/14\n            s.loss=sum(max(-x,0) for x in ds)/14\n        else:\n            s.g=s.g*(1-1/14)+max(c-C[-2],0)*(1/14)\n            s.loss=s.loss*(1-1/14)+max(C[-2]-c,0)*(1/14)\n        old=s.prev\n        s.prev=100 if not s.loss else 100-100/(1+s.g/s.loss)\n        if i<17:return False,False\n        prior=s.active\n        s.active=s.slow[-1]>s.valid/3\n        return i>=20 and old<=30<s.prev and s.active,(old>=70>s.prev) or (prior and s.slow[-1]<s.valid/3)\n\nclass TrendLab_OscillatorConfluence(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 50,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "c0c75e3a7cbfc222793af42b6675742e0adc2830c279ccbe2838867caf2e3f3f",
+          "directions": "b8650898c681bc18f44ca4384799e62a824a15ba0b5aebd8c856e3dccc9ef188"
+        },
+        "cycle": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "e7e04e835548b557183eb31e5d27ce073f29a0d9248bea0f8af46cadebed88a2",
+          "directions": "c21ab28a8e2e9f2f19fb9f439b515ac7a6506f1ce94f62cb4267b78d53176504"
+        },
+        "shock": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "ebc80b37e1ce312face2a7446888d6b876a9c9f388d354dde7ddf54574df768c",
+          "directions": "383cdd9cd13228ca4eece8e11f5843d6da3f26feace451015f8e3245bd006b5e"
+        }
+      }
+    },
+    {
+      "id": "4dee1807845f2050",
+      "title": "TrendLab · 双阶段箱体",
+      "entry": "TrendLab_DarvasBox",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第1983–2083行。三次低于候选顶确认上边，按原版累计低点抬升确认底边。收盘突破已完成箱顶买，低于当前或前一箱底退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为26/0、26/0、2/0、0/0、0/0。两档演示最低权益约9964、99964，三组10万探针最低约100000。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "DarvasBoxStrategy",
+      "sourceLines": [
+        1983,
+        2083
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "4bb6a23761034ed00f3ad8def213ddfb529bd5b96c0ead3d59b6d779929bb6e8",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L1983-L2083\n# Modified for StockLab: incremental daily Python port of DarvasBoxStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        prior=s.top if s.active else float('nan')\n        low=s.bottom if s.up>=3 else float('nan')\n        if not i or (s.active and h>s.top) or (s.up<3 and h>=s.top):\n            s.active=False\n            s.top=h\n            s.bottom=l\n            s.up=s.down=0\n        elif not s.active:\n            if s.up<3:\n                s.up+=1\n                s.bottom=min(l,s.bottom)\n            elif l>L[-2]:\n                s.down+=1\n                s.active=s.down>=3\n            elif l<s.bottom:\n                s.down=0\n                s.bottom=l\n        return i>=8 and (c>prior or (s.active and c>s.top)),c<low or (s.up>=3 and c<s.bottom)\n\nclass TrendLab_DarvasBox(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 26,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "2a4229865462d1b780df3c41f8d2e4d02ed7ce7f7470c803688e8dc750dadc4f",
+          "directions": "c59a4cc1654e303b809e1bfc36b5c9ac48b7cb61db406c382ea8d6bee168de49"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "0a9171da5e98631a",
+      "title": "TrendLab · 下轨与双重离场",
+      "entry": "TrendLab_RSIBollinger",
+      "path": "crates/trendlab-core/src/strategy.rs",
+      "sourceUrl": "https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs",
+      "framework": "TrendLab",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较，不代表可投资业绩。来源筛查时1星。保留原固定1股只做多、收盘判定、次开市价、零滑点、不加仓。原默认零佣金，平台单边0.05%。原版允许现金透支，平台资金不足会拒单。固定1股对总权益影响通常很小。源文件第3975–4111行。14日RSI低于30且收盘不高于20日两倍标准差下轨买，高于中线或RSI高于50退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为11/0、11/0、8/0、26/0、20/0。两档演示最低权益约9932、99932，三组10万探针最低约99879。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "TrendLab Contributors",
+      "sourceClass": "RSIBollingerStrategy",
+      "sourceLines": [
+        3975,
+        4111
+      ],
+      "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+      "sourceFiles": {
+        "LICENSE": "b8ba265b508bf3abee7b0c0d6178ab9fee57a52ec42aff325c19d88d7453228a",
+        "crates/trendlab-core/src/indicators.rs": "c45f41984a755ae050e44ba13facb42a14f8848a0abd5190fa9d7073715f4a72",
+        "crates/trendlab-core/src/strategy.rs": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+        "crates/trendlab-core/src/backtest.rs": "3260e21fc9a9fd22c59e9c3454856bcf9683afacd1848d1bbe44ac9a6304e148",
+        "crates/trendlab-core/src/bar.rs": "817c869dd0124e69195a29122c2812488c29b46c04b18796d08a85862b4a2d48"
+      },
+      "fingerprint": "12eb842fab4693455d8bd1df4ae02cd2760d9ab89204a297a257484e1dc32b55",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/trustdan/TrendLab/blob/3d94953885d97c1f568dffda38e32fe8aecac078/crates/trendlab-core/src/strategy.rs#L3975-L4111\n# Modified for StockLab: incremental daily Python port of RSIBollingerStrategy::standard()\n# MIT License\n\n# Copyright (c) 2024 TrendLab Contributors\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        if i<14:return False,False\n        if i==14:\n            ds=[C[j]-C[j-1] for j in range(1,15)]\n            s.g=sum(max(x,0) for x in ds)/14\n            s.loss=sum(max(-x,0) for x in ds)/14\n        else:\n            s.g=s.g*(1-1/14)+max(c-C[-2],0)*(1/14)\n            s.loss=s.loss*(1-1/14)+max(C[-2]-c,0)*(1/14)\n        old=s.prev\n        s.prev=100 if not s.loss else 100-100/(1+s.g/s.loss)\n        if i==14:s.flow=sum(C[:-1])\n        s.flow+=c\n        if i<20:return False,False\n        s.flow-=C[-21]\n        mid=s.flow/20\n        width=2*(sum((x-mid)**2 for x in C[-20:])/20)**0.5\n        return s.prev<30 and c<=mid-width,c>mid or s.prev>50\n\nclass TrendLab_RSIBollinger(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n    def next(self):\n        buy,sell=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],self.data.close[0],self.data.volume[0])\n        if not self.position and buy:self.buy(size=1)\n        elif self.position and sell:self.sell(size=1)\n",
+      "fills": 11,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "7ee1defa65d2f0b8c2b8ef4e0bf471c7ee7a73da5c9a8a1ea603c873f1b34fca",
+          "directions": "c613225fb79bd49270cef6c17d0c8cc823962c71b45cc19fd2e33a5ef9532279"
+        },
+        "cycle": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "c908226fb158f9e461a16b25a71c709e64c11f35af15d00f8e94a6036006df68",
+          "directions": "203d280b7202b33e85e262a4f3611fef94bd42bbfcfd8e3fdda5a0e5f0f4e167"
+        },
+        "shock": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "fb5487619e9a0a4151684b8c185a5562e03edf838abfb75a110db1219ceae028",
+          "directions": "7063bc6f633c1a0845f4b8adc6869a7d1e3f828227f4b3e3908d281a9703d3b4"
+        }
+      }
+    }
+  ]
+}

@@ -96,5 +96,31 @@
     "comparison": "Ozsoy_stochastic",
     "reason": "收盘在滚动高低范围内的相对位置，窗口缩为一根、退出阈值变化，锁存出入场结构相同",
     "evidence": "docs/oss-round47.md"
+  },
+  {
+    "repository": "https://github.com/trustdan/TrendLab",
+    "commit": "3d94953885d97c1f568dffda38e32fe8aecac078",
+    "path": "crates/trendlab-core/src/strategy.rs",
+    "sourceClass": "SupertrendCooldownStrategy",
+    "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+    "entries": [
+      "TrendLab_SupertrendCooldown"
+    ],
+    "comparison": "TrendLab SupertrendStrategy",
+    "reason": "退出后没有更新冷却计数，五根冷却的反转探针与基础规则同样连续买卖买。",
+    "evidence": "docs/oss-round49.md"
+  },
+  {
+    "repository": "https://github.com/trustdan/TrendLab",
+    "commit": "3d94953885d97c1f568dffda38e32fe8aecac078",
+    "path": "crates/trendlab-core/src/strategy.rs",
+    "sourceClass": "KeltnerBreakoutStrategy",
+    "sourceSha256": "721eb82edef5d8ac20253e304e4b7691927e8624b9713047807df07b7672b722",
+    "entries": [
+      "TrendLab_KeltnerBreakout"
+    ],
+    "comparison": "Saraid_KeltnerChannel",
+    "reason": "同为收盘高于EMA加两倍平均真幅入场，低于EMA退出。下轨退出被中线条件包含。",
+    "evidence": "docs/oss-round49.md"
   }
 ]

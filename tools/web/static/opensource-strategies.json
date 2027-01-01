@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 857,
-    "validated": 705,
+    "total": 866,
+    "validated": 714,
     "noTrades": 100,
     "excluded": 52
   },
@@ -4080,6 +4080,12 @@
       "commit": "80d315fc01ca02a4f172b798c7bdde851f5c129a",
       "license": "MIT",
       "scope": "Adib Hossain · index study FMA and TRB position functions only"
+    },
+    {
+      "repository": "https://github.com/trustdan/TrendLab",
+      "commit": "3d94953885d97c1f568dffda38e32fe8aecac078",
+      "license": "MIT",
+      "scope": "TrendLab Contributors · Rust fixed-share next-open strategies"
     }
   ],
   "chunks": [
@@ -4310,6 +4316,10 @@
     {
       "file": "opensource-strategies-057.json",
       "sha256": "489e6b570b1452e5ed9d628ffb643b324072ed7dd4737d98a49a6a51b1c055a9"
+    },
+    {
+      "file": "opensource-strategies-058.json",
+      "sha256": "43aac71cd9080605c5c6a3144e3e585fa8ecd45dab972988ed36598dfc648ee2"
     }
   ]
 }
