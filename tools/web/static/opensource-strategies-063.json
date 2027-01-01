@@ -1,0 +1,794 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "3468a45552b9b37b",
+      "title": "Duckling · 价格偏离与再平衡",
+      "entry": "Duckling_AlphaArbitrageStrategy",
+      "path": "strategies/alpha_arbitrage_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/alpha_arbitrage_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第28–306行。按现金90%除收盘价向下取百股，不足一手跳过。均线偏离及动量评分配合趋势、RSI与再平衡计数入场，评分回落、止盈止损或跌离均线平仓。只做多，无套利对冲或基本面输入。1万、10万演示及趋势、周期、冲击的成交/拒单分别为20/0、20/0、16/0、34/0、21/0。两档演示最低权益约9823、96816，三组10万探针最低约56318。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "AlphaArbitrageStrategy",
+      "sourceLines": [
+        28,
+        306
+      ],
+      "sourceSha256": "d07c6998c016d5ab898fc4a7fbd17824c8f298b605c5b6f23355d67e91224aa6",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/alpha_arbitrage_strategy.py": "d07c6998c016d5ab898fc4a7fbd17824c8f298b605c5b6f23355d67e91224aa6"
+      },
+      "fingerprint": "c984b32e7227a7cad0e15cabdbf03452be8e00af8014dd7d819c1b9c44028313",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/alpha_arbitrage_strategy.py#L28-L306\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_AlphaArbitrageStrategy(StrategyMixin, bt.Strategy):\n    params = (('rebalance_days', 20), ('top_n_stocks', 5), ('quality_weight', 0.4), ('value_weight', 0.3), ('momentum_weight', 0.3), ('stop_loss', 0.08), ('take_profit', 0.15))\n\n    def __init__(self):\n        super().__init__()\n        self.name = 'Alpha套利策略'\n        self.description = '做多高Alpha股票，对冲市场风险，获取绝对收益'\n        self.quality_score = self._calculate_quality_factor()\n        self.value_score = self._calculate_value_factor()\n        self.momentum_score = self._calculate_momentum_factor()\n        self.sma20 = bt.indicators.SMA(self.data.close, period=20)\n        self.sma60 = bt.indicators.SMA(self.data.close, period=60)\n        self.rsi = bt.indicators.RSI(self.data, period=14)\n        self.rebalance_counter = 0\n        self.buy_price = None\n        logger.info(f'{self.name} 初始化完成')\n        logger.info(f'参数: 再平衡周期={self.params.rebalance_days}天, 因子权重=质量{self.params.quality_weight}/价值{self.params.value_weight}/动量{self.params.momentum_weight}')\n\n    def _calculate_quality_factor(self):\n        sma60 = bt.indicators.SMA(self.data.close, period=60)\n        trend_strength = (self.data.close - sma60) / sma60\n        returns = bt.indicators.PctChange(self.data.close, period=1)\n        volatility = bt.indicators.StandardDeviation(returns, period=20)\n        return trend_strength\n\n    def _calculate_value_factor(self):\n        sma60 = bt.indicators.SMA(self.data.close, period=60)\n        price_deviation = (sma60 - self.data.close) / sma60\n        return price_deviation\n\n    def _calculate_momentum_factor(self):\n        roc20 = bt.indicators.ROC(self.data.close, period=20)\n        roc60 = bt.indicators.ROC(self.data.close, period=60)\n        momentum = roc20 * 0.6 + roc60 * 0.4\n        return momentum\n\n    def calculate_alpha_score(self):\n        if len(self.data) < 60:\n            return None\n        quality = self.quality_score[0] if self.quality_score[0] else 0\n        value = self.value_score[0] if self.value_score[0] else 0\n        momentum = self.momentum_score[0] if self.momentum_score[0] else 0\n        quality_norm = np.clip(quality * 100, -1, 1)\n        value_norm = np.clip(value * 100, -1, 1)\n        momentum_norm = np.clip(momentum / 10, -1, 1)\n        alpha_score = quality_norm * self.params.quality_weight + value_norm * self.params.value_weight + momentum_norm * self.params.momentum_weight\n        return alpha_score\n\n    def next(self):\n        current_price = self.data.close[0]\n        self.rebalance_counter += 1\n        alpha_score = self.calculate_alpha_score()\n        if alpha_score is None:\n            return\n        if not self.position:\n            should_buy = False\n            buy_reason = ''\n            if alpha_score > 0.5:\n                should_buy = True\n                buy_reason = f'高Alpha({alpha_score:.2f})'\n            elif self.rebalance_counter >= self.params.rebalance_days and alpha_score > 0:\n                should_buy = True\n                buy_reason = f'再平衡(Alpha={alpha_score:.2f})'\n                self.rebalance_counter = 0\n            above_ma = current_price > self.sma20[0]\n            rsi_ok = self.rsi[0] < 70\n            if should_buy and above_ma and rsi_ok:\n                size = int(self.broker.get_cash() * 0.9 / current_price / 100) * 100\n                if size >= 100:\n                    self.buy(size=size)\n                    self.buy_price = current_price\n                    logger.info(f'[{self.data.datetime.date()}] Alpha策略买入 | 价格={current_price:.2f} | Alpha得分={alpha_score:.2f} | 原因={buy_reason} | RSI={self.rsi[0]:.2f}')\n        else:\n            profit_ratio = (current_price - self.buy_price) / self.buy_price\n            should_sell = False\n            sell_reason = ''\n            if alpha_score < -0.3:\n                should_sell = True\n                sell_reason = f'Alpha转负({alpha_score:.2f})'\n            elif profit_ratio >= self.params.take_profit:\n                should_sell = True\n                sell_reason = f'止盈({profit_ratio * 100:.2f}%)'\n            elif profit_ratio <= -self.params.stop_loss:\n                should_sell = True\n                sell_reason = f'止损({profit_ratio * 100:.2f}%)'\n            elif self.rebalance_counter >= self.params.rebalance_days and alpha_score < 0.2:\n                should_sell = True\n                sell_reason = f'再平衡(Alpha={alpha_score:.2f})'\n                self.rebalance_counter = 0\n            elif current_price < self.sma20[0] * 0.95:\n                should_sell = True\n                sell_reason = '跌破均线'\n            if should_sell:\n                self.close()\n                logger.info(f'[{self.data.datetime.date()}] Alpha策略卖出 | 价格={current_price:.2f} | Alpha得分={alpha_score:.2f} | 原因={sell_reason} | 收益率={profit_ratio * 100:.2f}%')\n                self.buy_price = None\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                logger.info(f'买入成交: 价格={order.executed.price:.2f}')\n            elif order.issell():\n                logger.info(f'卖出成交: 价格={order.executed.price:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            logger.warning(f'Alpha策略订单失败: {order.status}')\n",
+      "fills": 20,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rebalance_days": 20,
+        "top_n_stocks": 5,
+        "quality_weight": 0.4,
+        "value_weight": 0.3,
+        "momentum_weight": 0.3,
+        "stop_loss": 0.08,
+        "take_profit": 0.15
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 16,
+          "rejected": 0,
+          "sha256": "c30f2b5765c25328aa4d848cfcf8976b7895041f225cc67a3253b769383acc68",
+          "directions": "5e68eb1431a1e39f109a50fcc36bab6e89724f36997a0bc8193f84333813e6d8"
+        },
+        "cycle": {
+          "fills": 34,
+          "rejected": 0,
+          "sha256": "f0a6ca60d1ad0f542ec0ea83902f62d8cad6ab6d30e1cd0662d9f3595047453d",
+          "directions": "0777acd02a566650fc56403f6a0b41f8ca5af33af6ed7fcc0b579538ecf3d234"
+        },
+        "shock": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "84ec436382e7d1db27e0fef1eae23a90c605768cc782a6ad3c670716df71c233",
+          "directions": "d421a83f604657d62fc3273ed9d98b80b6edda629dc11f0546dace9a6752f66d"
+        }
+      }
+    },
+    {
+      "id": "fbf3a9ac37bb1a97",
+      "title": "Duckling · 前高加波幅突破",
+      "entry": "Duckling_ATRBreakoutStrategy",
+      "path": "strategies/atr_breakout_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/atr_breakout_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第12–136行。按现金95%除收盘价向下取百股，至少委托100股，资金不足也会尝试。收盘超前高加两倍ATR买，跌破前低减两倍ATR或三倍ATR跟踪线清仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、0/0、0/0、15/0。两档演示最低权益约10000、100000，三组10万探针最低约74125。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "ATRBreakoutStrategy",
+      "sourceLines": [
+        12,
+        136
+      ],
+      "sourceSha256": "394620d75b782b44dee56031ce84d855612df0cbdf64d0e8bcdd67727ab4dd3f",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/atr_breakout_strategy.py": "394620d75b782b44dee56031ce84d855612df0cbdf64d0e8bcdd67727ab4dd3f"
+      },
+      "fingerprint": "9ba8f967df722984563fa838e47eba797840319638a26e78dc69ba8806fadaaf",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/atr_breakout_strategy.py#L12-L136\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_ATRBreakoutStrategy(StrategyMixin, bt.Strategy):\n    params = (('atr_period', 14), ('lookback_period', 20), ('breakout_multiplier', 2.0), ('stop_multiplier', 3.0))\n\n    def __init__(self):\n        super().__init__()\n        self.name = 'ATR突破策略'\n        self.description = '基于平均真实波幅的波动率突破系统，适合趋势行情'\n        self.atr = bt.indicators.ATR(self.data, period=self.params.atr_period)\n        self.highest = bt.indicators.Highest(self.data.high, period=self.params.lookback_period)\n        self.lowest = bt.indicators.Lowest(self.data.low, period=self.params.lookback_period)\n        self.buy_price = None\n        self.stop_loss_price = None\n        logger.info(f'{self.name} 初始化完成 - ATR周期={self.params.atr_period}, 回看周期={self.params.lookback_period}, 突破倍数={self.params.breakout_multiplier}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_atr = self.atr[0]\n        if not self.position:\n            breakout_price = self.highest[-1] + current_atr * self.params.breakout_multiplier\n            if current_price > breakout_price:\n                size = self.calculate_position_size()\n                self.buy(size=size)\n                self.buy_price = current_price\n                self.stop_loss_price = current_price - current_atr * self.params.stop_multiplier\n                logger.info(f'[{self.data.datetime.date()}] 向上突破 - 买入 {size} 股 @ {current_price:.2f} (突破价: {breakout_price:.2f}, 止损价: {self.stop_loss_price:.2f}, ATR: {current_atr:.2f})')\n        else:\n            breakdown_price = self.lowest[-1] - current_atr * self.params.breakout_multiplier\n            if current_price < self.stop_loss_price:\n                self.sell(size=self.position.size)\n                profit = (current_price - self.buy_price) / self.buy_price * 100\n                logger.info(f'[{self.data.datetime.date()}] 触及止损 - 卖出 {self.position.size} 股 @ {current_price:.2f} (收益: {profit:.2f}%, 止损价: {self.stop_loss_price:.2f})')\n                self.buy_price = None\n                self.stop_loss_price = None\n            elif current_price < breakdown_price:\n                self.sell(size=self.position.size)\n                profit = (current_price - self.buy_price) / self.buy_price * 100\n                logger.info(f'[{self.data.datetime.date()}] 向下突破 - 卖出 {self.position.size} 股 @ {current_price:.2f} (收益: {profit:.2f}%, 突破价: {breakdown_price:.2f})')\n                self.buy_price = None\n                self.stop_loss_price = None\n            else:\n                new_stop = current_price - current_atr * self.params.stop_multiplier\n                if new_stop > self.stop_loss_price:\n                    self.stop_loss_price = new_stop\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "atr_period": 14,
+        "lookback_period": 20,
+        "breakout_multiplier": 2.0,
+        "stop_multiplier": 3.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 0,
+          "sha256": "d2716951ec94067328824ee6bd9d1df37a2b90d70145e4ae2b6e0b1a7b6cc1ed",
+          "directions": "4380c7799d956e274f0ad17d7ec0d88b21ff2fc39790bf2550e6c5cb4678a175"
+        }
+      }
+    },
+    {
+      "id": "cfd0e63cc03f7b5e",
+      "title": "Duckling · 中轨连续减半",
+      "entry": "Duckling_BollingerBandsStrategy",
+      "path": "strategies/bollinger_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/bollinger_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第12–92行。按现金95%除收盘价向下取百股，至少委托100股，资金不足也会尝试。触下轨买，触上轨全卖，否则收在中轨或以上且总根数超过10则逐日卖一半向下取整，可剩1股。1万、10万演示及趋势、周期、冲击的成交/拒单分别为27/15、62/0、23/0、114/0、55/0。两档演示最低权益约5761、30747，三组10万探针最低约23577。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "BollingerBandsStrategy",
+      "sourceLines": [
+        12,
+        92
+      ],
+      "sourceSha256": "aafba0510e2d1fe3c0a95cf91aeefa5942c7e025dc2e14a96cbb8ca14c8ae901",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/bollinger_strategy.py": "aafba0510e2d1fe3c0a95cf91aeefa5942c7e025dc2e14a96cbb8ca14c8ae901"
+      },
+      "fingerprint": "39201ba150df3fa7881b76533f2466d5040b1991c291eec6dc2245fc8432472f",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/bollinger_strategy.py#L12-L92\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_BollingerBandsStrategy(StrategyMixin, bt.Strategy):\n    params = (('period', 20), ('devfactor', 2.0))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '布林带策略'\n        self.description = '基于布林带的均值回归策略，价格触及下轨买入，触及上轨卖出'\n        self.boll = bt.indicators.BollingerBands(self.data.close, period=self.params.period, devfactor=self.params.devfactor)\n        self.top_band = self.boll.top\n        self.mid_band = self.boll.mid\n        self.bot_band = self.boll.bot\n        logger.info(f'{self.name} 初始化完成 - 参数: period={self.params.period}, dev={self.params.devfactor}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        if not self.position:\n            if current_price <= self.bot_band[0]:\n                size = self.calculate_position_size()\n                self.buy(size=size)\n                logger.info(f'[{self.data.datetime.date()}] 价格触及下轨 - 买入 {size} 股 @ {current_price:.2f}')\n        elif current_price >= self.top_band[0]:\n            self.sell(size=self.position.size)\n            logger.info(f'[{self.data.datetime.date()}] 价格触及上轨 - 卖出 {self.position.size} 股 @ {current_price:.2f}')\n        elif current_price >= self.mid_band[0] and len(self) > 10:\n            sell_size = int(self.position.size * 0.5)\n            if sell_size > 0:\n                self.sell(size=sell_size)\n                logger.info(f'[{self.data.datetime.date()}] 回到中轨 - 卖出一半 {sell_size} 股 @ {current_price:.2f}')\n",
+      "fills": 62,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period": 20,
+        "devfactor": 2.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 23,
+          "rejected": 0,
+          "sha256": "1f607e7a87ca06da5c532b19c7fc78145a5bb98646bd6cd01e7cc5239421fba5",
+          "directions": "8bc2c4f72a247bdacfa366ff8904d7c689d1c3b5fb48f647670749b298c79247"
+        },
+        "cycle": {
+          "fills": 114,
+          "rejected": 0,
+          "sha256": "243331d1e3734fee5bbefdc8409a23b1c6b6125ba7ef03c4de5fa3284551afaf",
+          "directions": "41dbb73d0bf5c3bedf57dfdb6a085c631ddedc48ed5526b8de480edac3c4cb01"
+        },
+        "shock": {
+          "fills": 55,
+          "rejected": 0,
+          "sha256": "e6c1dd5f5ad60235514ab0a7309b10259fb59bffabc35217a7480ef74727c410",
+          "directions": "fd44358eae97cb8c9d0ec547190fdbc2a60597d3d7a3e0ba952a6916904c41d6"
+        }
+      }
+    },
+    {
+      "id": "8709efb623099981",
+      "title": "Duckling · 顺势指数超卖修复",
+      "entry": "Duckling_CCIStrategy",
+      "path": "strategies/cci_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/cci_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第12–116行。按现金95%除收盘价向下取百股，至少委托100股，资金不足也会尝试。CCI从超卖区回升买，从超买区回落或跌破信号价止损线卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为20/8、36/0、28/0、26/0、32/0。两档演示最低权益约5978、33330，三组10万探针最低约47302。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "CCIStrategy",
+      "sourceLines": [
+        12,
+        116
+      ],
+      "sourceSha256": "db2b3aa429a1753608e65f2454689f75fa77ab475c53688ad6d907a3a12dcfa0",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/cci_strategy.py": "db2b3aa429a1753608e65f2454689f75fa77ab475c53688ad6d907a3a12dcfa0"
+      },
+      "fingerprint": "446a73361b047e0ee25c3769996149d876d571b5392596e7e0caa4ac70f67e13",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/cci_strategy.py#L12-L116\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_CCIStrategy(StrategyMixin, bt.Strategy):\n    params = (('cci_period', 20), ('oversold_level', -100), ('overbought_level', 100), ('stop_loss', 0.05))\n\n    def __init__(self):\n        super().__init__()\n        self.name = 'CCI策略'\n        self.description = '商品通道指数策略，捕捉超买超卖反转机会'\n        self.cci = bt.indicators.CCI(self.data, period=self.params.cci_period)\n        self.buy_price = None\n        logger.info(f'{self.name} 初始化完成 - CCI周期={self.params.cci_period}, 超卖水平={self.params.oversold_level}, 超买水平={self.params.overbought_level}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_cci = self.cci[0]\n        prev_cci = self.cci[-1]\n        if not self.position:\n            if prev_cci < self.params.oversold_level and current_cci >= self.params.oversold_level:\n                size = self.calculate_position_size()\n                self.buy(size=size)\n                self.buy_price = current_price\n                logger.info(f'[{self.data.datetime.date()}] CCI超卖反弹 - 买入 {size} 股 @ {current_price:.2f} (CCI: {prev_cci:.2f} -> {current_cci:.2f})')\n        elif prev_cci > self.params.overbought_level and current_cci <= self.params.overbought_level:\n            self.sell(size=self.position.size)\n            profit = (current_price - self.buy_price) / self.buy_price * 100\n            logger.info(f'[{self.data.datetime.date()}] CCI超买回调 - 卖出 {self.position.size} 股 @ {current_price:.2f} (收益: {profit:.2f}%, CCI: {prev_cci:.2f} -> {current_cci:.2f})')\n            self.buy_price = None\n        elif self.buy_price and current_price < self.buy_price * (1 - self.params.stop_loss):\n            self.sell(size=self.position.size)\n            loss = (current_price - self.buy_price) / self.buy_price * 100\n            logger.info(f'[{self.data.datetime.date()}] 触及止损 - 卖出 {self.position.size} 股 @ {current_price:.2f} (亏损: {loss:.2f}%)')\n            self.buy_price = None\n",
+      "fills": 36,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "cci_period": 20,
+        "oversold_level": -100,
+        "overbought_level": 100,
+        "stop_loss": 0.05
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 28,
+          "rejected": 0,
+          "sha256": "1783e1517e3033f0b5bfa82978141e3aaa329cc00382f287f01419e2d8b8b6c1",
+          "directions": "10f71bad1c738f2cafc4e06733ab20b0eb3f2a772999c2c9c8b8b9180922c8c8"
+        },
+        "cycle": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "d79192a45853f3911b4d2b650c71b25aa0d7b15897e50840a0f53e54adfa791d",
+          "directions": "17ded7eced8b92cc3f25ce75f04fd52ad2e61503e23ea9cd8cf3d06394e65e46"
+        },
+        "shock": {
+          "fills": 32,
+          "rejected": 0,
+          "sha256": "7abe7a6d6b54b10f7d49cb7e7104c09306fd829a859cd9ee79acba527499881d",
+          "directions": "c15804ec01208b0e43b6ea9b57d6d209aaca37556e7a3d458b7225ed0fd96020"
+        }
+      }
+    },
+    {
+      "id": "6a06b80248daf535",
+      "title": "Duckling · 方向交叉与强度衰减",
+      "entry": "Duckling_DMIStrategy",
+      "path": "strategies/dmi_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/dmi_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第12–135行。按现金95%除收盘价向下取百股，至少委托100股，资金不足也会尝试。正向DI上穿负向DI且ADX达强势条件买，反向交叉、ADX低位下降或止损卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为18/0、18/0、21/0、35/0、27/0。两档演示最低权益约9267、89935，三组10万探针最低约79932。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "DMIStrategy",
+      "sourceLines": [
+        12,
+        135
+      ],
+      "sourceSha256": "2a9fc3bd6d9158a69dfb30e7f2743bb20e533d0c268b14194bebe1eb0743e845",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/dmi_strategy.py": "2a9fc3bd6d9158a69dfb30e7f2743bb20e533d0c268b14194bebe1eb0743e845"
+      },
+      "fingerprint": "4c65bfb7b036456e637a7c0e8cdc810e1e9dfbafb456d7f4ccb4e2e2c5765d95",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/dmi_strategy.py#L12-L135\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_DMIStrategy(StrategyMixin, bt.Strategy):\n    params = (('period', 14), ('adx_threshold', 25), ('stop_loss', 0.08))\n\n    def __init__(self):\n        super().__init__()\n        self.name = 'DMI/ADX策略'\n        self.description = '方向性运动指标策略，结合趋势强度进行交易'\n        self.adx = bt.indicators.ADX(self.data, period=self.params.period)\n        self.plus_di = bt.indicators.PlusDI(self.data, period=self.params.period)\n        self.minus_di = bt.indicators.MinusDI(self.data, period=self.params.period)\n        self.buy_price = None\n        logger.info(f'{self.name} 初始化完成 - 周期={self.params.period}, ADX阈值={self.params.adx_threshold}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_adx = self.adx[0]\n        current_plus_di = self.plus_di[0]\n        current_minus_di = self.minus_di[0]\n        prev_plus_di = self.plus_di[-1]\n        prev_minus_di = self.minus_di[-1]\n        if not self.position:\n            if prev_plus_di <= prev_minus_di and current_plus_di > current_minus_di and (current_adx > self.params.adx_threshold):\n                size = self.calculate_position_size()\n                self.buy(size=size)\n                self.buy_price = current_price\n                logger.info(f'[{self.data.datetime.date()}] DMI金叉+强趋势 - 买入 {size} 股 @ {current_price:.2f} (+DI: {current_plus_di:.2f}, -DI: {current_minus_di:.2f}, ADX: {current_adx:.2f})')\n        elif prev_minus_di <= prev_plus_di and current_minus_di > current_plus_di:\n            self.sell(size=self.position.size)\n            logger.info(f'[{self.data.datetime.date()}] DMI死叉 - 卖出 {self.position.size} 股 @ {current_price:.2f} (+DI: {current_plus_di:.2f}, -DI: {current_minus_di:.2f})')\n        elif current_adx < self.params.adx_threshold and self.adx[-1] > current_adx:\n            self.sell(size=self.position.size)\n            logger.info(f'[{self.data.datetime.date()}] 趋势减弱 - 卖出 {self.position.size} 股 @ {current_price:.2f} (ADX: {current_adx:.2f})')\n        elif self.buy_price and current_price < self.buy_price * (1 - self.params.stop_loss):\n            self.sell(size=self.position.size)\n            loss_pct = (current_price / self.buy_price - 1) * 100\n            logger.info(f'[{self.data.datetime.date()}] 触发止损 - 卖出 {self.position.size} 股 @ {current_price:.2f} (亏损: {loss_pct:.2f}%)')\n",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "period": 14,
+        "adx_threshold": 25,
+        "stop_loss": 0.08
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 21,
+          "rejected": 0,
+          "sha256": "b1ea8cc874c6722c27f6d407120f232c2d08a93a33930c6acbc6f87f82574902",
+          "directions": "5b0776ec9caf6927ee043d60d1a6afe1462a39e68b48529947966e3269835e68"
+        },
+        "cycle": {
+          "fills": 35,
+          "rejected": 0,
+          "sha256": "e439dd848fcd387f452c4f312ee11bd03b6ec1227d793e16aaaa9ac1d028ea47",
+          "directions": "1ff7388e28498efdba442be0bd9b29bfd0329305151a63aeb82dff5b6befa53b"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "d59b256aadfe31abe98fe8d3a9bc733ec9c53b36199a78726d3adad0c4d587fd",
+          "directions": "6e979bedce4da5ec55475ca8ceaa8c0d16106ec461648f026365b51400eec0c5"
+        }
+      }
+    },
+    {
+      "id": "58a8a8382f34d70d",
+      "title": "Duckling · 均线交叉四项确认",
+      "entry": "Duckling_DualMAEnhancedStrategy",
+      "path": "strategies/dual_ma_enhanced_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/dual_ma_enhanced_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第26–228行。按现金95%除收盘价向下取百股，不足一手跳过。均线金叉且量能、动量、MACD、趋势至少三项通过买，反向交叉、回撤、止损、跌离慢线或动量转弱卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为10/0、10/0、9/0、39/0、27/0。两档演示最低权益约9750、95242，三组10万探针最低约30304。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "DualMAEnhancedStrategy",
+      "sourceLines": [
+        26,
+        228
+      ],
+      "sourceSha256": "38835ab805452a1bb3f23a80ddb95cb471d343924d1e833bbbd958ae6233cd6d",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/dual_ma_enhanced_strategy.py": "38835ab805452a1bb3f23a80ddb95cb471d343924d1e833bbbd958ae6233cd6d"
+      },
+      "fingerprint": "9f3a86b14fc4c92454fe5034ea381bac53a0e09de5c91db5389003eb4a2d09b8",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/dual_ma_enhanced_strategy.py#L26-L228\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_DualMAEnhancedStrategy(StrategyMixin, bt.Strategy):\n    params = (('fast_period', 10), ('slow_period', 30), ('volume_factor', 1.2), ('roc_threshold', 0), ('stop_loss', 0.08), ('trailing_stop', 0.15))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '双均线增强策略'\n        self.description = '经典双均线+成交量+动量确认，提高可靠性'\n        self.fast_ma = bt.indicators.SMA(self.data.close, period=self.params.fast_period)\n        self.slow_ma = bt.indicators.SMA(self.data.close, period=self.params.slow_period)\n        self.crossover = bt.indicators.CrossOver(self.fast_ma, self.slow_ma)\n        self.volume_ma = bt.indicators.SMA(self.data.volume, period=20)\n        self.roc = bt.indicators.ROC(self.data.close, period=10)\n        self.macd = bt.indicators.MACD(self.data.close)\n        self.buy_price = None\n        self.highest_price = None\n        logger.info(f'{self.name} 初始化完成')\n        logger.info(f'参数: 快线MA{self.params.fast_period}, 慢线MA{self.params.slow_period}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_volume = self.data.volume[0]\n        if not self.position:\n            if self.crossover[0] > 0:\n                volume_ok = current_volume > self.volume_ma[0] * self.params.volume_factor\n                momentum_ok = self.roc[0] > self.params.roc_threshold\n                macd_ok = self.macd.macd[0] > self.macd.signal[0]\n                trend_ok = current_price > self.slow_ma[0]\n                signals = [volume_ok, momentum_ok, macd_ok, trend_ok]\n                signal_count = sum(signals)\n                if signal_count >= 3:\n                    size = int(self.broker.get_cash() * 0.95 / current_price / 100) * 100\n                    if size >= 100:\n                        self.buy(size=size)\n                        self.buy_price = current_price\n                        self.highest_price = current_price\n                        logger.info(f'[{self.data.datetime.date()}] 双均线金叉买入 | 价格={current_price:.2f} | 快线={self.fast_ma[0]:.2f} | 慢线={self.slow_ma[0]:.2f} | 成交量={current_volume / self.volume_ma[0]:.2f}x | ROC={self.roc[0]:.2f}% | 确认信号={signal_count}/4')\n        else:\n            if current_price > self.highest_price:\n                self.highest_price = current_price\n            profit_ratio = (current_price - self.buy_price) / self.buy_price\n            drawdown = (self.highest_price - current_price) / self.highest_price\n            should_sell = False\n            sell_reason = ''\n            if self.crossover[0] < 0:\n                should_sell = True\n                sell_reason = '死叉信号'\n            elif drawdown > self.params.trailing_stop:\n                should_sell = True\n                sell_reason = f'移动止损(回撤{drawdown * 100:.2f}%)'\n            elif profit_ratio <= -self.params.stop_loss:\n                should_sell = True\n                sell_reason = f'止损({profit_ratio * 100:.2f}%)'\n            elif current_price < self.slow_ma[0] * 0.98:\n                should_sell = True\n                sell_reason = '跌破慢线'\n            elif self.roc[0] < -5:\n                should_sell = True\n                sell_reason = f'动量转负(ROC={self.roc[0]:.2f}%)'\n            if should_sell:\n                self.close()\n                logger.info(f'[{self.data.datetime.date()}] 双均线卖出 | 价格={current_price:.2f} | 原因={sell_reason} | 收益率={profit_ratio * 100:.2f}%')\n                self.buy_price = None\n                self.highest_price = None\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                logger.info(f'买入成交: 价格={order.executed.price:.2f}')\n            elif order.issell():\n                logger.info(f'卖出成交: 价格={order.executed.price:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            logger.warning(f'双均线策略订单失败: {order.status}')\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fast_period": 10,
+        "slow_period": 30,
+        "volume_factor": 1.2,
+        "roc_threshold": 0,
+        "stop_loss": 0.08,
+        "trailing_stop": 0.15
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "5f2ce1b0635b94e47dd0e77e07b2b57327404cc8fc33cf5897a7c87814c9100c",
+          "directions": "0cb36b417c1407b11b04d5ef6667e7e695223fb1b7784234fcc11820774945d2"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 0,
+          "sha256": "435e62ee3dae045d12acb26a1e965473c9d1e9479ff72d769e19370ea87ba967",
+          "directions": "872abbc2cd5d0d71773dd9da3ee9fbc8525f2475a6b3bd219042695e727ade41"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 0,
+          "sha256": "77ef4cb9d26836af9857f1b080f56876bea305559d7c614df095b35f369ef138",
+          "directions": "7c978401af59c7d9c4dae49d90422afe5d941ebd6bea0db0d829143301b9a31c"
+        }
+      }
+    },
+    {
+      "id": "006cf79259f886c2",
+      "title": "Duckling · 放量均线交叉",
+      "entry": "Duckling_MAVolumeStrategy",
+      "path": "strategies/ma_volume_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/ma_volume_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第12–122行。按现金95%除收盘价向下取百股，至少委托100股，资金不足也会尝试。放量与均线金叉同时出现才买，死叉或信号价止损卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、0/0、0/0、4/0。两档演示最低权益约10000、100000，三组10万探针最低约97872。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "MAVolumeStrategy",
+      "sourceLines": [
+        12,
+        122
+      ],
+      "sourceSha256": "177fb66b4c7bdeb3670c9f259b7159d059a06502a177a5a49ba86c034bfd4a49",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/ma_volume_strategy.py": "177fb66b4c7bdeb3670c9f259b7159d059a06502a177a5a49ba86c034bfd4a49"
+      },
+      "fingerprint": "10ed0d2b269f916209ad7f8e74bda53543c326abe4c08f3a9c9780b396131f10",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/ma_volume_strategy.py#L12-L122\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_MAVolumeStrategy(StrategyMixin, bt.Strategy):\n    params = (('short_period', 5), ('long_period', 20), ('volume_period', 20), ('volume_factor', 1.5), ('stop_loss', 0.05))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '双均线+成交量策略'\n        self.description = '结合价格均线和成交量的趋势跟踪策略，要求成交量配合确认信号'\n        self.sma_short = bt.indicators.SMA(self.data.close, period=self.params.short_period)\n        self.sma_long = bt.indicators.SMA(self.data.close, period=self.params.long_period)\n        self.crossover = bt.indicators.CrossOver(self.sma_short, self.sma_long)\n        self.volume_sma = bt.indicators.SMA(self.data.volume, period=self.params.volume_period)\n        self.buy_price = None\n        logger.info(f'{self.name} 初始化完成 - 参数: short={self.params.short_period}, long={self.params.long_period}, vol_factor={self.params.volume_factor}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_volume = self.data.volume[0]\n        avg_volume = self.volume_sma[0]\n        if not self.position:\n            if self.crossover > 0 and current_volume > avg_volume * self.params.volume_factor:\n                size = self.calculate_position_size()\n                self.buy(size=size)\n                self.buy_price = current_price\n                logger.info(f'[{self.data.datetime.date()}] 金叉+放量 - 买入 {size} 股 @ {current_price:.2f} (成交量: {current_volume / avg_volume:.2f}倍)')\n        elif self.crossover < 0:\n            self.sell(size=self.position.size)\n            profit = (current_price - self.buy_price) / self.buy_price * 100\n            logger.info(f'[{self.data.datetime.date()}] 死叉 - 卖出 {self.position.size} 股 @ {current_price:.2f} (收益: {profit:.2f}%)')\n            self.buy_price = None\n        elif self.buy_price and current_price < self.buy_price * (1 - self.params.stop_loss):\n            self.sell(size=self.position.size)\n            loss = (current_price - self.buy_price) / self.buy_price * 100\n            logger.info(f'[{self.data.datetime.date()}] 止损 - 卖出 {self.position.size} 股 @ {current_price:.2f} (亏损: {loss:.2f}%)')\n            self.buy_price = None\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "short_period": 5,
+        "long_period": 20,
+        "volume_period": 20,
+        "volume_factor": 1.5,
+        "stop_loss": 0.05
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "4b8266973731d3323230b6e216ccd06b545dcb1eac3896b7956456eb5f0ed3ba",
+          "directions": "d3887be6325f8d748f625ca33ec9cc977cf64497cca5d0df1531b43e8c742f95"
+        }
+      }
+    },
+    {
+      "id": "d63294e59df58056",
+      "title": "Duckling · 偏离强度动态仓位",
+      "entry": "Duckling_MeanReversionStrategy",
+      "path": "strategies/mean_reversion_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/mean_reversion_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第26–240行。标准分低于阈值且接近下轨买，现金比例为50%加绝对标准分超过2的部分乘15%，上限95%，向下取百股，不足跳过。回归、止盈止损、超期或上破上轨平仓。平价窗口有零标准差风险。1万、10万演示及趋势、周期、冲击的成交/拒单分别为2/0、31/0、36/0、54/0、42/0。两档演示最低权益约9916、98105，三组10万探针最低约50921。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "MeanReversionStrategy",
+      "sourceLines": [
+        26,
+        240
+      ],
+      "sourceSha256": "213080dd2138f0621dca5d025ffa3a834ac6adf148d6528fe58253a3903e3509",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/mean_reversion_strategy.py": "213080dd2138f0621dca5d025ffa3a834ac6adf148d6528fe58253a3903e3509"
+      },
+      "fingerprint": "36750be2ed6242119f8d584717de437e5de5b5187f6cf0c8687bc6ffa52d0a5c",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/mean_reversion_strategy.py#L26-L240\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_MeanReversionStrategy(StrategyMixin, bt.Strategy):\n    params = (('lookback_period', 20), ('entry_zscore', -2.0), ('exit_zscore', 0.0), ('stop_loss', 0.05), ('take_profit', 0.1), ('max_holding_days', 10))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '均值回归策略'\n        self.description = '价格偏离均值后会回归，在超跌时买入，超涨时卖出'\n        self.sma = bt.indicators.SMA(self.data.close, period=self.params.lookback_period)\n        self.std = bt.indicators.StandardDeviation(self.data.close, period=self.params.lookback_period)\n        self.zscore = (self.data.close - self.sma) / self.std\n        self.bollinger = bt.indicators.BollingerBands(self.data.close, period=self.params.lookback_period, devfactor=2)\n        self.buy_price = None\n        self.buy_date = None\n        self.holding_days = 0\n        logger.info(f'{self.name} 初始化完成')\n        logger.info(f'参数: 回看周期={self.params.lookback_period}, 入场Z={self.params.entry_zscore}, 出场Z={self.params.exit_zscore}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_zscore = self.zscore[0]\n        if not self.position:\n            zscore_signal = current_zscore < self.params.entry_zscore\n            near_lower_band = current_price <= self.bollinger.bot[0] * 1.02\n            has_data = len(self.data) > self.params.lookback_period\n            if zscore_signal and near_lower_band and has_data:\n                zscore_abs = abs(current_zscore)\n                position_ratio = min(0.95, 0.5 + (zscore_abs - 2) * 0.15)\n                size = int(self.broker.get_cash() * position_ratio / current_price / 100) * 100\n                if size >= 100:\n                    self.buy(size=size)\n                    self.buy_price = current_price\n                    self.buy_date = len(self)\n                    self.holding_days = 0\n                    logger.info(f'[{self.data.datetime.date()}] 均值回归买入信号 | 价格={current_price:.2f} | Z-Score={current_zscore:.2f} | 均值={self.sma[0]:.2f} | 偏离度={(current_price / self.sma[0] - 1) * 100:.2f}% | 仓位={position_ratio * 100:.0f}%')\n        else:\n            self.holding_days += 1\n            profit_ratio = (current_price - self.buy_price) / self.buy_price\n            should_sell = False\n            sell_reason = ''\n            if current_zscore >= self.params.exit_zscore:\n                should_sell = True\n                sell_reason = f'回归均值(Z={current_zscore:.2f})'\n            elif profit_ratio >= self.params.take_profit:\n                should_sell = True\n                sell_reason = f'止盈({profit_ratio * 100:.2f}%)'\n            elif profit_ratio <= -self.params.stop_loss:\n                should_sell = True\n                sell_reason = f'止损({profit_ratio * 100:.2f}%)'\n            elif self.holding_days >= self.params.max_holding_days:\n                should_sell = True\n                sell_reason = f'持仓过久({self.holding_days}天)'\n            elif current_price > self.bollinger.top[0]:\n                should_sell = True\n                sell_reason = '突破上轨(可能反转)'\n            if should_sell:\n                self.close()\n                logger.info(f'[{self.data.datetime.date()}] 均值回归卖出 | 价格={current_price:.2f} | 原因={sell_reason} | 收益率={profit_ratio * 100:.2f}% | Z-Score={current_zscore:.2f}')\n                self.buy_price = None\n                self.buy_date = None\n                self.holding_days = 0\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                logger.info(f'买入成交: 价格={order.executed.price:.2f}, 数量={order.executed.size}, 手续费={order.executed.comm:.2f}')\n            elif order.issell():\n                logger.info(f'卖出成交: 价格={order.executed.price:.2f}, 数量={order.executed.size}, 手续费={order.executed.comm:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            logger.warning(f'均值回归策略订单失败: {order.status}')\n",
+      "fills": 31,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "lookback_period": 20,
+        "entry_zscore": -2.0,
+        "exit_zscore": 0.0,
+        "stop_loss": 0.05,
+        "take_profit": 0.1,
+        "max_holding_days": 10
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 36,
+          "rejected": 0,
+          "sha256": "65751f3beebdff35bf50354a15f520257ec3f6e3e0136aa9de157cec8538d2fb",
+          "directions": "59173b60c5b9577d06c015f286c8365d42abd68c28fd908a5826c885aff3cb4b"
+        },
+        "cycle": {
+          "fills": 54,
+          "rejected": 0,
+          "sha256": "06a628ee66b062ac90f73a92f6cb124527f71fce2d5887554e1953b63c2f9767",
+          "directions": "af9759ec17d7f5d9281bb1721dfe3012ab08c82ab46d31cea77506d6027408d7"
+        },
+        "shock": {
+          "fills": 42,
+          "rejected": 0,
+          "sha256": "630ac5f5b18abfd8e2b86201e41b9a6cd52dccf5b4d2ac74c975d85914b5d0ee",
+          "directions": "ff5fa5df4c52b908f30ab9b834d497c32a0aa9c874287a19707ca84c373a4860"
+        }
+      }
+    },
+    {
+      "id": "2110cc7eff20250a",
+      "title": "Duckling · 突破动量六项计票",
+      "entry": "Duckling_MomentumBreakoutStrategy",
+      "path": "strategies/momentum_breakout_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/momentum_breakout_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第27–259行。按现金95%除收盘价向下取百股，不足一手跳过。新高、放量、ROC、RSI、趋势与价格位置满足四项即买，无须实际创新高。回撤、止损、动量反转、过热、跌离均线或盈利缩量卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为36/0、36/0、36/0、26/0、20/0。两档演示最低权益约10000、100000，三组10万探针最低约55828。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "MomentumBreakoutStrategy",
+      "sourceLines": [
+        27,
+        259
+      ],
+      "sourceSha256": "aed982729f3ec72b5d617a6f74bb1e709198eef40b1733b26c8b8bc1ce50c01e",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/momentum_breakout_strategy.py": "aed982729f3ec72b5d617a6f74bb1e709198eef40b1733b26c8b8bc1ce50c01e"
+      },
+      "fingerprint": "87b4737343346712f0980d100105d2a9a9cfeff9d4106859962aeaed70162341",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/momentum_breakout_strategy.py#L27-L259\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_MomentumBreakoutStrategy(StrategyMixin, bt.Strategy):\n    params = (('breakout_period', 20), ('volume_threshold', 1.5), ('roc_threshold', 5), ('rsi_min', 50), ('rsi_max', 80), ('trailing_stop', 0.1), ('initial_stop', 0.05))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '动量突破策略'\n        self.description = '强者恒强，在价格突破阻力位时顺势买入'\n        self.highest = bt.indicators.Highest(self.data.high, period=self.params.breakout_period)\n        self.volume_sma = bt.indicators.SMA(self.data.volume, period=self.params.breakout_period)\n        self.roc = bt.indicators.ROC(self.data.close, period=10)\n        self.rsi = bt.indicators.RSI(self.data.close, period=14)\n        self.sma20 = bt.indicators.SMA(self.data.close, period=20)\n        self.sma60 = bt.indicators.SMA(self.data.close, period=60)\n        self.atr = bt.indicators.ATR(self.data, period=14)\n        self.buy_price = None\n        self.highest_price = None\n        logger.info(f'{self.name} 初始化完成')\n        logger.info(f'参数: 突破周期={self.params.breakout_period}天, 成交量倍数={self.params.volume_threshold}x')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_volume = self.data.volume[0]\n        if not self.position:\n            is_breakout = current_price >= self.highest[-1]\n            volume_surge = current_volume > self.volume_sma[0] * self.params.volume_threshold\n            strong_momentum = self.roc[0] > self.params.roc_threshold\n            rsi_ok = self.params.rsi_min < self.rsi[0] < self.params.rsi_max\n            trend_up = self.sma20[0] > self.sma60[0]\n            above_ma = current_price > self.sma20[0]\n            signals = [is_breakout, volume_surge, strong_momentum, rsi_ok, trend_up, above_ma]\n            signal_count = sum(signals)\n            if signal_count >= 4:\n                size = int(self.broker.get_cash() * 0.95 / current_price / 100) * 100\n                if size >= 100:\n                    self.buy(size=size)\n                    self.buy_price = current_price\n                    self.highest_price = current_price\n                    logger.info(f'[{self.data.datetime.date()}] 动量突破买入 | 价格={current_price:.2f} | 前高={self.highest[-1]:.2f} | ROC={self.roc[0]:.2f}% | RSI={self.rsi[0]:.2f} | 成交量={current_volume / self.volume_sma[0]:.2f}x | 信号={signal_count}/6')\n        else:\n            if current_price > self.highest_price:\n                self.highest_price = current_price\n            profit_ratio = (current_price - self.buy_price) / self.buy_price\n            should_sell = False\n            sell_reason = ''\n            drawdown = (self.highest_price - current_price) / self.highest_price\n            if drawdown > self.params.trailing_stop:\n                should_sell = True\n                sell_reason = f'移动止损(回撤{drawdown * 100:.2f}%)'\n            elif profit_ratio <= -self.params.initial_stop:\n                should_sell = True\n                sell_reason = f'初始止损({profit_ratio * 100:.2f}%)'\n            elif self.roc[0] < -3:\n                should_sell = True\n                sell_reason = f'动量衰竭(ROC={self.roc[0]:.2f}%)'\n            elif self.rsi[0] > 80 or (self.rsi[-1] > 75 and self.rsi[0] < self.rsi[-1] - 5):\n                should_sell = True\n                sell_reason = f'RSI超买回落({self.rsi[0]:.2f})'\n            elif current_price < self.sma20[0] * 0.97:\n                should_sell = True\n                sell_reason = '跌破20日均线'\n            elif profit_ratio > 0.05 and current_volume < self.volume_sma[0] * 0.7 and (current_price < self.data.close[-1]):\n                should_sell = True\n                sell_reason = '缩量下跌'\n            if should_sell:\n                self.close()\n                logger.info(f'[{self.data.datetime.date()}] 动量突破卖出 | 价格={current_price:.2f} | 买入价={self.buy_price:.2f} | 最高价={self.highest_price:.2f} | 原因={sell_reason} | 收益率={profit_ratio * 100:.2f}%')\n                self.buy_price = None\n                self.highest_price = None\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                logger.info(f'买入成交: 价格={order.executed.price:.2f}, 数量={order.executed.size}')\n            elif order.issell():\n                logger.info(f'卖出成交: 价格={order.executed.price:.2f}, 数量={order.executed.size}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            logger.warning(f'动量突破策略订单失败: {order.status}')\n",
+      "fills": 36,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "breakout_period": 20,
+        "volume_threshold": 1.5,
+        "roc_threshold": 5,
+        "rsi_min": 50,
+        "rsi_max": 80,
+        "trailing_stop": 0.1,
+        "initial_stop": 0.05
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 36,
+          "rejected": 0,
+          "sha256": "d32c88b5f697a7b3d4e5fcad32766bd5a35466556d7bd61b7ee4258675d98b74",
+          "directions": "5a8f7cb2f1dac67a09f31ccc7f7161a17ce42bcb925930d7711f36e08470d30d"
+        },
+        "cycle": {
+          "fills": 26,
+          "rejected": 0,
+          "sha256": "c9372a9cc3304db72433e4460ba828b68652647c6a12d7187bbe6e7aade55500",
+          "directions": "c66eb73a13b4665c7ad44f8fbd7f55a30a54bedb9f6852ee169527e0434e21ce"
+        },
+        "shock": {
+          "fills": 20,
+          "rejected": 0,
+          "sha256": "0c85e9bc3a84e1ddd12586eae7e3e64b2fe0b84948cb1dc3fec509e20155b5a7",
+          "directions": "866924a3f3b4354b4f081e511a557c8b7df3f4e82af304a479ba3dd560ee3dfe"
+        }
+      }
+    },
+    {
+      "id": "bfe133c9684f8fb4",
+      "title": "Duckling · 量潮与价格背离",
+      "entry": "Duckling_OBVStrategy",
+      "path": "strategies/obv_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/obv_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第37–168行。按现金95%除收盘价向下取百股，至少委托100股，资金不足也会尝试。量潮上穿自身均线且价格在均线上方买，下穿、盈利后量价背离或止损卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为116/0、116/0、46/0、38/0、40/0。两档演示最低权益约9670、94870，三组10万探针最低约73006。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "OBVStrategy",
+      "sourceLines": [
+        37,
+        168
+      ],
+      "sourceSha256": "884260d1bd05a7684f91792cf84b6e441e9395ab9fb08947964ffe028adba6a6",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/obv_strategy.py": "884260d1bd05a7684f91792cf84b6e441e9395ab9fb08947964ffe028adba6a6"
+      },
+      "fingerprint": "578ac7e11b4820ebfd84cefbd7c883b5d12c7015d0fbcfda119738813381c8c7",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/obv_strategy.py#L37-L168\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass OBVIndicator(bt.Indicator):\n    lines = ('obv',)\n\n    def __init__(self):\n        pass\n\n    def next(self):\n        if len(self) == 1:\n            self.lines.obv[0] = self.data.volume[0]\n        elif self.data.close[0] > self.data.close[-1]:\n            self.lines.obv[0] = self.lines.obv[-1] + self.data.volume[0]\n        elif self.data.close[0] < self.data.close[-1]:\n            self.lines.obv[0] = self.lines.obv[-1] - self.data.volume[0]\n        else:\n            self.lines.obv[0] = self.lines.obv[-1]\n\nclass Duckling_OBVStrategy(StrategyMixin, bt.Strategy):\n    params = (('obv_period', 20), ('price_period', 5), ('stop_loss', 0.06))\n\n    def __init__(self):\n        super().__init__()\n        self.name = 'OBV策略'\n        self.description = '能量潮指标策略，通过成交量变化确认价格趋势'\n        self.obv = OBVIndicator(self.data)\n        self.obv_ma = bt.indicators.SimpleMovingAverage(self.obv, period=self.params.obv_period)\n        self.price_ma = bt.indicators.SimpleMovingAverage(self.data.close, period=self.params.price_period)\n        self.buy_price = None\n        self.buy_obv = None\n        logger.info(f'{self.name} 初始化完成 - OBV均线周期={self.params.obv_period}, 价格均线周期={self.params.price_period}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_obv = self.obv[0]\n        current_obv_ma = self.obv_ma[0]\n        prev_obv = self.obv[-1]\n        prev_obv_ma = self.obv_ma[-1]\n        if not self.position:\n            if prev_obv <= prev_obv_ma and current_obv > current_obv_ma and (current_price > self.price_ma[0]):\n                size = self.calculate_position_size()\n                self.buy(size=size)\n                self.buy_price = current_price\n                self.buy_obv = current_obv\n                logger.info(f'[{self.data.datetime.date()}] OBV金叉+价格走强 - 买入 {size} 股 @ {current_price:.2f} (OBV: {current_obv:.0f}, OBV-MA: {current_obv_ma:.0f})')\n        elif prev_obv >= prev_obv_ma and current_obv < current_obv_ma:\n            self.sell(size=self.position.size)\n            profit_pct = (current_price / self.buy_price - 1) * 100 if self.buy_price else 0\n            logger.info(f'[{self.data.datetime.date()}] OBV死叉 - 卖出 {self.position.size} 股 @ {current_price:.2f} (OBV: {current_obv:.0f}, 盈亏: {profit_pct:.2f}%)')\n        elif self.buy_price and self.buy_obv and (current_price > self.buy_price * 1.05) and (current_obv < self.buy_obv):\n            self.sell(size=self.position.size)\n            profit_pct = (current_price / self.buy_price - 1) * 100\n            logger.info(f'[{self.data.datetime.date()}] 量价背离 - 卖出 {self.position.size} 股 @ {current_price:.2f} (价格涨: {profit_pct:.2f}%, OBV降: {(current_obv / self.buy_obv - 1) * 100:.2f}%)')\n        elif self.buy_price and current_price < self.buy_price * (1 - self.params.stop_loss):\n            self.sell(size=self.position.size)\n            loss_pct = (current_price / self.buy_price - 1) * 100\n            logger.info(f'[{self.data.datetime.date()}] 触发止损 - 卖出 {self.position.size} 股 @ {current_price:.2f} (亏损: {loss_pct:.2f}%)')\n",
+      "fills": 116,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "obv_period": 20,
+        "price_period": 5,
+        "stop_loss": 0.06
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 46,
+          "rejected": 0,
+          "sha256": "1d54c3be82b11b010931569e800fed04a2c10f5f3987427a673c8177dc5121fb",
+          "directions": "c43b2c82d66794196511658325492417f533489f541f6d1e4cd2c8b293cd8555"
+        },
+        "cycle": {
+          "fills": 38,
+          "rejected": 0,
+          "sha256": "ec6a25f0fd6673d24a7e217ec356ec10a0cec11a5aebf50611ddd576fadbdc76",
+          "directions": "9fca5bc6a322103317fe86f6fb9b126949fc9f2fc3233b977c9e8022fcef07d0"
+        },
+        "shock": {
+          "fills": 40,
+          "rejected": 0,
+          "sha256": "00ac3dbd62c29d0391a6c8692f288daec8d22fbe3bb45eed4b7c6c139bcd15bf",
+          "directions": "86ea29d6e4ce229bd865ad2fadb414757fb6e64f33146f281178629f49b4b9a5"
+        }
+      }
+    },
+    {
+      "id": "c923ddf6aa0b2d4d",
+      "title": "Duckling · 限幅放量破阻力",
+      "entry": "Duckling_SupportResistanceStrategy",
+      "path": "strategies/support_resistance_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/support_resistance_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第28–250行。按现金95%除收盘价向下取百股，不足一手跳过。放量突破前高且幅度受限、价格在均线上、RSI未过热时买，回撤、止损、跌回阻力下、盈利后过热或缩量下跌、趋势走弱时卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为0/0、0/0、2/0、6/0、0/0。两档演示最低权益约10000、100000，三组10万探针最低约93639。两档演示无成交，仅探针有成交。部分样本成交稀疏。",
+      "status": "no_trades",
+      "reason": "隔离回测通过，本次合成样本没有成交；不代表实盘无交易。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "SupportResistanceStrategy",
+      "sourceLines": [
+        28,
+        250
+      ],
+      "sourceSha256": "04485a6b39394753a7a9510dd2a5ca5b1a8bdbaead042b16be70efe3025e3afa",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/support_resistance_strategy.py": "04485a6b39394753a7a9510dd2a5ca5b1a8bdbaead042b16be70efe3025e3afa"
+      },
+      "fingerprint": "1a59dc3e57a08a4250a3f557e1495b5026fde8a05fbd29a5ad8c98f71a3cf082",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/support_resistance_strategy.py#L28-L250\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_SupportResistanceStrategy(StrategyMixin, bt.Strategy):\n    params = (('lookback_period', 20), ('breakout_threshold', 0.01), ('volume_factor', 1.5), ('stop_loss', 0.05), ('trailing_stop', 0.12))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '支撑阻力突破策略'\n        self.description = '识别关键价位，突破后顺势交易'\n        self.highest = bt.indicators.Highest(self.data.high, period=self.params.lookback_period)\n        self.lowest = bt.indicators.Lowest(self.data.low, period=self.params.lookback_period)\n        self.volume_ma = bt.indicators.SMA(self.data.volume, period=20)\n        self.atr = bt.indicators.ATR(self.data, period=14)\n        self.rsi = bt.indicators.RSI(self.data, period=14)\n        self.sma50 = bt.indicators.SMA(self.data.close, period=50)\n        self.buy_price = None\n        self.resistance_level = None\n        self.highest_price = None\n        logger.info(f'{self.name} 初始化完成')\n        logger.info(f'参数: 回看周期={self.params.lookback_period}天')\n\n    def next(self):\n        if len(self) < self.params.lookback_period:\n            return\n        current_price = self.data.close[0]\n        current_volume = self.data.volume[0]\n        resistance = self.highest[-1]\n        support = self.lowest[-1]\n        if not self.position:\n            breakout = current_price > resistance * (1 + self.params.breakout_threshold)\n            volume_confirm = current_volume > self.volume_ma[0] * self.params.volume_factor\n            close_confirm = current_price > resistance\n            uptrend = current_price > self.sma50[0]\n            not_overbought = self.rsi[0] < 75\n            reasonable_range = (current_price - resistance) / resistance < 0.05\n            if breakout and volume_confirm and close_confirm and uptrend and not_overbought and reasonable_range:\n                size = int(self.broker.get_cash() * 0.95 / current_price / 100) * 100\n                if size >= 100:\n                    self.buy(size=size)\n                    self.buy_price = current_price\n                    self.resistance_level = resistance\n                    self.highest_price = current_price\n                    sr_ratio = (resistance - support) / support\n                    logger.info(f'[{self.data.datetime.date()}] 突破阻力位买入 | 价格={current_price:.2f} | 阻力={resistance:.2f} | 支撑={support:.2f} | 突破幅度={(current_price / resistance - 1) * 100:.2f}% | 成交量={current_volume / self.volume_ma[0]:.2f}x | 箱体高度={sr_ratio * 100:.2f}%')\n        else:\n            if current_price > self.highest_price:\n                self.highest_price = current_price\n            profit_ratio = (current_price - self.buy_price) / self.buy_price\n            drawdown = (self.highest_price - current_price) / self.highest_price\n            should_sell = False\n            sell_reason = ''\n            if drawdown > self.params.trailing_stop:\n                should_sell = True\n                sell_reason = f'移动止损(回撤{drawdown * 100:.2f}%)'\n            elif profit_ratio <= -self.params.stop_loss:\n                should_sell = True\n                sell_reason = f'止损({profit_ratio * 100:.2f}%)'\n            elif self.resistance_level and current_price < self.resistance_level * 0.99:\n                should_sell = True\n                sell_reason = '跌破阻力转支撑'\n            elif profit_ratio > 0.05 and self.rsi[0] > 80:\n                should_sell = True\n                sell_reason = 'RSI超买'\n            elif profit_ratio > 0.03 and current_volume < self.volume_ma[0] * 0.7 and (current_price < self.data.close[-1]):\n                should_sell = True\n                sell_reason = '缩量滞涨'\n            elif current_price < self.sma50[0] * 0.98:\n                should_sell = True\n                sell_reason = '跌破50日均线'\n            if should_sell:\n                self.close()\n                logger.info(f'[{self.data.datetime.date()}] 支撑阻力卖出 | 价格={current_price:.2f} | 最高价={self.highest_price:.2f} | 原因={sell_reason} | 收益率={profit_ratio * 100:.2f}%')\n                self.buy_price = None\n                self.resistance_level = None\n                self.highest_price = None\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                logger.info(f'买入成交: 价格={order.executed.price:.2f}')\n            elif order.issell():\n                logger.info(f'卖出成交: 价格={order.executed.price:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            logger.warning(f'支撑阻力策略订单失败: {order.status}')\n",
+      "fills": 0,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "lookback_period": 20,
+        "breakout_threshold": 0.01,
+        "volume_factor": 1.5,
+        "stop_loss": 0.05,
+        "trailing_stop": 0.12
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 2,
+          "rejected": 0,
+          "sha256": "a544058e08447fe71f2dd596acc27d0f643dfe40f67063ce1294e34d9768b559",
+          "directions": "856fd512e5b879b236712895ab404e93fbe129a62201e522e1a4f49c9fce634d"
+        },
+        "cycle": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "6526abfe099bfbaf6019110d15cb29088d4e8e5b3cbb1a2d66265cd142df1c13",
+          "directions": "41897e79a6a3a241c83b9ef46c1db03e60c6bf8e0fdf5c684c95176b4403c4a0"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "83bd3dd265b57755",
+      "title": "Duckling · 趋势强度递增",
+      "entry": "Duckling_TrendStrengthStrategy",
+      "path": "strategies/trend_strength_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/trend_strength_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第27–220行。按现金90%除收盘价向下取百股，不足一手跳过。ADX强且上升，正向趋势再由方向差或均线确认买。方向反转、强度走弱、止盈止损或跌离均线卖。1万、10万演示及趋势、周期、冲击的成交/拒单分别为34/0、34/0、25/0、29/0、19/0。两档演示最低权益约9390、91424，三组10万探针最低约69933。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "TrendStrengthStrategy",
+      "sourceLines": [
+        27,
+        220
+      ],
+      "sourceSha256": "2383e6ee92752f27d917c425349edee56d4cf2721533c7e923243f211b7e207d",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/trend_strength_strategy.py": "2383e6ee92752f27d917c425349edee56d4cf2721533c7e923243f211b7e207d"
+      },
+      "fingerprint": "8a092b5c23a51fb1a0643169ed6e20d0b9092a0370428dea1ed12e727819acc6",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/trend_strength_strategy.py#L27-L220\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_TrendStrengthStrategy(StrategyMixin, bt.Strategy):\n    params = (('dmi_period', 14), ('adx_threshold', 25), ('adx_weak', 20), ('stop_loss', 0.08), ('take_profit', 0.2))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '趋势强度策略'\n        self.description = 'ADX+DMI组合，只在强趋势中交易'\n        self.dmi = bt.indicators.DirectionalMovement(self.data, period=self.params.dmi_period)\n        self.adx = bt.indicators.AverageDirectionalMovementIndex(self.data, period=self.params.dmi_period)\n        self.plus_di = self.dmi.plusDI\n        self.minus_di = self.dmi.minusDI\n        self.sma20 = bt.indicators.SMA(self.data.close, period=20)\n        self.sma60 = bt.indicators.SMA(self.data.close, period=60)\n        self.buy_price = None\n        logger.info(f'{self.name} 初始化完成')\n        logger.info(f'参数: DMI周期={self.params.dmi_period}, ADX阈值={self.params.adx_threshold}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        adx_value = self.adx[0]\n        plus_di_value = self.plus_di[0]\n        minus_di_value = self.minus_di[0]\n        if not self.position:\n            strong_trend = adx_value > self.params.adx_threshold\n            uptrend = plus_di_value > minus_di_value\n            di_gap = abs(plus_di_value - minus_di_value) > 5\n            above_ma = current_price > self.sma20[0] > self.sma60[0]\n            adx_rising = len(self) > 1 and self.adx[0] > self.adx[-1]\n            if strong_trend and uptrend and (di_gap or above_ma) and adx_rising:\n                size = int(self.broker.get_cash() * 0.9 / current_price / 100) * 100\n                if size >= 100:\n                    self.buy(size=size)\n                    self.buy_price = current_price\n                    logger.info(f\"[{self.data.datetime.date()}] 趋势强度买入 | 价格={current_price:.2f} | ADX={adx_value:.2f} | +DI={plus_di_value:.2f} | -DI={minus_di_value:.2f} | 趋势强度={('强' if adx_value > 40 else '中')}\")\n        else:\n            profit_ratio = (current_price - self.buy_price) / self.buy_price\n            should_sell = False\n            sell_reason = ''\n            if minus_di_value > plus_di_value:\n                should_sell = True\n                sell_reason = '趋势反转'\n            elif adx_value < self.params.adx_weak:\n                should_sell = True\n                sell_reason = f'趋势转弱(ADX={adx_value:.2f})'\n            elif len(self) > 5 and self.adx[0] < self.adx[-5] - 10:\n                should_sell = True\n                sell_reason = '趋势减弱'\n            elif profit_ratio >= self.params.take_profit:\n                should_sell = True\n                sell_reason = f'止盈({profit_ratio * 100:.2f}%)'\n            elif profit_ratio <= -self.params.stop_loss:\n                should_sell = True\n                sell_reason = f'止损({profit_ratio * 100:.2f}%)'\n            elif current_price < self.sma20[0] * 0.97:\n                should_sell = True\n                sell_reason = '跌破均线'\n            if should_sell:\n                self.close()\n                logger.info(f'[{self.data.datetime.date()}] 趋势强度卖出 | 价格={current_price:.2f} | ADX={adx_value:.2f} | 原因={sell_reason} | 收益率={profit_ratio * 100:.2f}%')\n                self.buy_price = None\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                logger.info(f'买入成交: 价格={order.executed.price:.2f}')\n            elif order.issell():\n                logger.info(f'卖出成交: 价格={order.executed.price:.2f}')\n        elif order.status in [order.Canceled, order.Margin, order.Rejected]:\n            logger.warning(f'趋势强度策略订单失败: {order.status}')\n",
+      "fills": 34,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "dmi_period": 14,
+        "adx_threshold": 25,
+        "adx_weak": 20,
+        "stop_loss": 0.08,
+        "take_profit": 0.2
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 25,
+          "rejected": 0,
+          "sha256": "07217450cb75c6331a31d47d671b0f690eb48fc58a5121518eca5a00c280d1b8",
+          "directions": "adf42b6dac4787f5aeeb0f099722c8b05e8e3517a934a6c158033f6d39759c61"
+        },
+        "cycle": {
+          "fills": 29,
+          "rejected": 0,
+          "sha256": "119435e6880804b78aa84b0b9cf04ac391e114c6bd83a79b1316aae7789f58de",
+          "directions": "b527e1445eb6cddbaf7d367ce64cf0d9946f1c31ff3f00df0adaf8222dc18988"
+        },
+        "shock": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "2ba4e46388ed4c6b26d7a40bad5199e9dc89172848e9cd9872093679c12cfe73",
+          "directions": "f0d108ce49920b84355c0996c84ad76da49845e83ce3fbc41a13bf92f8aab1ec"
+        }
+      }
+    },
+    {
+      "id": "e5b4da8b2bce7229",
+      "title": "Duckling · 日高突破与日低退出",
+      "entry": "Duckling_TurtleTradingStrategy",
+      "path": "strategies/turtle_trading_strategy.py",
+      "sourceUrl": "https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/turtle_trading_strategy.py",
+      "framework": "Duckling",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时0星。收盘判断，次开市价。原版按信号收盘价记录入场基准，涉及止损时按日线条件判断，无盘中保护。原回测器默认单边0.03%，配置文件0.02%，面板初值0.1%，平台默认0.05%，影响后续股数。上游回测虽列滑点和印花税但未执行，两端均未加。跳空或低资金可能拒单，不代表可投资业绩。策略源文件第12–141行。按现金95%除收盘价向下取百股，至少委托100股，资金不足也会尝试。当日最高突破前高买，最低跌破跟踪ATR线或此前低点卖，均待收盘确认。1万、10万演示及趋势、周期、冲击的成交/拒单分别为62/0、62/0、17/0、37/0、33/0。两档演示最低权益约9501、92595，三组10万探针最低约73144。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Frank36512 / ZKLOCK/duckling contributors",
+      "sourceFunction": "TurtleTradingStrategy",
+      "sourceLines": [
+        12,
+        141
+      ],
+      "sourceSha256": "ec33422f1f6324cb51f609d093027d31acd345af7fd725dbf46946945f44a2c7",
+      "sourceFiles": {
+        "LICENSE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "strategies/strategy_helpers.py": "009e4994d595a253306a96a2312e77c6420eea7f20f6ca9b0d7aab055543ed08",
+        "business/backtest_engine.py": "38822c48d0273314b207c2a0ad82c05d71f608d1f20b5708d2e7243108a6d17c",
+        "ui/backtest_panel.py": "6d500362f424dabd076ab35b70211d9841e0bd3a446643462a314b03d8168fe2",
+        "ui/comparison_panel.py": "210a0fb07ab4f0318872ad933d81eee8607b367f24c8f6fc3d6b62eddfca37bb",
+        "config/config.yaml": "9d4d700207b05e88b5db7cc8dbac2c7a104b1ea3e66bfa0bb237e6db7bfb3bac",
+        "strategies/turtle_trading_strategy.py": "ec33422f1f6324cb51f609d093027d31acd345af7fd725dbf46946945f44a2c7"
+      },
+      "fingerprint": "9d754efa52644a269774efb3fc14bb22e52f4fca3b3eda0d514e17298f391124",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/ZKLOCK/duckling/blob/feb8b9a38934416ff8354ba2488f2267c9455b77/strategies/turtle_trading_strategy.py#L12-L141\n# Author: Frank36512 / ZKLOCK/duckling contributors\n# Modified for StockLab 2027-01-01: inline StrategyMixin, rename class, omit UI metadata and docstrings.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport logging\nimport numpy as np\nlogger = logging.getLogger(__name__)\nclass StrategyMixin:\n\n    def __init__(self):\n        super().__init__()\n        self.trade_records = []\n        self.order_records = {}\n\n    def notify_order(self, order):\n        if order.status in [order.Completed]:\n            if order.isbuy():\n                self.order_records[order.ref] = {'type': 'buy', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n            elif order.issell():\n                self.order_records[order.ref] = {'type': 'sell', 'date': bt.num2date(order.executed.dt).strftime('%Y-%m-%d'), 'price': order.executed.price, 'size': order.executed.size, 'value': order.executed.value, 'commission': order.executed.comm}\n\n    def notify_trade(self, trade):\n        if trade.isclosed:\n            if trade.size == 0 or trade.value == 0:\n                return\n            trade_info = {'entry_date': bt.num2date(trade.dtopen).strftime('%Y-%m-%d'), 'exit_date': bt.num2date(trade.dtclose).strftime('%Y-%m-%d'), 'entry_price': trade.price, 'exit_price': trade.price + trade.pnl / trade.size, 'size': trade.size, 'pnl': trade.pnl, 'pnl_percent': trade.pnl / trade.value * 100, 'commission': trade.commission, 'holding_days': trade.dtclose - trade.dtopen}\n            self.trade_records.append(trade_info)\n\n    def calculate_position_size(self):\n        cash = self.broker.get_cash() * 0.95\n        price = self.data.close[0]\n        size = int(cash / price / 100) * 100\n        return max(size, 100)\n\nclass Duckling_TurtleTradingStrategy(StrategyMixin, bt.Strategy):\n    params = (('entry_period', 20), ('exit_period', 10), ('atr_period', 20), ('atr_multiplier', 2.0))\n\n    def __init__(self):\n        super().__init__()\n        self.name = '海龟交易策略'\n        self.description = '经典趋势跟踪系统，使用唐奇安通道突破'\n        self.entry_high = bt.indicators.Highest(self.data.high, period=self.params.entry_period)\n        self.entry_low = bt.indicators.Lowest(self.data.low, period=self.params.entry_period)\n        self.exit_high = bt.indicators.Highest(self.data.high, period=self.params.exit_period)\n        self.exit_low = bt.indicators.Lowest(self.data.low, period=self.params.exit_period)\n        self.atr = bt.indicators.ATR(self.data, period=self.params.atr_period)\n        self.buy_price = None\n        self.stop_loss_price = None\n        logger.info(f'{self.name} 初始化完成 - 入场周期={self.params.entry_period}, 出场周期={self.params.exit_period}, ATR倍数={self.params.atr_multiplier}')\n\n    def next(self):\n        current_price = self.data.close[0]\n        current_high = self.data.high[0]\n        current_low = self.data.low[0]\n        current_atr = self.atr[0]\n        if not self.position:\n            if current_high > self.entry_high[-1]:\n                size = self.calculate_position_size()\n                self.buy(size=size)\n                self.buy_price = current_price\n                self.stop_loss_price = current_price - current_atr * self.params.atr_multiplier\n                logger.info(f'[{self.data.datetime.date()}] 突破{self.params.entry_period}日高点 - 买入 {size} 股 @ {current_price:.2f} (高点: {self.entry_high[-1]:.2f}, 止损: {self.stop_loss_price:.2f})')\n        elif current_low < self.stop_loss_price:\n            self.sell(size=self.position.size)\n            profit = (current_price - self.buy_price) / self.buy_price * 100\n            logger.info(f'[{self.data.datetime.date()}] ATR止损 - 卖出 {self.position.size} 股 @ {current_price:.2f} (收益: {profit:.2f}%, 止损价: {self.stop_loss_price:.2f})')\n            self.buy_price = None\n            self.stop_loss_price = None\n        elif current_low < self.exit_low[-1]:\n            self.sell(size=self.position.size)\n            profit = (current_price - self.buy_price) / self.buy_price * 100\n            logger.info(f'[{self.data.datetime.date()}] 跌破{self.params.exit_period}日低点 - 卖出 {self.position.size} 股 @ {current_price:.2f} (收益: {profit:.2f}%, 低点: {self.exit_low[-1]:.2f})')\n            self.buy_price = None\n            self.stop_loss_price = None\n        else:\n            new_stop = current_price - current_atr * self.params.atr_multiplier\n            if new_stop > self.stop_loss_price:\n                old_stop = self.stop_loss_price\n                self.stop_loss_price = new_stop\n                logger.debug(f'[{self.data.datetime.date()}] 止损上移: {old_stop:.2f} -> {new_stop:.2f}')\n",
+      "fills": 62,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "entry_period": 20,
+        "exit_period": 10,
+        "atr_period": 20,
+        "atr_multiplier": 2.0
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 0,
+          "sha256": "d43671bd9d70bd17166863ff75ec44fe9b27cc99caf87759ad8c8778771076e2",
+          "directions": "0e4fd0b0a65cb8ba9971aa91d2ca1ffa6fb5799e18208a14071329c2372cf518"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 0,
+          "sha256": "fe5f26d7b8d40193312a5b16921805ff91ca019cc6979460282218df2986f444",
+          "directions": "735414c19d7d3696f054a980fd06a299a839af70d6ad18bf9ba2c5f15a687d58"
+        },
+        "shock": {
+          "fills": 33,
+          "rejected": 0,
+          "sha256": "cdc7344da763de0b2d14ca2e286fda8e85cfde0f10c72ad48528cc3ca9bf95d4",
+          "directions": "0076972b6df0c0d6fbb273442288a82195e2c093f3ad0f96102f2fd59763fb81"
+        }
+      }
+    }
+  ]
+}

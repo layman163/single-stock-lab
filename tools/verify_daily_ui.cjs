@@ -150,6 +150,14 @@ class Flip(bt.Strategy):
             assert.equal(sent[k], v, k);
           console.log(r.entry, budget, result.fills.length, result.rejected);
           assert.equal(result.rows.length, 1005);
+          if (manifest && budget === "10000") {
+            const low = r.note.match(/1万、10万演示及趋势、周期、冲击的成交\/拒单分别为(\d+)\/(\d+)/);
+            if (r.framework === "Duckling") assert.ok(low, r.entry);
+            if (low) {
+              assert.equal(result.fills.length, Number(low[1]));
+              assert.equal(result.rejected, Number(low[2]));
+            }
+          }
           if (budget !== standard) continue;
           assert.equal(result.rejected, r.rejected);
           assert.equal(result.fills.length, r.fills);

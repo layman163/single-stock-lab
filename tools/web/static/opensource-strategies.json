@@ -8,9 +8,9 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 892,
-    "validated": 738,
-    "noTrades": 102,
+    "total": 905,
+    "validated": 748,
+    "noTrades": 105,
     "excluded": 52
   },
   "verification": {
@@ -4110,6 +4110,12 @@
       "commit": "da4d6f03e2f113b4e416df6d819f7af34010eaa4",
       "license": "MIT",
       "scope": "Shaowu · daily MovingProfit strategies"
+    },
+    {
+      "repository": "https://github.com/ZKLOCK/duckling",
+      "commit": "feb8b9a38934416ff8354ba2488f2267c9455b77",
+      "license": "Apache-2.0",
+      "scope": "Frank36512 · daily Backtrader strategies"
     }
   ],
   "chunks": [
@@ -4360,6 +4366,10 @@
     {
       "file": "opensource-strategies-062.json",
       "sha256": "bfb8d21b080b85b6b6391fd607e18c9be888e11a8b164a0d3fe2ed7f8a7a92b7"
+    },
+    {
+      "file": "opensource-strategies-063.json",
+      "sha256": "3dc7e72db59f009bef246bd31db55e734e0e47d0287698059a6806791bcca860"
     }
   ]
 }
