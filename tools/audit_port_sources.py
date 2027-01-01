@@ -42,6 +42,7 @@ import import_daily60 as daily60
 import import_daily61 as daily61
 import import_daily62 as daily62
 import import_daily63 as daily63
+import import_daily64 as daily64
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -157,7 +158,7 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily37.importer(owner)) for owner in daily37.PROJECTS),
             *((getattr(a, owner), daily38.importer(owner)) for owner in daily38.PROJECTS if owner != daily38.R),
             *((getattr(a, owner), daily39.importer(owner)) for owner in daily39.PROJECTS if owner != daily39.X),
-            *((getattr(a, owner), (daily62 if owner == daily62.X else daily42).importer(owner)) for owner in daily42.PROJECTS),
+            *((getattr(a, owner), (daily64 if owner == daily64.X else daily42).importer(owner)) for owner in daily42.PROJECTS),
             *((getattr(a, owner), daily43.importer(owner)) for owner in daily43.PROJECTS),
             *((getattr(a, owner), daily63.importer(owner)) for owner in daily44.PROJECTS),
             (getattr(a, daily47.OWNER), daily47.importer(daily47.OWNER)),
