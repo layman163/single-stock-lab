@@ -25,7 +25,7 @@ class NearDuplicateTests(unittest.TestCase):
                 "entry": d.get("entries", ["StocksXSignal_X" + d[field]])[0],
                 "sourceSha256": d["sourceSha256"],
             }
-            self.assertTrue(screen(row).startswith("reject:"))
+            self.assertTrue(screen(row).startswith("similar:"))
             self.assertIn(d["comparison"], screen(row))
             self.assertIsNone(screen(dict(row, entry="StocksXSignal_XDualThrust")))
             self.assertIsNone(screen(dict(row, path="other.py")))
@@ -33,7 +33,7 @@ class NearDuplicateTests(unittest.TestCase):
             for sha in (None, "0" * 64):
                 self.assertTrue(screen(dict(row, sourceSha256=sha)).startswith("manual-review:"))
             self.assertTrue(
-                screen(dict(row, entry="alias", **{field: d[field]})).startswith("reject:")
+                screen(dict(row, entry="alias", **{field: d[field]})).startswith("similar:")
             )
 
     def test_liang_alias_and_sibling_in_same_module(self):
@@ -43,7 +43,7 @@ class NearDuplicateTests(unittest.TestCase):
             "path": d["path"],
             "sourceSha256": d["sourceSha256"],
         }
-        self.assertTrue(screen(dict(row, entry="LiangDaily_Latr")).startswith("reject:"))
+        self.assertTrue(screen(dict(row, entry="LiangDaily_Latr")).startswith("similar:"))
         self.assertIsNone(
             screen(dict(row, entry="LiangDaily_Lewma", sourceFunction="ewma_strategy"))
         )

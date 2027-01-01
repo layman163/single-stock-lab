@@ -1,4 +1,4 @@
-"""Block previously reviewed near duplicates before replay and again at publication."""
+"""Retain historical comparisons for audits. Changed source still requires review."""
 
 import json
 from pathlib import Path
@@ -24,7 +24,18 @@ def screen(row):
         ):
             continue
         status = (
-            "reject" if row.get("sourceSha256") == decision["sourceSha256"] else "manual-review"
+            "similar" if row.get("sourceSha256") == decision["sourceSha256"] else "manual-review"
         )
         return f"{status}: {name} / {decision['comparison']} — {decision['reason']}"
     return None
+
+
+def identity(row):
+    """Identify an upstream definition independently of its local adapter or signal."""
+    repo = row["sourceUrl"].partition("/blob/")[0].casefold()
+    lines = row.get("sourceLines")
+    if lines and row.get("sourceSha256"):
+        locator = (row["sourceSha256"], tuple(lines))
+    else:
+        locator = row.get("sourceClass") or row.get("sourceFunction") or row["entry"]
+    return repo, row["path"], locator

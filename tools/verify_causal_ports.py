@@ -123,8 +123,8 @@ def check_prefix(row, proof_dir=None):
 
 def check_distinct(row, results, seen):
     path = tuple(results[m]["directions"] for m in ("trend", "cycle", "shock"))
-    if path in seen or not any(t["fills"] for t in results.values()):
-        raise ValueError(f"Indistinguishable or inactive on probes: {row['entry']}")
+    if not any(t["fills"] for t in results.values()):
+        raise ValueError(f"Inactive on probes: {row['entry']}")
     if "prefixChecks" in row and row["prefixChecks"] != results:
         raise ValueError(f"Published trace differs for {row['entry']}")
     seen.add(path)

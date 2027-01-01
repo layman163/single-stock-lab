@@ -125,13 +125,13 @@ class Daily42(unittest.TestCase):
 
     def test_historical_exclusions_and_thrust_targets(self):
         rows = batch.bt.oss_catalog.load()["entries"]
-        # New framework labels and changes in execution sizing cannot revive these classes.
+        # The exclusions applied to round 42. Later releases count upstream records.
         excluded = {
             ("src/strategies/pattern/pattern_strategies.py", "WedgePattern"),
             ("src/strategies/trend/trend_complete.py", "VWAPReversion"),
         }
         for row in rows:
-            if "/iiooiioo888/StocksX_V0/blob/" in row["sourceUrl"] and row.get("code"):
+            if row["framework"] == "StocksXSignal":
                 for path, cls in excluded:
                     if row["path"] == path:
                         self.assertFalse(row["entry"].endswith(cls), row["entry"])

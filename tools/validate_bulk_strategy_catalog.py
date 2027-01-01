@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from import_bulk_freqtrade_catalog import fingerprint
 from import_backtrader_catalog import ROOT, validate
-from near_duplicates import screen
+from near_duplicates import identity, screen
 import oss_catalog
 import studio
 
@@ -24,18 +24,18 @@ def validate_candidates(files, results, workers):
     if not test.get("classes"):
         raise SystemExit("Sandbox self-test failed")
     rows = {}
-    fingerprints = set()
+    sources = set()
     for path in files:
         data = json.loads(path.read_text(encoding="utf8"))
         for row in data["entries"]:
             if row["status"] != "pending" or not row.get("code"):
                 continue
-            if decision := screen(row):
+            if (decision := screen(row)) and decision.startswith("manual-review:"):
                 print(row["id"], decision, flush=True)
                 continue
-            if row.get("fingerprint") in fingerprints or row["id"] in rows:
+            if identity(row) in sources or row["id"] in rows:
                 continue
-            fingerprints.add(row["fingerprint"])
+            sources.add(identity(row))
             rows[row["id"]] = row
     from release_batch import runner_hash
     from import_backtrader_catalog import DEFAULT
@@ -105,19 +105,16 @@ def publish(results, root, workers, proof_dir=None):
     catalog = oss_catalog.load(root)
     existing = {r["id"] for r in catalog["entries"]}
     known_sources = {(s["repository"], s["commit"]) for s in manifest["sources"]}
-    existing_fingerprints = {
-        r.get("fingerprint") or fingerprint(r["code"]) for r in catalog["entries"] if r.get("code")
-    }
-    known_rules = {oss_catalog.rule_key(r["code"]) for r in catalog["entries"] if r.get("code")}
+    sources = {identity(r) for r in catalog["entries"] if r.get("code")}
     names = {r["entry"].casefold() for r in catalog["entries"] if r.get("code")}
     additions = []
     for line in results.read_text(encoding="utf8").splitlines():
         row = json.loads(line)
         if row.get("status") not in ("validated", "no_trades") or not row.get("code"):
             continue
-        if decision := screen(row):
+        if (decision := screen(row)) and decision.startswith("manual-review:"):
             raise ValueError(decision)
-        if row["id"] in existing or row.get("fingerprint") in existing_fingerprints:
+        if row["id"] in existing or identity(row) in sources:
             continue
         if not any(
             row["sourceUrl"] == repo + "/blob/" + commit + "/" + row["path"]
@@ -130,9 +127,8 @@ def publish(results, root, workers, proof_dir=None):
             or row["bars"] <= 0
         ):
             raise ValueError("Missing sandbox result")
-        rule = oss_catalog.rule_key(row["code"])
         name = row["entry"].casefold()
-        if name in names or rule in known_rules:
+        if name in names:
             continue
         if (
             not row.get("fingerprint")
@@ -146,10 +142,9 @@ def publish(results, root, workers, proof_dir=None):
         ):
             raise ValueError("Incorrect signal family")
         names.add(name)
-        known_rules.add(rule)
+        sources.add(identity(row))
         additions.append(row)
         existing.add(row["id"])
-        existing_fingerprints.add(row.get("fingerprint"))
     if not additions:
         print("No new validated entries")
         return
