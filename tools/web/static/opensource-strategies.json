@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 851,
-    "validated": 699,
+    "total": 855,
+    "validated": 703,
     "noTrades": 100,
     "excluded": 52
   },
@@ -4068,6 +4068,12 @@
       "commit": "2b04fe4ebe33e971b1a8c79c54c0083927b2ff80",
       "license": "MIT",
       "scope": "ludoonchart · single-symbol daily target weights"
+    },
+    {
+      "repository": "https://github.com/aryangorde8/quantlab",
+      "commit": "caa394ac1f673b2999574010a9a7e47b612701c7",
+      "license": "MIT",
+      "scope": "Aryan Gorde · single-series target functions only"
     }
   ],
   "chunks": [
@@ -4290,6 +4296,10 @@
     {
       "file": "opensource-strategies-055.json",
       "sha256": "17c457acac5a2ab6b1538be1436f177ef254869d35c81f0890a6d5a1b20f5358"
+    },
+    {
+      "file": "opensource-strategies-056.json",
+      "sha256": "9c0c74497055481100695053bc5aa2512d3925284e8c06f077f603bef6084270"
     }
   ]
 }

@@ -83,5 +83,18 @@
     "comparison": "Saraid_AroonIndicator",
     "reason": "同一高低点先后判断，加近期高点阈值不足以证明独立",
     "evidence": "docs/oss-round46.md"
+  },
+  {
+    "repository": "https://github.com/4realinsane300/quant-backtest-strategies",
+    "commit": "2b04fe4ebe33e971b1a8c79c54c0083927b2ff80",
+    "path": "strategies/more.py",
+    "sourceFunction": "ibs_reversion",
+    "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+    "entries": [
+      "LudoonCalendar_Qibs_reversion"
+    ],
+    "comparison": "Ozsoy_stochastic",
+    "reason": "收盘在滚动高低范围内的相对位置，窗口缩为一根、退出阈值变化，锁存出入场结构相同",
+    "evidence": "docs/oss-round47.md"
   }
 ]

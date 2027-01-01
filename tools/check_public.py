@@ -58,6 +58,7 @@ ROOT_FILES = {
     "tools/web/tests/batch44_orders.txt",
     "tools/web/tests/batch45_orders.txt",
     "tools/web/tests/batch46_orders.txt",
+    "tools/web/tests/batch47_orders.txt",
     "tools/near_duplicates.json",
     "tools/web/tests/ampyfin_orders.txt",
     "tools/web/tests/ampyfin_followup.txt",
