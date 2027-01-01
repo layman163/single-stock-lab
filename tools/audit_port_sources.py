@@ -43,6 +43,7 @@ import import_daily61 as daily61
 import import_daily62 as daily62
 import import_daily63 as daily63
 import import_daily65 as daily65
+import import_daily67 as daily67
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -154,13 +155,13 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily30.importer(owner)) for owner in daily30.PROJECTS),
             *((getattr(a, owner), daily31.importer(owner)) for owner in daily31.PROJECTS),
             *((getattr(a, owner), daily66.importer(owner)) for owner in daily66.PROJECTS),
-            *((getattr(a, owner), daily35.importer(owner)) for owner in daily35.PROJECTS if owner not in daily36.PROJECTS),
+            *((getattr(a, owner), daily67.importer(owner)) for owner in daily35.PROJECTS if owner not in daily36.PROJECTS),
             *((getattr(a, owner), daily36.importer(owner)) for owner in daily36.PROJECTS),
             *((getattr(a, owner), daily37.importer(owner)) for owner in daily37.PROJECTS),
             *((getattr(a, owner), daily38.importer(owner)) for owner in daily38.PROJECTS if owner != daily38.R),
             *((getattr(a, owner), daily39.importer(owner)) for owner in daily39.PROJECTS if owner != daily39.X),
             *((getattr(a, owner), (daily65 if owner == daily65.X else daily42).importer(owner)) for owner in daily42.PROJECTS),
-            *((getattr(a, owner), daily43.importer(owner)) for owner in daily43.PROJECTS),
+            *((getattr(a, owner), daily67.importer(owner)) for owner in daily43.PROJECTS),
             *((getattr(a, owner), daily63.importer(owner)) for owner in daily44.PROJECTS),
             (getattr(a, daily47.OWNER), daily47.importer(daily47.OWNER)),
             (a.quantlab,daily47.importer(daily47.A)),
@@ -187,7 +188,7 @@ if __name__ == "__main__":
             (a.ludoon, daily63.importer(daily47.Q)),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
-            (a.viprasol, daily65.importer(daily65.V)),
+            (a.viprasol, daily67.importer(daily67.V)),
             (a.vnpy, import_vnpy_signals),
             (a.ta4j, import_ta4j_signals),
             (a.fmz, import_fmz_signals),

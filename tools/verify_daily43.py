@@ -89,14 +89,14 @@ def reference():
     print(json.dumps(output))
 
 
-def generate(roots, markets=None, workers=4, cash=100000):
+def generate(roots, markets=None, workers=4, cash=100000, *, build=records):
     if markets is None:
         markets = {m: bt.market(m, 768)["prices"] for m in bt.MODES}
     jobs = []
     data = {}
     for owner in PROJECTS:
         root = roots[owner]
-        for rec, row, logic in records(owner, root):
+        for rec, row, logic in build(owner, root):
             data[row["id"]] = {}
 
             def code(path, checkout=root, revision=rec["revision"]):
@@ -135,7 +135,7 @@ def verify(data, proofs=None):
     return bt.verify(data, proofs, frameworks={"MingCe"})
 
 
-def verify_demo(roots):
+def verify_demo(roots, *, build=records):
     request = {"source": "demo", "years": 0, "action": "run", "stake": 1, "fee": 0.05}
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -144,7 +144,7 @@ def verify_demo(roots):
     prices = buf.getvalue()
     catalog = {r["id"]: r for r in bt.oss_catalog.load()["entries"]}
     budgets = (10000, 100000)
-    tapes = {cash: generate(roots, {"demo": prices}, workers=2, cash=cash) for cash in budgets}
+    tapes = {cash: generate(roots, {"demo": prices}, workers=2, cash=cash, build=build) for cash in budgets}
 
     def check(key):
         row = catalog[key]

@@ -49,7 +49,7 @@ def reference():
     # Keep pinned SPY-only rules and the original bt_single function. Capture
     # its position argument without importing the downloader, plotting or CLI.
     path_alt = "quantihack_alt_data_50.py"
-    nodes = ast.parse(files[path_alt]).body
+    nodes = ast.parse(files.get(path_alt, "")).body
     names = {v[1] for v in job["rules"].values() if v[0] == "LolStar123"} | {
         "bt_single",
         "SMA",
@@ -74,7 +74,7 @@ def reference():
     alt = types.ModuleType("alt")
     alt.np, alt.pd = np, pd
     exec(compile(ast.Module(body=selected, type_ignores=[]), path_alt, "exec"), alt.__dict__)  # noqa: S102
-    original = alt.bt_single
+    original = getattr(alt, "bt_single", None)
     captured = []
 
     def capture(pos, close):
@@ -157,7 +157,7 @@ def reference():
                 converters={k: float for k in ("Open", "High", "Low", "Close", "Volume")},
             )
             full = upstream(owner, rule, df, True)
-            for n in (257, 513, 768):
+            for n in (257, 513, len(df)):
                 stream = space["DailySignal"]()
                 live = [
                     stream.step(r.Index.date(), r.Open, r.High, r.Low, r.Close, r.Volume)
@@ -170,6 +170,11 @@ def reference():
 
             if not ((full >= -1) & (full <= 1)).all():
                 raise ValueError("invalid weight")
+            if job.get("weights_only"):
+                results[key][mode] = full.astype(int).tolist()
+                if not np.array_equal(full, results[key][mode]):
+                    raise ValueError("Non-integral target")
+                continue
             orders = []
             cash, held, pending, prior = 100000.0, 0, 0, 0
             for w, o, c in zip(full, df.Open, df.Close, strict=True):

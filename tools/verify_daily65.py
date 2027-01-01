@@ -68,11 +68,11 @@ def reference():
     print(json.dumps(full.tolist()))
 
 
-def replay(payload):
-    if payload["path"] != BASE + "strategies.py":
+def replay(payload, *, module="strategies"):
+    if payload["path"] != BASE + module + ".py":
         return stock.replay(payload)
     parts = ["from __future__ import annotations"]
-    for file in ("metrics", "strategies", "engine"):
+    for file in ("metrics", module, "engine"):
         for node in ast.parse(payload["files"][BASE + file + ".py"]).body:
             if isinstance(node, ast.ImportFrom) and node.module in (
                 "__future__",
