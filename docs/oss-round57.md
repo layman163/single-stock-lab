@@ -42,6 +42,10 @@
 - [alpha-engine](https://github.com/RintuRifle/alpha-engine/blob/830d8de487db43f16c37331e9bedc8664dd3d30d/src/backtester/engine.py)需核对实际日线事件、费率配置与持仓状态。
 - [auric](https://github.com/TawonasheMAPAKO/auric/blob/9402effdf0a4677c275f8b76f704e494d3a336be/auric/backtest/engine.py)有独立保证金账户、价差及 ATR 滑点，不能直接套用本批映射。
 
+## 同步主线后的复核
+
+首轮验收后，在此功能分支合入主线 2f57cdb。用新的临时目录从该提交重建，生成的目录及 066 分片与首轮逐字节一致，重新计算的三行情委托与已提交文件相同。两次清单仅运行器摘要不同。同步后清单 SHA-256 为 `b1ce8c87d9b109e8132ebbd63a06133db241c2f1b7f90b02e5e7774db8af7e23`。演示验证 3.4 秒，发布及前缀 28.0 秒，原版和两档对照 14.0 秒，四槽三入口 39.4 秒。复现首轮应签出 995bcbc 并以 12b2d5d 为旧目录基线。
+
 ## 复现
 
 A 为上述固定版本的 gistrec/trade-lab Git 仓库，D 为临时目录。使用本批提交及已配置隔离器的云端环境。
@@ -49,7 +53,7 @@ A 为上述固定版本的 gistrec/trade-lab Git 仓库，D 为临时目录。�
 ```sh
 python tools/import_daily57.py "$A" "$D/candidates" --inventory "$D/inventory"
 python tools/validate_bulk_strategy_catalog.py validate "$D/candidates" --results "$D/v.jsonl" --workers 3
-git archive 12b2d5d tools/web/static | tar -x -C "$D"
+git archive 2f57cdb tools/web/static | tar -x -C "$D"
 root="$D/tools/web/static"
 python - "$root/opensource-strategies.json" <<'PY'
 import json, sys, pathlib
