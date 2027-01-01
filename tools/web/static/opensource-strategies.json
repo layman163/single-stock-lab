@@ -8,8 +8,8 @@
   "scannedFiles": 86,
   "skippedSyntax": [],
   "summary": {
-    "total": 874,
-    "validated": 720,
+    "total": 878,
+    "validated": 724,
     "noTrades": 102,
     "excluded": 52
   },
@@ -4098,6 +4098,12 @@
       "commit": "7681fe331fb638beab1ae20d3552c802bbaa9174",
       "license": "GPL-3.0-only",
       "scope": "whchien / ai-trader contributors · Backtrader classic strategies"
+    },
+    {
+      "repository": "https://github.com/JavaLuSir/backtrader_web",
+      "commit": "1e47d24d655e0b2b074d8004ffbe36cd9c0a7d0f",
+      "license": "Apache-2.0",
+      "scope": "JavaLuSir / backtrader_web contributors · PG trend breakout"
     }
   ],
   "chunks": [
@@ -4340,6 +4346,10 @@
     {
       "file": "opensource-strategies-060.json",
       "sha256": "72c48ec89ae9238514d37257dff6b86daa55c102a8ef967841e2d5431b0be224"
+    },
+    {
+      "file": "opensource-strategies-061.json",
+      "sha256": "0663af3c7a543ff7d537e70780bff485809d8336b5e3868d29488a28010f882c"
     }
   ]
 }

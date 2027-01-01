@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "2254a2a2f58371e4",
+      "title": "WCSignals · 三周期强弱确认与自然日退出",
+      "entry": "WCSignals_TripleRsiStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/rsi.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/rsi.py",
+      "framework": "WCSignals",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第37–104行。120日RSI高于55、60日低于75、20日连续三根高于55且比两根前提升超过2%买入。自委托日起超过60个自然日且收盘低于60日均线才平仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为10/0、10/0、4/0、1/0、0/0。两档演示最低权益约10000、100000，三组10万探针最低约76122。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "TripleRsiStrategy",
+      "sourceLines": [
+        37,
+        104
+      ],
+      "sourceSha256": "4ec44496bf64d0cdfe4856d719e18bf727cb13da19671b967f5143c4e448b613",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/rsi.py": "4ec44496bf64d0cdfe4856d719e18bf727cb13da19671b967f5143c4e448b613",
+        "ai_trader/backtesting/strategies/indicators.py": "e3751a5958aa05cab145e6db8d883e47c3827de1d2df3480e5c8140443ff69b0"
+      },
+      "fingerprint": "34e4d635565cd6856bcc61edaa46c1b62d1b4bcb8c11f0ce1d6889387528bdb7",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/rsi.py#L37-L104\n# Indicator: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/indicators.py#L200-L241\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass TripleRSI(bt.Indicator):\n    lines = ('signal', 'value')\n\n    def __init__(self, rsi_short, rsi_mid, rsi_long, oversold, overbought):\n        self.rsi_short = bt.indicators.RSI(period=rsi_short)\n        self.rsi_mid = bt.indicators.RSI(period=rsi_mid)\n        self.rsi_long = bt.indicators.RSI(period=rsi_long)\n        self.oversold = oversold\n        self.overbought = overbought\n\n    def next(self):\n        value = 0\n        cond_1 = self.rsi_long[0] > self.oversold\n        value += abs(self.rsi_long[0] - self.oversold)\n        cond_2 = self.rsi_mid[0] < self.overbought\n        value += abs(self.rsi_mid[0] - self.overbought)\n        recent_short_rsi = self.rsi_short.get(size=3)\n        cond_3 = min([r > self.oversold for r in recent_short_rsi])\n        cond_4 = self.rsi_short[0] / self.rsi_short[-2] - 1 > 0.02\n        value += abs(self.rsi_short[0] / self.rsi_short[-2])\n        self.lines.signal[0] = 1 if cond_1 & cond_2 & cond_3 & cond_4 else -1\n        self.lines.value[0] = value\n\nclass WCSignals_TripleRsiStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    Triple RSI Strategy - Multi-timeframe RSI confirmation with time-based exit.\\n\\n    Uses three RSI indicators at different timeframes (short, medium, long) to\\n    generate high-confidence signals. Requires alignment across multiple timeframes\\n    for entry. Time-based exit prevents indefinite holding periods.\\n\\n    Entry Logic (Buy):\\n    - TripleRSI signal > 0 (all three RSI indicators aligned bullishly)\\n\\n    Exit Logic (Sell):\\n    - Close price falls below 60-period SMA (trend reversal) AND\\n    - Position held for minimum 60 days (time filter)\\n\\n    Parameters:\\n    - rsi_short (int): Short-term RSI period [default: 20]\\n    - rsi_mid (int): Medium-term RSI period [default: 60]\\n    - rsi_long (int): Long-term RSI period [default: 120]\\n    - holding_period (int): Minimum holding period in days [default: 60]\\n    - oversold (int): RSI level for oversold condition [default: 55]\\n    - overbought (int): RSI level for overbought condition [default: 75]\\n\\n    Notes:\\n    - TripleRSI synthesizes three timeframes to reduce false signals\\n    - Time-based exit (60 days) ensures position cycling and risk management\\n    - SMA trend filter prevents selling in early uptrend\\n    - Works well with buy-and-hold bias; filters mean-reversion trades\\n    '\n    params = dict(rsi_short=20, rsi_mid=60, rsi_long=120, holding_period=60, oversold=55, overbought=75)\n\n    def __init__(self):\n        self.rsi = TripleRSI(self.data.close, rsi_short=self.params.rsi_short, rsi_mid=self.params.rsi_mid, rsi_long=self.params.rsi_long, oversold=self.params.oversold, overbought=self.params.overbought)\n        self.sma = bt.indicators.MovingAverageSimple(self.data.close, period=60)\n        self.entry_date = None\n\n    def next(self):\n        buy_signal = self.rsi > 0\n        close_signal = self.data.close[0] < self.sma[0]\n        if self.position.size == 0:\n            if buy_signal:\n                self.buy()\n                self.entry_date = self.datetime.date(ago=0)\n        else:\n            holding_period = (self.datetime.date(ago=0) - self.entry_date).days\n            if close_signal and holding_period > self.params.holding_period:\n                self.close()\n                self.entry_date = None\n",
+      "fills": 10,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "rsi_short": 20,
+        "rsi_mid": 60,
+        "rsi_long": 120,
+        "holding_period": 60,
+        "oversold": 55,
+        "overbought": 75
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "69bb92451c5911980873a6ae715b89cd53a43294df8440522fb26fc7af6e7a8b",
+          "directions": "41a966d9450bc228c4ed929b6002c0353cf59c2135c542d8757e458e620676c4"
+        },
+        "cycle": {
+          "fills": 1,
+          "rejected": 0,
+          "sha256": "5c55de2a08755fe62d2a675eee5b9fcbdc64e9e9ee3d8aa6a555cff7ab4dfeb1",
+          "directions": "191b5abde79c0b45b22c98127227ea29467648bd2b7305df151eb377f23380fa"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "fa2bdee7c5f8db57",
+      "title": "WCSignals · 双线正区间金叉",
+      "entry": "WCSignals_MACDStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/macd.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/macd.py",
+      "framework": "WCSignals",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第6–67行。MACDEXT双线严格为正且金叉买入，死叉清仓。使用TA-Lib三段EMA。1万、10万演示及趋势、周期、冲击的成交/拒单分别为66/0、66/0、19/0、0/0、8/0。两档演示最低权益约9232、92322，三组10万探针最低约90243。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "MACDStrategy",
+      "sourceLines": [
+        6,
+        67
+      ],
+      "sourceSha256": "ce1ea223199dbc57aa686249ea16efe92e32b5611f1e5781da6c5beb30688488",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/macd.py": "ce1ea223199dbc57aa686249ea16efe92e32b5611f1e5781da6c5beb30688488"
+      },
+      "fingerprint": "f093fae3b1189d77b028271a7460935dfa9102c5ce6c2925f86736026819cb59",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/macd.py#L6-L67\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass WCSignals_MACDStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    MACD Strategy - Trend-following via moving average crossovers and histogram.\\n\\n    MACD consists of three components:\\n    - DIF (MACD line): Fast EMA (12-day) - Slow EMA (26-day); measures momentum\\n    - DEA (Signal line): EMA of the DIF line; acts as trigger for crossovers\\n    - MACD Histogram: DIF - DEA; visually shows momentum strength and divergence\\n\\n    Entry Logic (Buy):\\n    - Golden cross: DIF crosses above DEA (bullish crossover)\\n    - AND both DIF and DEA are above zero (uptrend context)\\n\\n    Exit Logic (Sell):\\n    - Death cross: DIF crosses below DEA (bearish crossover)\\n    - No histogram confirmation needed for exit (captures reversals quickly)\\n\\n    Parameters:\\n    - fastperiod (int): Fast EMA period [default: 12]\\n    - slowperiod (int): Slow EMA period [default: 22]\\n    - signalperiod (int): Signal line (DEA) EMA period [default: 8]\\n\\n    Notes:\\n    - Golden cross indicates momentum shift from negative to positive\\n    - Death cross indicates reversal from positive to negative momentum\\n    - Positive histogram confirmation on buy reduces false signals\\n    - MACD works well on daily and longer timeframes\\n    - Relatively slow indicator; lags on fast intraday moves\\n    '\n    params = dict(fastperiod=12, slowperiod=22, signalperiod=8)\n\n    def __init__(self):\n        kwargs = {'fastperiod': self.p.fastperiod, 'fastmatype': bt.talib.MA_Type.EMA, 'slowperiod': self.p.slowperiod, 'slowmatype': bt.talib.MA_Type.EMA, 'signalperiod': self.p.signalperiod, 'signalmatype': bt.talib.MA_Type.EMA}\n        self.macd = bt.talib.MACDEXT(self.data0.close, **kwargs)\n        self.crossover = bt.indicators.CrossOver(self.macd.macd, self.macd.macdsignal, plot=False)\n        self.above = bt.And(self.macd.macd > 0.0, self.macd.macdsignal > 0.0)\n        self.buy_signal = bt.And(self.above, self.crossover == 1)\n        self.sell_signal = self.crossover == -1\n        self.order = None\n\n    def next(self):\n        if self.order:\n            return\n        if not self.position:\n            if self.buy_signal[0]:\n                self.buy()\n        elif self.sell_signal[0]:\n            self.sell()\n",
+      "fills": 66,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "fastperiod": 12,
+        "slowperiod": 22,
+        "signalperiod": 8
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 19,
+          "rejected": 0,
+          "sha256": "df9c40a3024a765c3dcfc1ae9357acbc79c88a1a672cf90b894e6334abe97100",
+          "directions": "a4d604b5c3994fa9fb5df45eb7915f96a1f9ddf2099a7fa3e86e1b24e7dedfa0"
+        },
+        "cycle": {
+          "fills": 0,
+          "rejected": 0,
+          "sha256": "3f3c8972e18d81a74047a699375f94e19eb48425571f87f2472732102786fea7",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "shock": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "6d3ef0964afb7c8aa437108ccad1d384cf2262739f849ded2d7dd6136d805f41",
+          "directions": "e851adc4a378571cbf2947750bc4c332eaa79d42b850213676112c09265a6de8"
+        }
+      }
+    },
+    {
+      "id": "0599903c173268e1",
+      "title": "WCSignals · 低波动近期新高与双条件退场",
+      "entry": "WCSignals_RiskAverseStrategy",
+      "path": "ai_trader/backtesting/strategies/classic/risk_averse.py",
+      "sourceUrl": "https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/risk_averse.py",
+      "framework": "WCSignals",
+      "license": "GPL-3.0-only",
+      "note": "标准化研究回放，原成本及收益不可直接比较。保留原版按可用现金95%除以收盘价买入小数股，持仓信号离场全平，次开市价。原默认单边0.1425%，平台0.05%，费用会改变后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。来自经典规则模块，不使用机器学习。策略源文件第7–76行。20日蜡烛路径波动低于8%、近五收盘触百日高、五日均量超过十万、60日振幅比低于30%才买，至少两项失效才退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为17/0、17/0、4/0、8/0、3/0。两档演示最低权益约5199、51988，三组10万探针最低约80948。部分样本成交稀疏。有场景权益不足初始资金七成，回撤风险高。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "whchien / ai-trader contributors",
+      "sourceFunction": "RiskAverseStrategy",
+      "sourceLines": [
+        7,
+        76
+      ],
+      "sourceSha256": "74f66e8f054bf8dd870bf0135bdee251f9bc2bde90edcf9b0caac0380c0306e7",
+      "sourceFiles": {
+        "LICENSE": "fe3eea6c599e23a00c08c5f5cb2320c30adc8f8687db5fcec9b79a662c53ff6b",
+        "ai_trader/backtesting/strategies/base.py": "33f620dd9d57f47004b57d54dd9ef1fe806fd32dfa7f11430bc52985693854cc",
+        "ai_trader/utils/backtest.py": "be790e19e0b5aa04506afec0122932649a4d70e91cd3720d0a854638b55b85dd",
+        "ai_trader/backtesting/strategies/classic/risk_averse.py": "74f66e8f054bf8dd870bf0135bdee251f9bc2bde90edcf9b0caac0380c0306e7",
+        "ai_trader/backtesting/strategies/indicators.py": "e3751a5958aa05cab145e6db8d883e47c3827de1d2df3480e5c8140443ff69b0"
+      },
+      "fingerprint": "f45d705207f32282ea593f1b11973d1a86efade5ea18cb87bede871f62ac405d",
+      "code": "# SPDX-License-Identifier: GPL-3.0-only\n# Source: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/classic/risk_averse.py#L7-L76\n# Indicator: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/indicators.py#L94-L117\n# Indicator: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/indicators.py#L120-L154\n# Indicator: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/indicators.py#L157-L176\n# Indicator: https://github.com/whchien/ai-trader/blob/7681fe331fb638beab1ae20d3552c802bbaa9174/ai_trader/backtesting/strategies/indicators.py#L179-L197\n# Author: whchien / ai-trader contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# GPLv3, no warranty. See LICENSE and https://www.gnu.org/licenses/gpl-3.0.html\nimport backtrader as bt\nclass RecentHigh(bt.Indicator):\n    lines = ('new_high',)\n\n    def __init__(self, short_period: int=5, long_period: int=100):\n        self.addminperiod(long_period)\n        self.short_period = short_period\n        self.long_period = bt.indicators.Highest(self.data.close, period=long_period)\n\n    def next(self):\n        recent_highs = self.data.close.get(size=self.short_period)\n        has_new_high = -1\n        for recent_high in recent_highs:\n            if recent_high >= self.long_period:\n                has_new_high = 1\n        self.lines.new_high[0] = has_new_high\n\nclass DailyCandleVolatility(bt.Indicator):\n    lines = ('volatility', 'avg_volatility')\n\n    def __init__(self):\n        self.close = self.data.close\n        self.high = self.data.high\n        self.low = self.data.low\n        self.open = self.data.open\n        self.bullish_candle = self.close >= self.open\n\n    def next(self):\n        if self.bullish_candle[0]:\n            bullish_volatility = abs(self.close[-1] - self.open[0]) + abs(self.open[0] - self.low[0]) + abs(self.low[0] - self.high[0]) + abs(self.high[0] - self.close[0])\n            self.lines.volatility[0] = bullish_volatility\n        else:\n            bearish_volatility = abs(self.close[-1] - self.open[0]) + abs(self.open[0] - self.high[0]) + abs(self.high[0] - self.low[0]) + abs(self.low[0] - self.close[0])\n            self.lines.volatility[0] = bearish_volatility\n\nclass AverageVolatility(bt.Indicator):\n    lines = ('volatility', 'avg_volatility')\n\n    def __init__(self, period: int):\n        self.addminperiod(period)\n        self.ma_close = bt.indicators.MovingAverageSimple(self.data.close, period=period)\n        self.volatility = DailyCandleVolatility(self.data)\n        self.ma_volatility = bt.indicators.MovingAverageSimple(self.volatility, period=period)\n        self.lines.avg_volatility = self.ma_volatility / self.ma_close * 100\n\n    def next(self):\n        pass\n\nclass DiffHighLow(bt.Indicator):\n    lines = ('diff',)\n\n    def __init__(self, period: int=60):\n        self.addminperiod(period)\n        self.lowest_low = bt.indicators.Lowest(self.data.low, period=period)\n        self.highest_high = bt.indicators.Highest(self.data.high, period=period)\n        self.lines.diff = 1 - self.lowest_low / self.highest_high\n\n    def next(self):\n        pass\n\nclass WCSignals_RiskAverseStrategy(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    Risk Averse Strategy - Multi-factor selection of stable, liquid, trending stocks.\\n\\n    Combines four independent conditions to identify high-quality trading opportunities\\n    with low volatility, upward momentum, high liquidity, and narrow price ranges.\\n    Entry requires ALL four conditions; exit triggers when 2+ conditions deteriorate.\\n\\n    Entry Logic (Buy):\\n    - Condition 1: Low volatility (candle volatility < threshold)\\n    - Condition 2: Recent new high (bullish momentum)\\n    - Condition 3: High trading volume (>100K shares daily average)\\n    - Condition 4: Narrow price range (high/low spread < threshold)\\n    - Buy Signal: ALL four conditions must be true\\n\\n    Exit Logic (Sell):\\n    - Exit when 2 or more conditions become false (safety margin)\\n    - Prevents holding through deteriorating market conditions\\n\\n    Parameters:\\n    - volatility_period (int): Period for volatility calculation [default: 20]\\n    - high_low_period (int): Period for price range analysis [default: 60]\\n    - vol_period (int): Period for volume moving average [default: 5]\\n    - volatility_threshold (float): Maximum volatility to accept [default: 8]\\n    - high_low_threshold (float): Maximum high/low spread ratio [default: 0.3]\\n\\n    Notes:\\n    - Multi-factor approach reduces correlation with market regime\\n    - Requires new highs + low volatility = trending consolidation\\n    - High volume filter ensures liquidity and conviction\\n    - Conservative exit (2+ conditions) allows some flexibility\\n    - Targets swing trades in quality stocks; 5-20 day typical holding\\n    '\n    params = dict(volatility_period=20, high_low_period=60, vol_period=5, volatility_threshold=8, high_low_threshold=0.3)\n\n    def __init__(self):\n        self.candle_volatility = AverageVolatility(self.data, period=self.params.volatility_period)\n        self.has_new_high = RecentHigh(self.data)\n        self.past_vol = bt.indicators.SimpleMovingAverage(self.data.volume, period=self.params.vol_period)\n        self.diff_high_low = DiffHighLow(self.data, period=self.params.high_low_period)\n\n    def next(self):\n        cond_1 = self.candle_volatility.avg_volatility[0] < self.params.volatility_threshold\n        cond_2 = self.has_new_high.new_high[0] > 0\n        cond_3 = self.past_vol[0] > 100 * 1000\n        cond_4 = self.diff_high_low.diff[0] < self.params.high_low_threshold\n        conditions = [cond_1, cond_2, cond_3, cond_4]\n        buy_signal = all(conditions)\n        close_signal = sum((not cond for cond in conditions)) >= 2\n        if self.position:\n            if close_signal:\n                self.close()\n        elif buy_signal:\n            self.buy()\n",
+      "fills": 17,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "volatility_period": 20,
+        "high_low_period": 60,
+        "vol_period": 5,
+        "volatility_threshold": 8,
+        "high_low_threshold": 0.3
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 4,
+          "rejected": 0,
+          "sha256": "393fb09428c9660b433f4874cc8f0df6be47da584019a58d06e3ac1b65662b10",
+          "directions": "e2368c07674720aa472d9450ef16fb6c7bba201fce4211f200828288f6c9a812"
+        },
+        "cycle": {
+          "fills": 8,
+          "rejected": 0,
+          "sha256": "4860d2d7062c03a905905f4ce27af84efe9689213f4c4db7b7cc8f7e8c6e2433",
+          "directions": "80123f434ed8b47c9332b5e665acbbb8fd12a7a48dcae2a1ef3b6b9fec80c65d"
+        },
+        "shock": {
+          "fills": 3,
+          "rejected": 0,
+          "sha256": "e4b071701051a8f153c3f35eb4ad319406b5c0991fae1ed97cff4e32582b20e4",
+          "directions": "6efd8dbcb94bc7d1451321d968224db5542cea6ce3b9f7393810e90c16c2b76a"
+        }
+      }
+    },
+    {
+      "id": "a6df2ab5800da669",
+      "title": "BTWeb · 长趋势突破与收盘跟踪",
+      "entry": "BTWeb_PGTrendBreakoutATR",
+      "path": "strategies/pg_trend_breakout_atr.py",
+      "sourceUrl": "https://github.com/JavaLuSir/backtrader_web/blob/1e47d24d655e0b2b074d8004ffbe36cd9c0a7d0f/strategies/pg_trend_breakout_atr.py",
+      "framework": "BTWeb",
+      "license": "Apache-2.0",
+      "note": "标准化研究回放，原成本及收益不可直接比较。来源筛查时1星。次开市价，原默认单边0.1%，平台0.05%，费用影响后续股数。跳空可能拒单，无额外滑点或强平，不代表可投资业绩。策略源文件第44–235行。收盘高于EMA200并突破前55根高点入场，按权益1%除三倍ATR和95%资金上限折整股，资金允许时最少一股。收盘低于前20根低点或入场后高水位减三倍ATR退出，无盘中止损。1万、10万演示及趋势、周期、冲击的成交/拒单分别为18/0、18/0、9/0、7/0、6/0。两档演示最低权益约10000、100000，三组10万探针最低约96820。部分样本成交稀疏。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "JavaLuSir / backtrader_web contributors",
+      "sourceFunction": "PGTrendBreakoutATR",
+      "sourceLines": [
+        44,
+        235
+      ],
+      "sourceSha256": "4aa06b356bb0bc78872c205cb22e69c16b6cdd7b6aa19347476069a9a622002f",
+      "sourceFiles": {
+        "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "btweb/backtest.py": "08aee0126ef475579e897dedbe84ceb611895aaf35c58222c062d374adc7f51e",
+        "strategies/pg_trend_breakout_atr.py": "4aa06b356bb0bc78872c205cb22e69c16b6cdd7b6aa19347476069a9a622002f"
+      },
+      "fingerprint": "c72e670f29377365244595b44a5719a8e86f39ff10587858b21242541a5a4521",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# Source: https://github.com/JavaLuSir/backtrader_web/blob/1e47d24d655e0b2b074d8004ffbe36cd9c0a7d0f/strategies/pg_trend_breakout_atr.py#L44-L235\n# Author: JavaLuSir / backtrader_web contributors\n# Modified for StockLab 2027-01-01: inline indicators, omit logging, install original percent sizer.\n# Apache-2.0, no warranty. See docs/licenses/Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0\nimport backtrader as bt\nimport math\nclass BTWeb_PGTrendBreakoutATR(bt.Strategy):\n\n    def start(self):\n        self.setsizer(bt.sizers.PercentSizer(percents=95))\n    '\\n    趋势突破ATR策略\\n    \\n    结合趋势过滤、突破入场和ATR移动止损的趋势跟踪策略。\\n    只做多，不做空。\\n    '\n    params = (('entry_breakout', 55), ('exit_breakout', 20), ('trend_ema', 200), ('atr_period', 20), ('atr_stop_mult', 3.0), ('risk_per_trade', 0.01), ('max_alloc', 0.95))\n\n    def __init__(self):\n        self.order = None\n        self.entry_price = None\n        self.highest_since_entry = None\n        self.high_n = bt.indicators.Highest(self.data.high, period=self.p.entry_breakout)\n        self.low_n = bt.indicators.Lowest(self.data.low, period=self.p.exit_breakout)\n        self.ema = bt.indicators.ExponentialMovingAverage(self.data.close, period=self.p.trend_ema)\n        self.atr = bt.indicators.ATR(self.data, period=self.p.atr_period)\n\n    def notify_order(self, order):\n        if order.status in [order.Submitted, order.Accepted]:\n            return\n        if order.status == order.Completed:\n            if order.isbuy():\n                self.entry_price = float(order.executed.price)\n                self.highest_since_entry = self.entry_price\n            elif order.issell() and self.position.size == 0:\n                self.entry_price = None\n                self.highest_since_entry = None\n        if order.status in [order.Completed, order.Canceled, order.Margin, order.Rejected]:\n            self.order = None\n\n    def _calc_size(self):\n        atr_value = float(self.atr[0])\n        price = float(self.data.close[0])\n        if not math.isfinite(atr_value) or atr_value <= 0 or (not math.isfinite(price)) or (price <= 0):\n            return 0\n        equity = float(self.broker.getvalue())\n        risk_cash = equity * float(self.p.risk_per_trade)\n        stop_distance = atr_value * float(self.p.atr_stop_mult)\n        if stop_distance <= 0:\n            return 0\n        by_risk = int(risk_cash / stop_distance)\n        by_alloc = int(equity * float(self.p.max_alloc) / price)\n        size = max(0, min(by_risk, by_alloc))\n        if size < 1 and by_alloc >= 1:\n            size = 1\n        return size\n\n    def next(self):\n        if self.order:\n            return\n        close = float(self.data.close[0])\n        prev_high = float(self.high_n[-1])\n        prev_low = float(self.low_n[-1])\n        if self.position.size > 0:\n            if self.highest_since_entry is None:\n                self.highest_since_entry = close\n            else:\n                self.highest_since_entry = max(float(self.highest_since_entry), close)\n            atr_value = float(self.atr[0])\n            trailing_stop = float(self.highest_since_entry) - float(self.p.atr_stop_mult) * atr_value if atr_value > 0 else float('-inf')\n            exit_by_channel = close < prev_low if math.isfinite(prev_low) else False\n            exit_by_trailing = close < trailing_stop\n            if exit_by_channel or exit_by_trailing:\n                self.order = self.close()\n                return\n        if self.position.size == 0:\n            trend_ok = close > float(self.ema[0])\n            breakout = close > prev_high if math.isfinite(prev_high) else False\n            if trend_ok and breakout:\n                size = self._calc_size()\n                if size > 0:\n                    self.order = self.buy(size=size)\n",
+      "fills": 18,
+      "rejected": 0,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {
+        "entry_breakout": 55,
+        "exit_breakout": 20,
+        "trend_ema": 200,
+        "atr_period": 20,
+        "atr_stop_mult": 3.0,
+        "risk_per_trade": 0.01,
+        "max_alloc": 0.95
+      },
+      "prefixChecks": {
+        "trend": {
+          "fills": 9,
+          "rejected": 0,
+          "sha256": "99ebd0180f5b05340aa39d0f30d091bb978dee459ff6226ee981fda8f96979ac",
+          "directions": "a6750ef9a4e7ffae616fcba82f279b715e0ab7659c9bf4b2e6cbfc8a6727cfe7"
+        },
+        "cycle": {
+          "fills": 7,
+          "rejected": 0,
+          "sha256": "51e083f365f4ceaa96f192f7a2429916ce5ead57a272df8ab5d934c3b5cdf3bd",
+          "directions": "cff7e8b0aad0b2b1002602c58ebb7124a837887650c545b06c4ae2045494dbd7"
+        },
+        "shock": {
+          "fills": 6,
+          "rejected": 0,
+          "sha256": "b08b7ca9e14222c43919149f668877d2cab7e3b858b5225c2c2aac72f6ba0b73",
+          "directions": "9023ad7252e16c291a105505a697f2905939bc061217bea2cd6037f35e8bc4d4"
+        }
+      }
+    }
+  ]
+}

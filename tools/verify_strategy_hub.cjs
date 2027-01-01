@@ -50,6 +50,7 @@ s.stdout.once("data", async (port) => {
     }
     const p = await connect();
     const batches = [
+      ["--risk52", ["WCSignals","BTWeb"], 4],
       ["--risk51", ["WCClassic"], 5],
       ["--risk50", ["CrazyAlgo"], 3],
       ["--risk49", ["TrendLab"], 9],
