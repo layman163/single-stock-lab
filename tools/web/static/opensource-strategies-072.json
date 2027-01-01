@@ -1,0 +1,874 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "309dd92aa27d492a",
+      "title": "LiangTargets · 五十日价格强度配置",
+      "entry": "LiangTargets_Lmomentum",
+      "path": "src/strategies.py",
+      "sourceUrl": "https://github.com/244196806qq/quant-research-platform/blob/19c49e186681201bd5efc6616d0bda997f9b904b/src/strategies.py",
+      "framework": "LiangTargets",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。原 simulate_strategy 默认单股手工权重1、每日固定敞口、禁杠杆，原始信号裁至0至1，预热期默认满仓。所选收盘同时作为 Adj Close；原版按前日权重乘收盘收益，默认零费用及滑点、无整手门槛。源文件第68–74行。收盘与50日均线之比超过1时满仓，否则含预热期持有20%。1万、10万演示及趋势、周期、冲击的成交/拒单分别为298/11、508/198、399/71、440/66、405/35。两档演示最低权益约9113、93975，三组10万探针最低约47872。换手频繁，成本敏感。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 198 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "Devin Liang",
+      "sourceLines": [
+        68,
+        74
+      ],
+      "sourceSha256": "b93d709c26c7c7ad9a7d9d4c41ed2c77dbc79e637d5be0fdc081f23d6d1fa0e0",
+      "sourceFiles": {
+        "LICENSE": "06bea2c6e78c2083bd217a782c94b2d59195e94b133ecef1e953ef5ac2da5c0d",
+        "src/indicators.py": "7d9801b0c14b9b7c8bad3ae42b15c403cb87e0eded0730156d323449fd3208b5",
+        "src/backtest.py": "928836707ab8969937d2750a8e10e02e8cec147031b81504796993a7dff97e1c",
+        "src/position_sizing.py": "2e7e8296dfb9950d9fc9ebeaf0a4b5d7c46448a8859920b36d49403fd4fd2175",
+        "src/strategies.py": "b93d709c26c7c7ad9a7d9d4c41ed2c77dbc79e637d5be0fdc081f23d6d1fa0e0"
+      },
+      "fingerprint": "a6efe24bb0fd847fff4e82073843f41a4c3ed4f7185b0e9a9183047b25ae1321",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/244196806qq/quant-research-platform/blob/19c49e186681201bd5efc6616d0bda997f9b904b/src/strategies.py#L68-L74\n# Author: Devin Liang\n# Modified for StockLab: Lmomentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 Devin Liang\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        weight=1 if i>=49 and c>np.mean(C[-50:]) else .2\n        return weight\n\nclass LiangTargets_Lmomentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "sourceFunction": "momentum_strategy",
+      "fills": 508,
+      "rejected": 198,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 399,
+          "rejected": 71,
+          "sha256": "9873c6f32a2b624eefbe08aac00b359939692b0d98d63dc0938f63a9216a72b0",
+          "directions": "e158d5865450c49017fa6970a3c071b0cc4539fa30103c6b3a60c2e6fc5efb51"
+        },
+        "cycle": {
+          "fills": 440,
+          "rejected": 66,
+          "sha256": "7827382e257a2ff7980d73a25eb4ef88aedfb78d5baed9d0cbd6ae221fddcb26",
+          "directions": "220b7eaeb59410a67a3230c0ad12f702246bc8b59a6d6f3179839a8c8838030e"
+        },
+        "shock": {
+          "fills": 405,
+          "rejected": 35,
+          "sha256": "1955f5efb16d8c66e41cd9bdd9f6de879f5dc791ddba7e503b2462b61a277327",
+          "directions": "251e8568e1770d48f2ac154e0135968bcac84aa8a83de857cc555ef0f872d1d7"
+        }
+      }
+    },
+    {
+      "id": "f304fa2bafc5771c",
+      "title": "LudoonSignals · 百日趋势",
+      "entry": "LudoonSignals_Qsma_trend",
+      "path": "strategies/library.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第10–13行。收盘高于100日均线持有，否则空仓。1万、10万演示及趋势、周期、冲击的成交/拒单分别为16/4、18/114、17/19、45/44、39/48。两档演示最低权益约9898、96317，三组10万探针最低约46103。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 114 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "sma_trend",
+      "sourceLines": [
+        10,
+        13
+      ],
+      "sourceSha256": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/library.py": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962"
+      },
+      "fingerprint": "8d8ab16df931f845356c1ab53b68e843a62787b1ec855883498717cf7435fc6c",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py#L10-L13\n# Author: ludoonchart\n# Modified for StockLab: Qsma_trend, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        weight=int(i>=99 and c>np.mean(C[-100:]))\n        return weight\n\nclass LudoonSignals_Qsma_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 18,
+      "rejected": 114,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 19,
+          "sha256": "e70b279aecf7476ec5bbe646303b768bd007742ed0bb2ed70f0ed4445530be8b",
+          "directions": "fd50646c2a5b46e39a54daf459235d2e2ac19692a536fcbaea68e2e95abc6110"
+        },
+        "cycle": {
+          "fills": 45,
+          "rejected": 44,
+          "sha256": "f6b0f83305df6edec6afa7a09f99cb12888431becfc28aed899922fe3b5fdad9",
+          "directions": "72498e61594877dc061f58fa3197d978b4f23dfa3c5475eb4c3ea7bbc16bc3f4"
+        },
+        "shock": {
+          "fills": 39,
+          "rejected": 48,
+          "sha256": "37593bc8578283884a66bc5147a8cc830eb12575c2d7d1e79e31bb145ad26435",
+          "directions": "b58b4fb53d3ca7480d487cb1080e26c68865b3c140a1e3a3e1bf37ec041a0b76"
+        }
+      }
+    },
+    {
+      "id": "754951f56131f97c",
+      "title": "LudoonSignals · 双均线方向",
+      "entry": "LudoonSignals_Qdual_ma",
+      "path": "strategies/library.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第16–19行。20日均线高于100日均线时持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为14/8、15/27、13/14、28/23、20/33。两档演示最低权益约10000、100000，三组10万探针最低约33585。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 27 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "dual_ma",
+      "sourceLines": [
+        16,
+        19
+      ],
+      "sourceSha256": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/library.py": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962"
+      },
+      "fingerprint": "d5eca0060337fa54d91119ee92bd0f95a203596228f1506a62eedd0f687893f2",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py#L16-L19\n# Author: ludoonchart\n# Modified for StockLab: Qdual_ma, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        weight=int(i>=99 and np.mean(C[-20:])>np.mean(C[-100:]))\n        return weight\n\nclass LudoonSignals_Qdual_ma(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 15,
+      "rejected": 27,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 13,
+          "rejected": 14,
+          "sha256": "104fcd5270b711317bc99e89339fcaf01b77f264ba28758795d1a6835f91a0ca",
+          "directions": "dbfae9a530a3b7628385b638d923d4b630a012c7f272f4c9006e93acac045760"
+        },
+        "cycle": {
+          "fills": 28,
+          "rejected": 23,
+          "sha256": "9a0ae2284bdbcf27046362783eed35dfcbdfcd2f4e8cfc928deea7396a1b0dab",
+          "directions": "992176f8e82e91945cbbe5e1d76c2b619891c812a87df011cc926193fe256551"
+        },
+        "shock": {
+          "fills": 20,
+          "rejected": 33,
+          "sha256": "e5f8e52676b2af0549446ff3fe17a8e337fc9cc8e200d0834db521f7721ee296",
+          "directions": "09c4ce64c23ef02b23f633a24a83a3732a3bd3a04858b5d3ca51144be93a40dd"
+        }
+      }
+    },
+    {
+      "id": "f80bdc3cf13b8df4",
+      "title": "LudoonSignals · 收盘越过前高低",
+      "entry": "LudoonSignals_Qdonchian",
+      "path": "strategies/library.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第22–34行。收盘越过前55根最高价入，跌破前20根最低价出，不含当日。1万、10万演示及趋势、周期、冲击的成交/拒单分别为14/2、15/128、7/91、20/27、14/24。两档演示最低权益约10000、96317，三组10万探针最低约49357。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 128 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "donchian",
+      "sourceLines": [
+        22,
+        34
+      ],
+      "sourceSha256": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/library.py": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962"
+      },
+      "fingerprint": "06b05cba1cbd52f6bed1121afe34cd1ee958bf1c2936cc1deb5f5b8ea387697a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py#L22-L34\n# Author: ludoonchart\n# Modified for StockLab: Qdonchian, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        buy=i>=55 and c>max(H[-56:-1])\n        sell=i>=20 and c<min(L[-21:-1])\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qdonchian(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 15,
+      "rejected": 128,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 91,
+          "sha256": "28ce9830125a9d217e0fbd2874e18838970012deab0d6dc9370afddda175495a",
+          "directions": "8466a4238e2308336f9bb1b22a25e86d0442b819646dbdcf5c65cc44417865d1"
+        },
+        "cycle": {
+          "fills": 20,
+          "rejected": 27,
+          "sha256": "4418c180a0e017c7ffdbcad958d5f69385c325c241ffd71151d551e1b9a2e8a2",
+          "directions": "9162dc9a8f3ef243275cff05ce6c92c54e4983cbb52f37e7fccdea300814ac0a"
+        },
+        "shock": {
+          "fills": 14,
+          "rejected": 24,
+          "sha256": "1c717cfe8c1f0331adcc6e275e92e8a0ff91f266780840755b1a19d8a49ef0b1",
+          "directions": "3822124934f1c2d39129ef44d8bcb4980eebf045ad24e21f6b7e497552ca109d"
+        }
+      }
+    },
+    {
+      "id": "3290d5ebd1c17ca1",
+      "title": "LudoonSignals · 九十日正动量",
+      "entry": "LudoonSignals_Qts_momentum",
+      "path": "strategies/library.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第37–39行。收盘高于90根前收盘持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为17/5、20/12、12/15、37/65、22/43。两档演示最低权益约8309、85626，三组10万探针最低约49706。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 12 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "ts_momentum",
+      "sourceLines": [
+        37,
+        39
+      ],
+      "sourceSha256": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/library.py": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962"
+      },
+      "fingerprint": "b977dce8a1dc1872453a9db750631931f86d3b12fe63233f2ce583ad77873d27",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py#L37-L39\n# Author: ludoonchart\n# Modified for StockLab: Qts_momentum, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        weight=int(i>=90 and c>C[-91])\n        return weight\n\nclass LudoonSignals_Qts_momentum(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 20,
+      "rejected": 12,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 15,
+          "sha256": "f19fc2fe6ba89cab60d22512a29990659d664921792c7a6cf691d7557ee52cf0",
+          "directions": "e4bbf383448ecdfbc959997fbf4d66e9087adffb3f46ae18889b9ac6e884d31d"
+        },
+        "cycle": {
+          "fills": 37,
+          "rejected": 65,
+          "sha256": "e599a7e6202ca5fc1175d367f68099f6f04908b1be89fb1512e23d16d7447ad3",
+          "directions": "f3d2823dc7641124801b18e37abbb606c3a49c4ee247ca0982a04ccbd008094b"
+        },
+        "shock": {
+          "fills": 22,
+          "rejected": 43,
+          "sha256": "5de22e0c40533fa21527fb5fc825dfbe0c209e29c022f7f5bdaae093618b3903",
+          "directions": "f9caa6e177155dd718a8dfec0f4431885e1fa561ef9b2386a749b58f8a8ca526"
+        }
+      }
+    },
+    {
+      "id": "918ae8233a3d3194",
+      "title": "LudoonSignals · 强弱回归",
+      "entry": "LudoonSignals_Qrsi_reversion",
+      "path": "strategies/library.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第42–58行。指数平滑14期强弱低于30入，高于50出，平均跌幅为零时输出零。1万、10万演示及趋势、周期、冲击的成交/拒单分别为15/3、16/83、15/2、18/195、12/172。两档演示最低权益约2814、38068，三组10万探针最低约20434。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 83 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "rsi_reversion",
+      "sourceLines": [
+        42,
+        58
+      ],
+      "sourceSha256": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/library.py": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962"
+      },
+      "fingerprint": "6a74f90c9ab12771cd416e4f575836fa021813edf00ef761f05a723b25dd57b3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py#L42-L58\n# Author: ludoonchart\n# Modified for StockLab: Qrsi_reversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        a=1/14\n        if i:\n            d=c-C[-2]\n            s.up=max(0,d) if i==1 else (1-a)*s.up+a*max(0,d)\n            s.down=max(0,-d) if i==1 else (1-a)*s.down+a*max(0,-d)\n        r=100-100/(1+s.up/s.down) if s.down else float('nan')\n        if not s.down:return 0\n        buy=r<30\n        sell=r>50\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qrsi_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 16,
+      "rejected": 83,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 2,
+          "sha256": "c9e38d41cba79f2620a4634ed09080da3103544d3b76cebd3497a39b25ec602d",
+          "directions": "e1a19fcf63cb33c3127f2d657bc5640acb680ee882c08f4ae256db0c1d529d9e"
+        },
+        "cycle": {
+          "fills": 18,
+          "rejected": 195,
+          "sha256": "b592c83af56244e2a60ee25d4b35950647343f8a122933035b5eafcafc0c353e",
+          "directions": "76c725090adfcc57164df216ad7002dcc613ab8d18bb85bd80f90015111b6e3a"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 172,
+          "sha256": "36c5e959b2542ad5adb113d96b33352599ea70087886333f4ed22b8c6ee25c77",
+          "directions": "27fef39f96d36ad8b28c6be53b70e54b67c2580efd33d5c47f6079bf4b344a4e"
+        }
+      }
+    },
+    {
+      "id": "7da286807f40ac09",
+      "title": "LudoonSignals · 下轨回归中线",
+      "entry": "LudoonSignals_Qbollinger_reversion",
+      "path": "strategies/library.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第61–76行。20日总体标准差两倍下轨外买入，收复中线退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为12/3、15/85、17/3、39/145、12/231。两档演示最低权益约2548、31215，三组10万探针最低约15103。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 85 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "bollinger_reversion",
+      "sourceLines": [
+        61,
+        76
+      ],
+      "sourceSha256": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/library.py": "e81c7576eaa1605589c31f08d65c6d13e29a970219ae49f7c82614f0e4454962"
+      },
+      "fingerprint": "5662a4843a40c60ae423ac518bc49185a6c1725d58e95754f54205df2b0bc70b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/library.py#L61-L76\n# Author: ludoonchart\n# Modified for StockLab: Qbollinger_reversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        m=np.mean(C[-20:]) if i>=19 else float('nan')\n        d=2*np.std(C[-20:])\n        buy=c<m-d\n        sell=c>=m\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qbollinger_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 15,
+      "rejected": 85,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 17,
+          "rejected": 3,
+          "sha256": "1b357b423c44791306f81e878d47a841af61e158b2cb31eb777951da20fc3a54",
+          "directions": "d59c3b99c3c81a41eba2b52282f5e24f07fb8f335add484e1e3b386310290c0d"
+        },
+        "cycle": {
+          "fills": 39,
+          "rejected": 145,
+          "sha256": "1cfa69cceed5bb07afc524e51089e8a5ba33c172c1e4a2e80c7b7cad61b5b16f",
+          "directions": "c7efb3a7355a02f6dcfb1ac6395b869b5ca9020a87fef2327502d2ebc7efc620"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 231,
+          "sha256": "583a4f6c4c68dd0a2c483f1d48c4baaae82c420a4c04cf5597bd2ef95063ddf4",
+          "directions": "8fbae0345dbce0ddbb1b661122ad9ff145013569ba287435c5b9d07d695f1b32"
+        }
+      }
+    },
+    {
+      "id": "8ed2ec4d54b0941b",
+      "title": "LudoonSignals · 上轨趋势",
+      "entry": "LudoonSignals_Qbollinger_breakout",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第126–130行。收盘突破20日两倍总体标准差上轨买入，跌破中线退出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为20/15、15/231、12/177、50/83、17/169。两档演示最低权益约9722、99842，三组10万探针最低约65689。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 231 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "bollinger_breakout",
+      "sourceLines": [
+        126,
+        130
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "2fd9dbecf7846a0a36b2c3d0fd5d1c0c6fd8be52a3ae52c174461bf9c45b9ff4",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L126-L130\n# Author: ludoonchart\n# Modified for StockLab: Qbollinger_breakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        m=np.mean(C[-20:]) if i>=19 else float('nan')\n        d=2*np.std(C[-20:])\n        buy=c>m+d\n        sell=c<m\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qbollinger_breakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 15,
+      "rejected": 231,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 177,
+          "sha256": "609a3fea5ecf565f70a83e84063b756ee61c7addf60f28a0383540d4a2345910",
+          "directions": "686c70dd68a026a5d5c62be41cd101a1699d71d1c03fea6e52b026b526722aa5"
+        },
+        "cycle": {
+          "fills": 50,
+          "rejected": 83,
+          "sha256": "7fbf5a9bb21cdf63ab3dcab8d8020c12728f0a45d9e6399061a59937f2635e53",
+          "directions": "b53d0ed20c70b0c5294c48519adc826514bf98ff98acfc4df4d90888b74d25b4"
+        },
+        "shock": {
+          "fills": 17,
+          "rejected": 169,
+          "sha256": "3b1591c264762216a9f948a35317b1361dccfd9c4bf9bf957c4d2a8f4696253e",
+          "directions": "171972069bf75f91b2ffe2f99cd877eff9ff08e1a6767d058a2a9f5815007d14"
+        }
+      }
+    },
+    {
+      "id": "3333b21f2df4c0ae",
+      "title": "LudoonSignals · 双指数均线方向",
+      "entry": "LudoonSignals_Qema_cross",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第39–42行。12日指数均线高于26日时持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为23/16、17/221、7/187、54/29、35/51。两档演示最低权益约10000、99415，三组10万探针最低约18408。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 221 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "ema_cross",
+      "sourceLines": [
+        39,
+        42
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "65d8d7ebcd80cbd45eab2d72c93d861e9c483dab64d646a2504e27c14561305a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L39-L42\n# Author: ludoonchart\n# Modified for StockLab: Qema_cross, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.fast=c if not i else (1-2/13)*s.fast+2/13*c\n        s.slowema=c if not i else (1-2/27)*s.slowema+2/27*c\n        weight=int(s.fast>s.slowema)\n        return weight\n\nclass LudoonSignals_Qema_cross(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 17,
+      "rejected": 221,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 7,
+          "rejected": 187,
+          "sha256": "b49eb158ee1289682303ae49d1032b15d558d7e9910df28a0dc883ce51014602",
+          "directions": "8b3ed2968b8362456449eb448a129ea0e98b36d98383da9200dafd10c315d96d"
+        },
+        "cycle": {
+          "fills": 54,
+          "rejected": 29,
+          "sha256": "dcdca479a0e96be9a806338ece009c89cadfb88e019f8304ef610808704b4eb5",
+          "directions": "5d27fc8dc3dfd7ac2bcd4cf6c1676e71ef00ea54ca480c90a64d2760a3111b2d"
+        },
+        "shock": {
+          "fills": 35,
+          "rejected": 51,
+          "sha256": "21aa3efbce260809a8077f8a191e8e732d79e9b9c6de2ac19b987caa11ed18e6",
+          "directions": "8bcfc608cd8dc99bbab33aa5cea714bfcadba510b25e503e87d066aa78fb0155"
+        }
+      }
+    },
+    {
+      "id": "2ad0eb5b419a343e",
+      "title": "LudoonSignals · 指数差与信号线",
+      "entry": "LudoonSignals_Qmacd",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第45–49行。12和26日指数线差高于其9日指数均线时持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为102/25、100/219、45/229、29/229、38/214。两档演示最低权益约5277、51246，三组10万探针最低约82921。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 219 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "macd",
+      "sourceLines": [
+        45,
+        49
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "fa8f99cb82feca19e9d7b30e4737974b018f83ae8fa4910d5c02ddb536a32771",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L45-L49\n# Author: ludoonchart\n# Modified for StockLab: Qmacd, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.fast=c if not i else (1-2/13)*s.fast+2/13*c\n        s.slowema=c if not i else (1-2/27)*s.slowema+2/27*c\n        line=s.fast-s.slowema\n        s.sig=.8*s.sig+.2*line if i else line\n        weight=int(line>s.sig)\n        return weight\n\nclass LudoonSignals_Qmacd(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 100,
+      "rejected": 219,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 45,
+          "rejected": 229,
+          "sha256": "f1cc103f6fac69dcb793686475795a74233ead517d829baef760ced61c00408e",
+          "directions": "db8abc498bedda56c6ca4e5e7a4105c265bf6a0efc342e495af78a2d41f6b293"
+        },
+        "cycle": {
+          "fills": 29,
+          "rejected": 229,
+          "sha256": "d47d63727b01c7446fa47dc870b9690306e76d70c90cf5e3435a80677e29be21",
+          "directions": "0ecf0f90747d31f14110bed69d11aa34ef6e69508862e52abbed8760503dc9e9"
+        },
+        "shock": {
+          "fills": 38,
+          "rejected": 214,
+          "sha256": "fed00609d01b76b4b94cc9602e9f9c955bb3237f0de9a9766e7d7dd08a9ca789",
+          "directions": "056ad28f6beb8c755e8f06aa26f508cc9929b15ffbf70d970d0fa47b99c762d7"
+        }
+      }
+    },
+    {
+      "id": "f7c28ee6f54ac1ea",
+      "title": "LudoonSignals · 三层趋势",
+      "entry": "LudoonSignals_Qtriple_ma",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第52–56行。10、50及200日均线严格多头排列时持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为13/2、15/12、10/5、2/41、0/30。两档演示最低权益约9748、96506，三组10万探针最低约78919。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 12 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "triple_ma",
+      "sourceLines": [
+        52,
+        56
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "6ef2d6dc81fa34c8ffc521ab93cf504859c313b7a30169a59bec301fd7546ff4",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L52-L56\n# Author: ludoonchart\n# Modified for StockLab: Qtriple_ma, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        weight=int(i>=199 and np.mean(C[-10:])>np.mean(C[-50:])>np.mean(C[-200:]))\n        return weight\n\nclass LudoonSignals_Qtriple_ma(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 15,
+      "rejected": 12,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 10,
+          "rejected": 5,
+          "sha256": "7e5cc5cf6d6e7a27186aa9c51dff7200f2375c780d6fcd581b569f292c41d4f0",
+          "directions": "8a5b6c2c4ade5370c69b2834c3eef8aee28049dfdacd88f3ed71fd5bbefe6a83"
+        },
+        "cycle": {
+          "fills": 2,
+          "rejected": 41,
+          "sha256": "ab756a7900c6cdd5a1dd2a19c9948b6fc8e9a754bed35c216922a42258ca4b82",
+          "directions": "d8812f26f61a08aab5d3654a7c891a2c61defc16d001c15daf12e5f6c10dd065"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 30,
+          "sha256": "4a83b65af7913f8d35eb8b3a607586e7c04e9ed9488e582996a8ff05d59f2453",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "ce36396d8a5a2ae5",
+      "title": "LudoonSignals · 真实波幅上沿",
+      "entry": "LudoonSignals_Qkeltner_breakout",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第118–123行。收盘越过20日指数线加两倍20日简单真实波幅入，跌破指数线退。1万、10万演示及趋势、周期、冲击的成交/拒单分别为34/18、15/267、6/166、43/67、15/133。两档演示最低权益约9722、99842，三组10万探针最低约71174。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 267 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "keltner_breakout",
+      "sourceLines": [
+        118,
+        123
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "c0dbb740eb8fed7f07b845bc215515e04a6c3628a2e5a309d3d9e1b5139fcfa3",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L118-L123\n# Author: ludoonchart\n# Modified for StockLab: Qkeltner_breakout, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(max(h-l,abs(h-C[-2]),abs(l-C[-2])) if i else h-l)\n        s.prev=c if not i else (1-2/21)*s.prev+2/21*c\n        buy=i>=19 and c>s.prev+2*np.mean(s.vols[-20:])\n        sell=c<s.prev\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qkeltner_breakout(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 15,
+      "rejected": 267,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 166,
+          "sha256": "2b35ddb7279f8234705bec93d1cb721ca91a7eff03dee79dbb8c1fe7175cedab",
+          "directions": "5706c130e5e126d602ef7e0f210fa2f7905798d8911d4204ba5ed7079bb6f9c9"
+        },
+        "cycle": {
+          "fills": 43,
+          "rejected": 67,
+          "sha256": "7c7e3ee7d734ecb2a345c89164833b09fac0745b282ec956fca07efb8e7fd7c1",
+          "directions": "8c9e8f5e7ba46007feb634b8dfa4b6fe2099bc14acfbfb102d8a299b71fb1260"
+        },
+        "shock": {
+          "fills": 15,
+          "rejected": 133,
+          "sha256": "cf977dd6caae228f45f9a09603e52d635f1d22e7c954984ca94e0d4d432dd1b4",
+          "directions": "2378f05a8697773c33e0bf1e553d3f7c99b05c027097e5a973af4ab6c768e368"
+        }
+      }
+    },
+    {
+      "id": "40198674ec4bb063",
+      "title": "LudoonSignals · 递推波幅趋势",
+      "entry": "LudoonSignals_Qsupertrend",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第65–88行。10日真实波幅三倍，前收盘穿越才重置对应轨道，收盘突破递推轨道切换。1万、10万演示及趋势、周期、冲击的成交/拒单分别为48/24、24/273、6/178、56/76、27/60。两档演示最低权益约8293、97286，三组10万探针最低约46764。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 273 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "supertrend",
+      "sourceLines": [
+        65,
+        88
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "8fac1346636c822f38a4b9d09bb8e1c2b9d39051033121c0374cf3da4ae87f2b",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L65-L88\n# Author: ludoonchart\n# Modified for StockLab: Qsupertrend, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(max(h-l,abs(h-C[-2]),abs(l-C[-2])) if i else h-l)\n        if i<9:return 0\n        m=(h+l)/2\n        d=3*np.mean(s.vols[-10:])\n        if i==9:\n            s.hi,s.lo=m+d,m-d\n            s.active=c>m\n        else:\n            if m+d<s.hi or C[-2]>s.hi:s.hi=m+d\n            if m-d>s.lo or C[-2]<s.lo:s.lo=m-d\n            if s.active:\n                if c<s.lo:s.active=False\n            elif c>s.hi:s.active=True\n        weight=int(s.active)\n        return weight\n\nclass LudoonSignals_Qsupertrend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 24,
+      "rejected": 273,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 6,
+          "rejected": 178,
+          "sha256": "9abd599b5ff973b252f9f31a5a6ea79fe07993459ec009dd3921a83791b4722a",
+          "directions": "98c1f57994d0c2ffeb04daa14c8589934c78e0d0d822d6ce634e6031354c9bca"
+        },
+        "cycle": {
+          "fills": 56,
+          "rejected": 76,
+          "sha256": "98768431d2f83320caea546a28fda16fd9334e843f21b2ba99f02b7c98b45f61",
+          "directions": "024cf89fd0c94d617336dda1752d62602fb15a3afd32f447942fcf17445525e7"
+        },
+        "shock": {
+          "fills": 27,
+          "rejected": 60,
+          "sha256": "b37e368a9346bb5a4c9589c52aebff884161a131218e1b8287cbf756f7f20deb",
+          "directions": "2572c17a24e1252d745dbd50ccd9d426c2bce0662b0ca80a6ba349aee2a2655a"
+        }
+      }
+    },
+    {
+      "id": "72b66ca6eae1dc71",
+      "title": "LudoonSignals · 方向强度趋势",
+      "entry": "LudoonSignals_Qadx_trend",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第91–106行。前28根空仓，14期平滑方向强度超过25且正方向占优时持有。1万、10万演示及趋势、周期、冲击的成交/拒单分别为40/15、25/159、15/169、47/90、39/64。两档演示最低权益约9759、96461，三组10万探针最低约71120。部分场景拒单多于成交，结果受执行限制影响大。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 159 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "adx_trend",
+      "sourceLines": [
+        91,
+        106
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "ab819aa0242dc3af14a0f995aed721048a166b295e2aa439759aeb83421ddb1a",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L91-L106\n# Author: ludoonchart\n# Modified for StockLab: Qadx_trend, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.vols.append(max(h-l,abs(h-C[-2]),abs(l-C[-2])) if i else h-l)\n        a=1/14\n        u=h-H[-2] if i else 0\n        d=L[-2]-l if i else 0\n        s.up=(1-a)*s.up+a*(u if u>d and u>0 else 0)\n        s.down=(1-a)*s.down+a*(d if d>u and d>0 else 0)\n        s.atr=s.vols[-1] if not i else (1-a)*s.atr+a*s.vols[-1]\n        if not s.atr or not s.up+s.down:return 0\n        p=100*s.up/s.atr\n        q=100*s.down/s.atr\n        dx=100*abs(p-q)/(p+q)\n        s.prev=dx if np.isnan(s.prev) else (1-a)*s.prev+a*dx\n        weight=int(i>=28 and s.prev>25 and p>q)\n        return weight\n\nclass LudoonSignals_Qadx_trend(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 25,
+      "rejected": 159,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 15,
+          "rejected": 169,
+          "sha256": "afee5f5104eb15edf6ba16d5467b91652c77f7ebc6a9af19071b53220e91ba7c",
+          "directions": "e27a446ba5dcfb78d1974ec3f3e0db2073f1d9773eb824e8388eb215637b94f9"
+        },
+        "cycle": {
+          "fills": 47,
+          "rejected": 90,
+          "sha256": "17b6179459c281f306b9131cf49581706243fde9ab147f15b379b7b1c6302382",
+          "directions": "f1142e1b09d9b7b841a2f07a4f4a50bfe507bbf61f88979043083bfee65bcb13"
+        },
+        "shock": {
+          "fills": 39,
+          "rejected": 64,
+          "sha256": "56d1e34dd7b2f3e62a61f1ddaee0e96609040f1e8b949e9b9f4cdaef52625689",
+          "directions": "1edd183a268cee422536fce83a1d92f2c486290d6b23d165fb61916b951e1f8b"
+        }
+      }
+    },
+    {
+      "id": "24093afdf82b0f40",
+      "title": "LudoonSignals · 长趋势内短跌",
+      "entry": "LudoonSignals_Qrsi2_dip",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第160–164行。高于200日均线且两日强弱低于10时入，高于5日均线出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为81/14、40/133、12/23、13/25、0/12。两档演示最低权益约3772、86745，三组10万探针最低约54591。部分样本成交稀疏。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 133 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "rsi2_dip",
+      "sourceLines": [
+        160,
+        164
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "ce6e10a0f023d3274976e934645ebdf43700605aedcee3b13c5b7e12c8e11ae5",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L160-L164\n# Author: ludoonchart\n# Modified for StockLab: Qrsi2_dip, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        a=.5\n        if i:\n            d=c-C[-2]\n            s.up=max(0,d) if i==1 else (1-a)*s.up+a*max(0,d)\n            s.down=max(0,-d) if i==1 else (1-a)*s.down+a*max(0,-d)\n        r=100-100/(1+s.up/s.down) if s.down else float('nan')\n        buy=i>=199 and r<10 and c>np.mean(C[-200:])\n        sell=i>=4 and c>np.mean(C[-5:])\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qrsi2_dip(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 40,
+      "rejected": 133,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 12,
+          "rejected": 23,
+          "sha256": "4852adc7e49f95f053f94afcb002542c56c18bd30376ab8ff7c5136b4dbe7f6d",
+          "directions": "15254e3bcef1691e523de96ed09f9ba331ba82220c37a99fa4e859d0d25c3503"
+        },
+        "cycle": {
+          "fills": 13,
+          "rejected": 25,
+          "sha256": "643bd9bf85cc4b03ce0fe366bd82d215a2804250b0f30e4a2006f168a5aaf025",
+          "directions": "f68160462e6f3fa21be898aa60928ddd4fb25a8c591063c150b73278a798247e"
+        },
+        "shock": {
+          "fills": 0,
+          "rejected": 12,
+          "sha256": "430de791c3c3782dc4110e66ad970dbe0ecda169d3e77c8a6febfeeaf51b9820",
+          "directions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      }
+    },
+    {
+      "id": "c613e6258b2eaa6d",
+      "title": "LudoonSignals · 区间收盘反转",
+      "entry": "LudoonSignals_Qstochastic_reversion",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第167–171行。14日收盘位置低于20入，高于50退，区间为零不触发。1万、10万演示及趋势、周期、冲击的成交/拒单分别为42/12、47/54、31/12、57/58、52/79。两档演示最低权益约3124、32411，三组10万探针最低约14391。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 54 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "stochastic_reversion",
+      "sourceLines": [
+        167,
+        171
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "cc897843816d9ce9dbb58eed79453626737bc211bdabbff4aae20867f0a4eafd",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L167-L171\n# Author: ludoonchart\n# Modified for StockLab: Qstochastic_reversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        lo=min(L[-14:])\n        hi=max(H[-14:])\n        k=100*(c-lo)/(hi-lo) if i>=13 and hi>lo else float('nan')\n        buy=k<20\n        sell=k>50\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qstochastic_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 47,
+      "rejected": 54,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 31,
+          "rejected": 12,
+          "sha256": "fdf398369de0561e7646eb12dfa149d8ce4a39b19e373a83e20bbc0e797ec6bd",
+          "directions": "4bf147412ad8f8414bc4b6a647c0da26352e8a33f0b83a41d39e99a470291037"
+        },
+        "cycle": {
+          "fills": 57,
+          "rejected": 58,
+          "sha256": "cc1106ee7c07f014d6ed4bb18e121f6cb0f40a67bff6d71835b46ba1c46ab050",
+          "directions": "e4e01d5b297d49a7e1b5fb90bcb22d8f43966156bccf8c224d20b74d96c51c10"
+        },
+        "shock": {
+          "fills": 52,
+          "rejected": 79,
+          "sha256": "fc5285162d7b8dd767a0dd6f9e433fa05419db1c4ccc58dbefd00c7ae4e02f2f",
+          "directions": "c63fcc44db932b242155f33e50633f1a0362aedd092b9e718e94d1ea60a52029"
+        }
+      }
+    },
+    {
+      "id": "32148b366b152a60",
+      "title": "LudoonSignals · 典型价回归",
+      "entry": "LudoonSignals_Qcci_reversion",
+      "path": "strategies/more.py",
+      "sourceUrl": "https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py",
+      "framework": "LudoonSignals",
+      "license": "MIT",
+      "note": "标准化研究回放，原成本及收益不可直接比较。收盘按权益和目标权重向零取整股，次开成交、单边0.05%、不另模拟滑点，满仓易因费用或跳空拒单，实际仓位可能持续偏离目标。不模拟借券、强平，极端行情可能出现非正权益，不代表可投资业绩。按实际成交记账，空翻多可能平空成交、开多拒单，手续费只扣一次。复现原日线连续目标。原版按前日目标乘收盘收益，按换手扣费0.1%及滑点0.05%，不计算整股。平台逐日按目标调仓，即使目标不变也可能再次委托。源文件第174–180行。20日典型价相对平均绝对偏差指标低于负100入，高于零出。1万、10万演示及趋势、周期、冲击的成交/拒单分别为33/8、36/106、24/9、36/199、12/265。两档演示最低权益约2993、34899，三组10万探针最低约13034。部分场景拒单多于成交，结果受执行限制影响大。有场景权益不足初始资金七成，回撤风险高。按上游实际入口计数，可能与其他策略相似。 合成回测中出现 106 次拒单或保证金不足。",
+      "status": "validated",
+      "reason": "隔离回测通过。",
+      "author": "ludoonchart",
+      "sourceFunction": "cci_reversion",
+      "sourceLines": [
+        174,
+        180
+      ],
+      "sourceSha256": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60",
+      "sourceFiles": {
+        "LICENSE": "69cac9c2ef642afe94fbe2e10c32fe205faa02b818d39f4734f2d09ef1689d8a",
+        "backtest/engine.py": "49b1f64a8bc316d444c2f4897e6fe032f17cbf7cf06e19eb389758878913f361",
+        "strategies/more.py": "bf7686fa5ded4c3bd46b1d6761c9cfd09195e4254e4161c2d4163a2aad4d1e60"
+      },
+      "fingerprint": "d740484e8eb02c877bf7737be5507331edb1f8d6c4961dcee11ec47759ecc163",
+      "code": "# SPDX-License-Identifier: MIT\n# Source: https://github.com/4realinsane300/quant-backtest-strategies/blob/2b04fe4ebe33e971b1a8c79c54c0083927b2ff80/strategies/more.py#L174-L180\n# Author: ludoonchart\n# Modified for StockLab: Qcci_reversion, daily streaming, next-open integer orders\n# MIT License\n\n# Copyright (c) 2026 ludoonchart\n\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n\n# The above copyright notice and this permission notice shall be included in all\n# copies or substantial portions of the Software.\n\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n# SOFTWARE.\n\nimport numpy as np\nclass DailySignal:\n    def __init__(s):\n        s.C,s.H,s.L,s.O,s.vols,s.slow=[],[],[],[],[],[]\n        s.active=s.up=s.down=False\n        s.side=s.until=s.flow=s.atr=s.valid=s.decay=0\n        s.top=s.bottom=s.prev=float('nan')\n\n    def step(s,day,o,h,l,c,v):\n        C,H,L,O=s.C,s.H,s.L,s.O\n        i=len(C)\n        C.append(c)\n        H.append(h)\n        L.append(l)\n        O.append(o)\n        s.slow.append((h+l+c)/3)\n        if i<19:return 0\n        x=np.array(s.slow[-20:])\n        d=np.mean(np.abs(x-x.mean()))\n        cci=(x[-1]-x.mean())/(.015*d) if d else float('nan')\n        buy=cci<-100\n        sell=cci>0\n        if s.active:\n            if sell:s.active=False\n        elif buy:s.active=True\n        return int(s.active)\n\nclass LudoonSignals_Qcci_reversion(bt.Strategy):\n    def __init__(self):\n        self.rule=DailySignal()\n\n    def next(self):\n        c=self.data.close[0]\n        w=self.rule.step(self.data.datetime.date(0),self.data.open[0],self.data.high[0],self.data.low[0],c,self.data.volume[0])\n        self.order_target_size(target=int(self.broker.getvalue()*w/c))\n\n",
+      "fills": 36,
+      "rejected": 106,
+      "shortBars": 0,
+      "bars": 1005,
+      "params": {},
+      "prefixChecks": {
+        "trend": {
+          "fills": 24,
+          "rejected": 9,
+          "sha256": "8a777ca826bc301643fbced28c03ac89a81020c336ec716c1cf7a4b47f34875b",
+          "directions": "590414ddedd060307733a2050d07e9a025d1502ce3bee0c6c5d6ddc8f02773aa"
+        },
+        "cycle": {
+          "fills": 36,
+          "rejected": 199,
+          "sha256": "c84945bb771a3117d7e0a4889e0f2ede13cc23e2b1e065a5f1a802e6934165d2",
+          "directions": "fec5fa73e9158bcaa817920ba7184301c4cc4757e29a013e124f5e37c0a42eff"
+        },
+        "shock": {
+          "fills": 12,
+          "rejected": 265,
+          "sha256": "4cf81d4042cbf45c23221f8e814e316df156d0f39794a23669643425cf751c80",
+          "directions": "8fbae0345dbce0ddbb1b661122ad9ff145013569ba287435c5b9d07d695f1b32"
+        }
+      }
+    }
+  ]
+}

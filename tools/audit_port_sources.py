@@ -41,6 +41,7 @@ import import_daily59 as daily59
 import import_daily60 as daily60
 import import_daily61 as daily61
 import import_daily62 as daily62
+import import_daily63 as daily63
 import import_daily_bt as daily_bt
 import import_daily_systems as daily
 import import_fmz_signals
@@ -158,7 +159,7 @@ if __name__ == "__main__":
             *((getattr(a, owner), daily39.importer(owner)) for owner in daily39.PROJECTS if owner != daily39.X),
             *((getattr(a, owner), (daily62 if owner == daily62.X else daily42).importer(owner)) for owner in daily42.PROJECTS),
             *((getattr(a, owner), daily43.importer(owner)) for owner in daily43.PROJECTS),
-            *((getattr(a, owner), daily62.importer(owner)) for owner in daily44.PROJECTS),
+            *((getattr(a, owner), daily63.importer(owner)) for owner in daily44.PROJECTS),
             (getattr(a, daily47.OWNER), daily47.importer(daily47.OWNER)),
             (a.quantlab,daily47.importer(daily47.A)),
             (a.techrules, daily48.importer(daily48.A)),
@@ -181,7 +182,7 @@ if __name__ == "__main__":
             (a.stockdaily, daily60.importer(daily60.A)),
             (a.swingoffline, daily61.importer(daily61.A)),
             (a.duckling, daily54.importer(daily54.A)),
-            (a.ludoon, daily62.importer(daily47.Q)),
+            (a.ludoon, daily63.importer(daily47.Q)),
             (a.pine, import_pine_signals),
             (a.ampyfin, import_ampyfin),
             (a.vnpy, import_vnpy_signals),
