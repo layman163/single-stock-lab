@@ -107,14 +107,17 @@ class Flip(bt.Strategy):
       selected = data.entries.filter((r) => frameworks.includes(r.framework));
       assert.equal(selected.length, systems ? 27 : scale ? 4 : users || research ? 14 : 9);
     }
+    const links = [];
     for (const r of selected) {
       await p.fill("#search", r.entry);
       const anchor = p.locator('#cards a[href*="' + r.id + '"]');
       const u = new URL(await anchor.getAttribute("href"), url);
       assert.equal(u.origin, url);
       assert.equal(u.pathname, "/studio");
-      const q = await ctx.newPage();
-      try {
+      links.push([r,u]);
+    }
+    const q = p;
+    for (const [r,u] of links) {
         await q.goto(u.href);
         await q.waitForFunction(
           (x) => document.querySelector("#entry").value === x,
@@ -175,9 +178,7 @@ class Flip(bt.Strategy):
           assert.equal(result.fills.length, r.fills);
         }
         if (manifest) console.log("PASS " + JSON.stringify({id:r.id,budgets:[...budgets],fills:r.fills,rejected:r.rejected}));
-      } finally {
-        await q.close();
-      }
+
     }
     console.log(selected.length, "Chromium OK");
   } catch (e) {

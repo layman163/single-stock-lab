@@ -50,6 +50,7 @@ s.stdout.once("data", async (port) => {
     }
     const p = await connect();
     const batches = [
+      ["--risk64", ["StocksXClasses"], 22],
       ["--risk63", ["LiangTargets", "LudoonSignals"], 17],
       ["--risk62", ["StocksXRecords", "LiangDailyRecords", "LudoonRecords"], 8],
       ["--risk61", ["SwingOffline"], 5],
@@ -97,7 +98,7 @@ s.stdout.once("data", async (port) => {
         rows.push(...catalog.entries.filter(r => r.framework === "Finlib" || r.id === "99d6c54687edb6a3"));
         assert.equal(rows.length, expected + 9);
       }
-      const studio = await p.context().newPage();
+      const studio = p, notices = new Map();
       for (const row of rows) {
         await p.fill("#query", "oss:" + row.id);
         await p.click(".item button");
@@ -114,6 +115,14 @@ s.stdout.once("data", async (port) => {
         if (flag !== "--risk28") assert.match(row.note, /标准化研究回放.*原成本及收益不可直接比较.*不代表可投资业绩/);
         else assert.match(row.note, /不模拟借券.*强平.*持续偏离目标.*不能当作可投资业绩/);
         await p.click("#dismiss");
+        notices.set(row.id, shown);
+      }
+      await p.fill("#query", "native:w75");
+      await p.click(".item button");
+      await p.waitForSelector("#editor[open]");
+      assert.equal(await p.locator("#fields .oss-risk").count(), 0);
+      for (const row of rows) {
+        const shown = notices.get(row.id);
         await studio.goto(new URL("/studio?opensource=" + row.id, url).href);
         const banner = studio.locator("#ossRisk");
         await banner.waitFor({state: "visible",timeout:12000});
@@ -131,10 +140,6 @@ s.stdout.once("data", async (port) => {
         assert.match(await summary.getAttribute("title"), /不重复扣费/);
         console.log("Visible", await summary.innerText());
       }
-      await p.fill("#query", "native:w75");
-      await p.click(".item button");
-      await p.waitForSelector("#editor[open]");
-      assert.equal(await p.locator("#fields .oss-risk").count(), 0);
       return;
     }
     await p.fill("#query", "native:w75");
