@@ -215,6 +215,7 @@ class RemoteTests(unittest.TestCase):
         with patch.object(self.broker, "submit", side_effect=AssertionError) as submit:
             for action, more in (
                 ("studio", fork),
+                ("replay", fork),
                 ("imports", {"code": CODE}),
                 ("start", dict(**CFG, selection=[fork])),
             ):
@@ -293,7 +294,7 @@ class RemoteTests(unittest.TestCase):
         self.post({"action": "resume", "id": job})
         done = self.stopped(job)
         self.assertEqual(done["state"], "complete")
-        self.assertEqual(done["summaries"][0], first["summaries"][0])
+        self.assertEqual(next(s for s in done["summaries"] if s["uid"] == native["uid"]), first["summaries"][0])
         detail = self.post({"action": "detail", "id": job, "uid": OSS})
         self.assertEqual(detail["executor"], execution.TARGET)
         self.assertEqual(detail["plan"]["strategies"][0]["hash"], oss["hash"])

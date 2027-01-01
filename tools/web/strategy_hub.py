@@ -99,8 +99,30 @@ def originals():
     return rows, (public, sources)
 
 
+def describe(row):
+    """Derive UI capabilities after hashing. No client capability grants permission."""
+    adapter = evaluation.adapter(row)
+    stale = not adapter.isolated and row["codeHash"] != native_hash_cached()
+    return {
+        "isolated": adapter.isolated,
+        "sourceEditor": adapter.isolated,
+        "editable": row["origin"] == "private",
+        "stale": stale,
+        "accounting": adapter.accounting,
+        "scored": evaluation.SCORED,
+        "diagnostics": adapter.diagnostics,
+        "prefix": True,
+        "requiresIndex": not adapter.isolated
+        and evaluation.requires_reference(
+            {"strategies": [{"engine": row["engine"], "id": row["rule"], "params": row["params"]}]}
+        ),
+    }
+
+
 def metadata(row):
-    return {k: v for k, v in row.items() if k not in ("code", "modules", "params")}
+    data = {k: v for k, v in row.items() if k not in ("code", "modules", "params")}
+    data["capabilities"] = describe(row)
+    return data
 
 
 def local_worker():
@@ -290,13 +312,14 @@ def save(db, req):
         return metadata(row)
 
 
+def check_runtime(row):
+    require(not describe(row)["stale"], "执行器版本已变更，请核对参数并另存新版本。")
+
+
 def plan_for(row, config):
     item = {"engine": row["engine"], "id": row.get("rule"), "params": row["params"]}
-    if row["engine"] == "native":
-        require(
-            row["codeHash"] == native_hash_cached(), "原生引擎版本已变更，请核对参数并另存新版本。"
-        )
-    if row["engine"] == "studio":
+    check_runtime(row)
+    if evaluation.adapter(row).isolated:
         private = is_private(row)
         target = target_for(private)
         require(config.setdefault("executor", target) == target, "执行器已变更，请新建任务。")
@@ -395,7 +418,7 @@ def run_job(root, subject, job, event):
                     if event.is_set():
                         break
                 execute = None
-                if row["engine"] == "studio":
+                if evaluation.adapter(row).isolated:
                     if cfg.get("executor") != "local" and is_private(row):
                         require(cfg.get("privateRemote") is True)
                     execute = execution.execute_for(cfg["executor"], row, private=is_private(row))
@@ -453,6 +476,65 @@ def run_job(root, subject, job, event):
                     RUNNING.pop((subject, job), None)
 
 
+def replay(row, req):
+    """Authenticated demonstration of the exact saved revision, never client-supplied code."""
+    require(row["hash"] == req.get("hash"), "版本冲突，请重新打开。")
+    check_runtime(row)
+    capital = req.get("capital", 100000)
+    require(type(capital) is int and 100 <= capital <= 1000000000, "初始资金无效。")
+    common = dict(
+        hash=row["hash"],
+        uid=row["uid"],
+        revision=row["revision"],
+        capital=capital,
+        dependencies=row.get("dependencies", {}),
+    )
+    if evaluation.adapter(row).isolated:
+        private = is_private(row)
+        target = target_for(private)
+        if private and target != "local":
+            execution.consent(req, req["action"])
+        outcome = studio.handle(
+            dict(
+                action="run",
+                entry=row["entry"],
+                code=row["code"],
+                modules=row["modules"],
+                params=row["params"],
+                source="demo",
+                years=0,
+                cash=capital,
+                stake=req.get("stake", 1),
+                fee=0.05,
+            ),
+            execute=execution.execute_for(target, row, private=private),
+        )
+        values, fills, rejected = outcome["equity"], outcome["fills"], outcome["rejected"]
+    else:
+        plan = {"source": "demo", "capital": capital}
+        bars, reference, _, _ = evaluation.load_data(plan, "DEMO", describe(row)["requiresIndex"])
+        values, fills, _ = evaluation.native_trace(
+            {**row, "id": row["rule"]}, plan, bars, reference, "base"
+        )
+        target, rejected = row["engine"], 0
+    return dict(
+        common,
+        executor=target,
+        bars=len(values),
+        fills=len(fills),
+        rejected=rejected,
+        endEquity=values[-1],
+    )
+
+
+def compatible(cfg):
+    return (
+        cfg.get("version") == evaluation_v2.VERSION
+        and cfg.get("runtime") == native_hash_cached()
+        and cfg.get("inputVersion") == hub_inputs.VERSION
+    )
+
+
 def dispatch(root, subject, req):
     """Deploy adapter passes a trusted authenticated immutable subject, never a body field."""
     require(isinstance(req, dict))
@@ -470,37 +552,10 @@ def dispatch(root, subject, req):
     with closing(open_db(root, subject)) as db:
         if action == "imports":
             return {"names": custom_names(req.get("code"), req)}
-        if action == "studio":
+        if action in ("studio", "replay"):
             row = lookup(db, req.get("uid"), req.get("revision"))
-            require(row["engine"] == "studio" and row["hash"] == req.get("hash"))
-            private = is_private(row)
-            target = target_for(private)
-            if private and target != "local":
-                execution.consent(req, "studio")
-            outcome = studio.handle(
-                {
-                    "action": "run",
-                    "entry": row["entry"],
-                    "code": row["code"],
-                    "modules": row["modules"],
-                    "params": row["params"],
-                    "source": "demo",
-                    "years": 0,
-                    "cash": 100000,
-                    "stake": 1,
-                    "fee": 0.05,
-                },
-                execute=execution.execute_for(target, row, private=private),
-            )
-            return {
-                "executor": target,
-                "hash": row["hash"],
-                "dependencies": row.get("dependencies", {}),
-                "fills": len(outcome["fills"]),
-                "bars": len(outcome["rows"]),
-                "rejected": outcome["rejected"],
-                "endEquity": outcome["equity"][-1],
-            }
+            require(action == "replay" or evaluation.adapter(row).isolated)
+            return replay(row, req)
         if action == "library":
             rows = [
                 metadata(json.loads(r[0]))
@@ -516,15 +571,21 @@ def dispatch(root, subject, req):
                 (SELECT max(rowid) FROM tasks WHERE summary IS NOT NULL GROUP BY uid)"""
                 )
             }
-            for item in rows:
+            public_runs = {}
+            for item in [*rows, *originals()[0].values()]:
                 last = recent.get(item["uid"])
                 if last and last["hash"] == item["hash"]:
-                    item["lastRun"] = {
+                    evidence = {
                         "fills": last["fills"],
                         "errors": last["errors"],
                         "eligible": last["eligible"],
                     }
+                    if item["origin"] == "private":
+                        item["lastRun"] = evidence
+                    else:
+                        public_runs[item["uid"]] = evidence
             return {
+                "publicRuns": public_runs,
                 "rows": rows,
                 "worker": local_worker() or execution.ready(),
                 "remote": execution.capabilities(),
@@ -538,7 +599,11 @@ def dispatch(root, subject, req):
                     (row["uid"],),
                 )
             ]
-            return {"row": row, "records": records}
+            detail = {**row, "capabilities": describe(row)}
+            if row["origin"] == "oss":
+                source = originals()[1][1][row["uid"].removeprefix("oss:")]
+                detail["notice"] = {k: source.get(k) for k in ("id", "framework", "fills", "note")}
+            return {"row": detail, "records": records}
         if action == "save":
             return save(db, req)
         if action == "history":
@@ -580,6 +645,7 @@ def dispatch(root, subject, req):
                     cfg.get("inputVersion") == hub_inputs.VERSION,
                     "旧任务没有完整行情快照，保留原结果，请新建任务。",
                 )
+                require(compatible(cfg), "评分或执行器版本已变更，旧任务仅可查看，请新建任务。")
                 if cfg.get("privateRemote"):
                     execution.consent(req, "resume")
                 require(not RUNNING and r["state"] != "complete", "任务已完成或有任务运行。")
@@ -591,12 +657,18 @@ def dispatch(root, subject, req):
                 for x in db.execute("SELECT summary FROM tasks WHERE job=? ORDER BY seq", (job,))
             ]
             state = r["state"] if r["state"] != "running" or active else "paused"
+            cfg = json.loads(r["config"])
+            summaries = [x for x in rows if x]
+            if cfg.get("version") == evaluation_v2.VERSION:
+                summaries.sort(key=evaluation_v2.rank_key)
             return {
                 "id": job,
                 "state": state,
-                "config": json.loads(r["config"]),
+                "compatible": compatible(cfg),
+                "unifiedRanking": cfg.get("version") == evaluation_v2.VERSION,
+                "config": cfg,
                 "total": len(rows),
-                "summaries": [x for x in rows if x],
+                "summaries": summaries,
             }
 
 

@@ -145,6 +145,45 @@ s.stdout.once("data", async (port) => {
       }
       return;
     }
+    if (process.argv.includes("--parity")) {
+      const source = "oss:1b3e121a4eadf220";
+      for (const cash of ["10000", "100000"]) {
+        await p.fill("#capital", cash);
+        await p.click("#clear");
+        for (const uid of ["native:w75",source,"private:"]) {
+          await p.fill("#query", uid);
+          await p.locator(".item input").check();
+          await p.click(".item button");
+          await p.getByText("回放已保存版本").click();
+          await p.waitForSelector("text=演示完成");
+          assert.match(await p.innerText("#fields"),new RegExp(cash+" 初资"));
+          if (uid === source && cash === "10000") {
+            await p.getByText("分叉为私有副本").click();
+            await p.waitForSelector("text=保存新版本");
+          }
+          await p.click("#dismiss");
+        }
+        assert.match(await p.innerText("#selected"),/^已选 3 /);
+        await p.click("#run");
+        await p.waitForFunction(() => document.querySelector("#progress").textContent.includes("已完成") &&
+          document.querySelectorAll("#scores button").length===3,null,{timeout:120000});
+        assert.equal(await p.inputValue("#ranking"),"");
+        assert.match(await p.innerText("#accountingWarning"),/不可直接比较/);
+        assert.match(await p.innerText("#scores"),/实际股数含股息/);
+        assert.match(await p.innerText("#scores"),/折算股数仅价格/);
+        const scores=await p.locator("#scores tr").evaluateAll(rows=>rows.map(r=>[r.cells[1].innerText,r.cells[r.cells.length-1].innerText]));
+        assert(scores.every(x=>x[1]==="0"));
+        const valid=scores.filter(x=>x[0]!=="—").map(x=>Number(x[0]));
+        assert.deepEqual(valid,[...valid].sort((a,b)=>b-a));
+
+        console.log("mixed",cash,scores);
+        await p.selectOption("#ranking","studio");
+        assert.equal(await p.locator("#scores button").count(),2);
+        const pair=await p.locator("#scores tr").evaluateAll(rows=>rows.map(r=>r.cells[1].innerText));
+        assert.equal(pair[0],pair[1]);
+      }
+      return;
+    }
     await p.fill("#query", "native:w75");
     await p.click(".item button");
     await p.getByText("分叉为私有副本").click();
@@ -291,8 +330,8 @@ s.stdout.once("data", async (port) => {
     await a.fill("#query", "旧策略");
     await a.click(".item button");
     await a.waitForSelector("text=原历史依赖未知");
-    await a.getByText("Studio 回放已保存版本").click();
-    await a.waitForSelector("text=Studio 完成");
+    await a.getByText("回放已保存版本").click();
+    await a.waitForSelector("text=演示完成");
     assert((await a.locator("#fields").innerText()).includes("1 笔成交"));
     await a.click("#dismiss");
     console.log("1/33 migration, independent authenticated Studio OK");

@@ -5,7 +5,7 @@ from datetime import date
 from itertools import pairwise
 from statistics import mean, median, pstdev
 
-VERSION = "2.1"
+VERSION = "2.2"
 WEIGHTS = {
     "annual": 20,
     "risk": 20,
@@ -79,6 +79,10 @@ def enrich(metrics, values, baseline, days, capital):
     )
 
 
+def rank_key(row):
+    return (row["score"] is None, -(row["score"] or 0), row["title"], row.get("uid") or row.get("id", ""))
+
+
 def score(report):
     """Only called on newly computed V2 chunks. Never upgrade historical files."""
     cfg = weights(report["plan"]["weights"])
@@ -97,12 +101,15 @@ def score(report):
             "coverage": report["methodology"]["coverage"],
             "annual_days": 365.2425,
             "return_sessions": 252,
-            "benchmark": "same-engine hold",
+            "benchmark": report["methodology"]["benchmark"],
+            "accounting": report["methodology"]["accounting"],
+            "engine_comparison": report["methodology"]["engine_comparison"],
+            "scored_scenarios": report["methodology"]["scored_scenarios"],
             "fee_bp": {"base": 5, "cost": 25},
             "regime": "prior 20 benchmark intervals, +/-3%",
             "rolling_independent": False,
             "slippage": None,
-            "lag": "native only",
+            "lag": "diagnostic only where supported, excluded from eligibility and score",
             "capital_reset": True,
         },
     )
@@ -142,6 +149,6 @@ def score(report):
         dim["annual"] = min(100, max(0, 50 + 200 * s["annual_excess"]))
         s["score"] = round(sum(dim[k] * w for k, w in cfg.items()) / 100, 2)
     report["summaries"].sort(
-        key=lambda s: (s["engine"], s["score"] is None, -(s["score"] or 0), s["title"])
+        key=rank_key
     )
     return report

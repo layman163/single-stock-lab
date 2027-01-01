@@ -8,7 +8,7 @@ const el=(tag,content,cls)=>{
 };
 const dims={return:"收益",risk:"风险",robustness:"稳健性",holdout:"留出",stress:"压力",reliability:"可靠性"};
 const scenarios={base:"基础费率",cost:"高手续费",lag:"延迟一天"};
-let types={native:[],opensource:[],saved:[]}, selected=new Map(), activeType="native", report=null, running=false, timer=null, catalog=null;
+let types={native:[],opensource:[],saved:[]}, selected=new Map(), activeType="all", report=null, running=false, timer=null, catalog=null;
 const key=r=>r.engine+":"+r.id;
 const pct=n=>n==null?"—":(n*100).toFixed(1)+"%";
 const pp=n=>n==null?"—":(n>0?"+":"")+(n*100).toFixed(1)+" pp";
@@ -59,7 +59,7 @@ function estimate(){
   $("selectedCount").textContent=selected.size+" 条已选择";
   const problems=[];
   if(!count||count>10)problems.push("请选择 1–10 只股票");
-  if(!selected.size||selected.size>200)problems.push("请选择 1–200 条策略");
+  if(!selected.size||selected.size>200)problems.push("请选择 1–200 条策略，大批量请使用策略管理");
   if(native>12000||python>20000)problems.push("超过批次上限，请减少策略或关闭滚动窗口");
   const dateValid=$("startDate").value<$("splitDate").value&&$("splitDate").value<$("endDate").value;
   if(!dateValid)problems.push("日期顺序无效");
@@ -68,7 +68,8 @@ function estimate(){
 }
 function visible(){
   const query=$("strategySearch").value.trim().toLowerCase();
-  return types[activeType].filter(r=>[r.title,r.id,r.framework].join(" ").toLowerCase().includes(query));
+  const items=activeType==="all"?Object.values(types).flat().sort((a,b)=>a.title.localeCompare(b.title,"zh-CN")):types[activeType];
+  return items.filter(r=>[r.title,r.id,r.framework].join(" ").toLowerCase().includes(query));
 }
 function drawStrategies(){
   const list=$("strategyList");list.replaceChildren();
@@ -76,7 +77,7 @@ function drawStrategies(){
   if(!rows.length){list.append(el("p",activeType==="saved"?"尚无已保存的 Python 策略。":"没有匹配策略。","eval-note"));return;}
   for(const row of rows){
     const box=el("label",undefined,"strategy-option"), check=el("input");
-    check.type="checkbox";check.checked=selected.has(key(row));check.disabled=running||(row.engine==="studio"&&!catalog.studio);
+    check.type="checkbox";check.checked=selected.has(key(row));check.disabled=running||(row.isolated&&!catalog.studio);
     check.addEventListener("change",()=>{if(check.checked)selected.set(key(row),row);else selected.delete(key(row));estimate();});
     const label=el("span",row.title);
     if(row.framework)label.append(el("small",row.framework+(row.status==="no_trades"?" · 合成样本无成交":"")));
@@ -102,14 +103,12 @@ function populate(data){
     const library=JSON.parse(localStorage.getItem("stocklab.studio.v1")||"[]");
     types.saved=library.filter(row=>row.kind==="strategy"&&row.versions?.[0]?.entry).map(row=>{
       const v=row.versions[0];
-      return {engine:"studio",id:"saved:"+row.id,title:row.name,code:v.code,entry:v.entry,params:v.params||{},frozen:v.frozen,framework:"本地保存版本 "+v.version};
+      return {isolated:true,engine:"studio",id:"saved:"+row.id,title:row.name,code:v.code,entry:v.entry,params:v.params||{},frozen:v.frozen,framework:"本地保存版本 "+v.version};
     });
   }catch{/* Browser storage may be unavailable. */}
   if(new URLSearchParams(location.search).get("source")==="opensource"){
     activeType="opensource";
     document.querySelectorAll("[data-type]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.type===activeType)));
-  }else for(const id of ["w75","ma200","vol","rsi"]) {
-    const r=types.native.find(x=>x.id===id);if(r)selected.set(key(r),r);
   }
   if(!data.studio)$("progressDetail").textContent="当前环境无 Python 隔离执行器，仅原生策略可运行。";
   drawStrategies();estimate();
@@ -175,13 +174,16 @@ function render(data){
   if(data.methodology?.version)$("reportMeta").textContent+=" · 评分 v"+data.methodology.version;
   $("scorePanel").hidden=false;$("matrixPanel").hidden=false;$("windowFilter").replaceChildren();
   for(const [id,title,start,end] of p.periods)$("windowFilter").append(new Option(title+" · "+start+" – "+end,id));
-  if(!data.summaries.some(s=>s.engine===selectedEngine()))$("engineFilter").value=data.summaries[0]?.engine||"native";
+  const legacy=!data.methodology?.scored_scenarios;
+  $("engineFilter").options[0].disabled=legacy;
+  $("engineFilter").value=legacy?(data.summaries[0]?.engine||"native"):"";
+  if(legacy)$("reportMeta").textContent+=" · 历史成绩仅按原引擎查看";
   renderScores();renderMatrix();
 }
 function td(row,value,cls){row.append(el("td",value,cls));}
 function renderScores(){
   if(!report)return;
-  const rows=report.summaries.filter(s=>s.engine===selectedEngine()), body=$("scoreTable").tBodies[0];
+  const rows=report.summaries.filter(s=>!selectedEngine()||s.engine===selectedEngine()), body=$("scoreTable").tBodies[0];
   body.replaceChildren();$("dimensionsLegend").replaceChildren();
   let rank=0;
   for(const s of rows){
@@ -193,7 +195,7 @@ function renderScores(){
       s.errors?"不排名 · "+s.errors+" 项失败":
       s.insolvent?"不排名 · 权益非正":
       s.prefix_failures?"不排名 · 前缀检查异常":"不排名 · 样本/成交不足";
-    title.append(el("small",status));if(s.prefix_checks)title.append(el("small","前缀一致 "+(s.prefix_checks-s.prefix_failures)+"/"+s.prefix_checks));tr.append(title);
+    title.append(el("small",(s.basis||s.engine)+" · "+status));if(s.prefix_checks)title.append(el("small","前缀一致 "+(s.prefix_checks-s.prefix_failures)+"/"+s.prefix_checks));tr.append(title);
     td(tr,num(s.score),"eval-score");td(tr,pp(s.median_excess),sign(s.median_excess));td(tr,pp(s.worst_excess),sign(s.worst_excess));
     td(tr,pct(s.median_dd));td(tr,pct(s.win_rate));td(tr,pp(s.holdout_excess),sign(s.holdout_excess));td(tr,pp(s.rolling_excess),sign(s.rolling_excess));td(tr,pp(s.cost_delta),sign(s.cost_delta));td(tr,pp(s.delay_delta),sign(s.delay_delta));
     const sample=s.reliability_sample;
@@ -213,7 +215,7 @@ function renderScores(){
 }
 function renderMatrix(){
   if(!report)return;
-  const data=report.summaries.filter(s=>s.engine===selectedEngine()), table=$("matrixTable");
+  const data=report.summaries.filter(s=>!selectedEngine()||s.engine===selectedEngine()), table=$("matrixTable");
   const head=el("tr");head.append(el("th","股票"));
   for(const s of data)head.append(el("th",s.title));
   table.tHead.replaceChildren(head);table.tBodies[0].replaceChildren();
@@ -243,7 +245,7 @@ function details(symbol,title,rows){
     table.append(tr);
   }
   const scroller=el("div",undefined,"eval-scroll");scroller.append(table);detail.append(scroller);
-  const audit=rows.find(r=>r.metrics?.prefix_audit);if(audit)detail.append(el("p","Python 截断前缀检查："+({consistent:"一致",mismatch:"不一致",error:"检查失败"}[audit.metrics.prefix_audit]),"eval-note"));
+  const audit=rows.find(r=>r.metrics?.prefix_audit);if(audit)detail.append(el("p","截断前缀检查："+({consistent:"一致",mismatch:"不一致",error:"检查失败"}[audit.metrics.prefix_audit]),"eval-note"));
   const valid=rows.find(r=>r.actual_start);if(valid)detail.append(el("p","实际区间："+valid.actual_start+" 至 "+valid.actual_end+"，"+valid.sessions+" 个交易日。","eval-note"));
 }
 $("evaluationForm").addEventListener("submit",async e=>{
@@ -264,7 +266,7 @@ for(const b of document.querySelectorAll(".eval-picker-tabs button"))b.addEventL
 });
 $("strategySearch").addEventListener("input",drawStrategies);
 $("selectVisible").addEventListener("click",()=>{
-  for(const r of visible())if((r.engine==="native"||catalog.studio)&&selected.size<200)selected.set(key(r),r);
+  for(const r of visible())if(!r.isolated||catalog.studio)selected.set(key(r),r);
   drawStrategies();estimate();
 });
 $("clearStrategies").addEventListener("click",()=>{selected.clear();drawStrategies();estimate();});

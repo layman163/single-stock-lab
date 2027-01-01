@@ -1,5 +1,6 @@
-"""Bounded local strategy evaluation, with independent books and within-engine baselines."""
+"""Bounded local strategy evaluation, with independent books and one price benchmark."""
 
+from dataclasses import dataclass
 import hashlib
 import json
 import math
@@ -28,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 REPORTS = HERE.parents[1] / "runs" / "evaluation"
 VERSION = 1  # The persisted schema stays readable by the existing client.
-METHOD_VERSION = "1.1"
+METHOD_VERSION = "1.2"
 MIN_SESSIONS = 60
 MAX_GAP_DAYS = 14
 WEIGHTS = {"return": 25, "risk": 20, "robustness": 20, "holdout": 15, "stress": 10, "reliability": 10}
@@ -58,7 +59,7 @@ def catalog():
     entries = {row["id"]: row for row in oss["entries"]
                if row["status"] in ("validated", "no_trades") and row.get("code")}
     public = [{"id": key, "title": row["title"], "engine": "studio",
-               "framework": row.get("framework", ""), "status": row["status"]}
+               "framework": row.get("framework", ""), "status": row["status"], "isolated": True}
               for key, row in entries.items()]
     return {"stocks": stocks["stocks"], "native": native, "opensource": public,
             "studio": studio.available(), "weights": WEIGHTS}, entries
@@ -222,7 +223,35 @@ def curve_metrics(values, capital, fills, turnover, rejected=0, short_bars=0):
                 insolvent=min(values) <= 0)
 
 
-def native_case(strategy, plan, bars, reference, scenario):
+SCORED = ("base", "cost")
+BENCHMARK = "split-normalized price hold, second open, whole shares, scenario fee"
+
+
+def price_hold(bars, capital, scenario):
+    """One price-only control for all adapters. Never fed back to a strategy."""
+    factor = 1
+    closes = []
+    for bar in reversed(bars):
+        closes.append(bar.close / factor)
+        factor *= bar.split
+    closes.reverse()
+    price = bars[1].op / math.prod(b.split for b in bars[2:])
+    debit = price * (1 + SCENARIOS[scenario].fee_bp / 10000)
+    units = math.floor(capital / debit)
+    values = [capital] + [capital - units * debit + units * c for c in closes[1:]]
+    turnover = units * price / max(1, statistics.mean(values))
+    return values, curve_metrics(values, capital, int(units > 0), turnover)
+
+
+def prefix_equal(values, fills, prefix, earlier, n):
+    # The terminal bar may trigger end-of-run behavior in either adapter.
+    return (len(prefix) == n and
+            all(type(x) in (int, float) and math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-5)
+                for x, y in zip(prefix[:-1], values[:n-1], strict=True)) and
+            [f for f in earlier if f[0] < n-1] == [f for f in fills if f[0] < n-1])
+
+
+def native_trace(strategy, plan, bars, reference, scenario, *, warmup=True):
     cfg = SCENARIOS[scenario]
     names = ("hold", strategy["id"])
     params = strategy_params.resolve({"strategy_params": {strategy["id"]: strategy["params"]}}, names)
@@ -254,18 +283,37 @@ def native_case(strategy, plan, bars, reference, scenario):
                 ready = ready and ends[-1] >= p["vol_window"] if ends else False
         else:
             ready = True
-        if not ready:
+        if warmup and not ready:
             raise EvaluationError(f"{name} 暖机历史不足，不能将无成交视为策略表现。")
     books, results = intraday.compare(bars, 0, bars, ref, names, plan["capital"], cfg, labels,
                                      params=params, daily_mode=True)
-    def metrics(key):
-        return curve_metrics([p.equity / 100 for p in books[key].path], plan["capital"],
-                             results[key]["orders"], results[key]["turnover"])
-    result = metrics(strategy["id"])
+    key = strategy["id"]
+    book = books[key]
+    dates = {day: i for i, day in enumerate(labels)}
+    fills = [(dates[f.day], f.units, f.price, f.fee) for f in book.fills]
+    from stocklab.ledger import quote
+    if any(quote(abs(q), price, cfg.fee_bp)[1] != fee for _, q, price, fee in fills):
+        raise EvaluationError("实际成交手续费与指定费率不一致，成本压力不可用。")
+    return [p.equity / 100 for p in book.path], fills, results[key]["turnover"]
+
+
+def native_case(strategy, plan, bars, reference, scenario, *, audit=False):
+    values, fills, turnover = native_trace(strategy, plan, bars, reference, scenario)
+    metrics = curve_metrics(values, plan["capital"], len(fills), turnover)
+    baseline, control = price_hold(bars, plan["capital"], scenario)
     if plan.get("v2"):
-        evaluation_v2.enrich(result, [p.equity / 100 for p in books[strategy["id"]].path],
-                             [p.equity / 100 for p in books["hold"].path], labels, plan["capital"])
-    return result, metrics("hold")
+        evaluation_v2.enrich(metrics, values, baseline, [b.day for b in bars], plan["capital"])
+    if audit:
+        n = len(bars) * 2 // 3
+        try:
+            # A cold prefix may legitimately still be waiting for warm-up.
+            prefix, earlier, _ = native_trace(strategy, plan, bars[:n],
+                tuple(b for b in reference if b.day <= bars[n-1].day), scenario, warmup=False)
+            same = prefix_equal(values, fills, prefix, earlier, n)
+            metrics["prefix_audit"] = "consistent" if same else "mismatch"
+        except (ValueError, TypeError, IndexError, ArithmeticError, RuntimeError):
+            metrics["prefix_audit"] = "error"
+    return metrics, control
 
 
 def studio_case(strategy, plan, prices, bars, scenario, *, audit=False, execute=None):
@@ -273,20 +321,18 @@ def studio_case(strategy, plan, prices, bars, scenario, *, audit=False, execute=
                                 modules=strategy["modules"], params=strategy["params"],
                                 cash=plan["capital"], stake=plan["stake"], fee=SCENARIOS[scenario].fee_bp / 100,
                                 source="csv", prices=prices, start=bars[0].day, end=bars[-1].day, years=0), execute=execute)
-    equity, baseline, fills = result["equity"], result["baseline"], result["fills"]
+    equity, fills = result["equity"], result["fills"]
     turnover = sum(abs(f[1] * f[2]) for f in fills) / max(1, statistics.mean(equity))
-    price = result["rows"][1][1]
-    units = math.floor(plan["capital"] / (price * (1 + SCENARIOS[scenario].fee_bp / 10000)))
-    baseline_turnover = units * price / max(1, statistics.mean(baseline))
+    baseline, control = price_hold(bars, plan["capital"], scenario)
     result_metrics = curve_metrics(equity, plan["capital"], len(fills), turnover, result["rejected"], result["shortBars"])
+    fee_rate = SCENARIOS[scenario].fee_bp / 10000
+    if any(not math.isclose(f[3], abs(f[1] * f[2]) * fee_rate, abs_tol=1e-7, rel_tol=1e-7)
+           for f in fills):
+        raise EvaluationError("实际成交手续费与指定费率不一致，成本压力不可用。")
+    labels = [b.day for b in bars]
+    if labels != [row[0] for row in result["rows"]]:
+        raise EvaluationError("Python 回放日期未对齐。")
     if plan.get("v2"):
-        fee_rate = SCENARIOS[scenario].fee_bp / 10000
-        if any(not math.isclose(f[3], abs(f[1] * f[2]) * fee_rate, abs_tol=1e-7, rel_tol=1e-7)
-               for f in fills):
-            raise EvaluationError("实际成交手续费与指定费率不一致，成本压力不可用。")
-        labels = [b.day for b in bars]
-        if labels != [row[0] for row in result["rows"]]:
-            raise EvaluationError("Python 回放日期未对齐。")
         evaluation_v2.enrich(result_metrics, equity, baseline, labels, plan["capital"])
     if audit:
         # Re-run on the exact normalized prefix, not a re-adjusted history.
@@ -298,17 +344,43 @@ def studio_case(strategy, plan, prices, bars, scenario, *, audit=False, execute=
                                          cash=plan["capital"], stake=plan["stake"], fee=SCENARIOS[scenario].fee_bp / 10000,
                                          symbol=result["symbol"], rows=result["rows"][:n]))
             values, prefix_fills = prefix.get("equity"), prefix.get("fills")
-            same = (isinstance(values, list) and len(values) == n and
-                    all(type(x) in (int, float) and math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-5)
-                        for x, y in zip(values[:-1], equity[:n-1], strict=True)) and
-                    isinstance(prefix_fills, list) and
-                    [f for f in prefix_fills if f[0] < n-1] == [f for f in fills if f[0] < n-1])
+            same = (isinstance(values, list) and isinstance(prefix_fills, list)
+                    and prefix_equal(equity, fills, values, prefix_fills, n))
             result_metrics["prefix_audit"] = "consistent" if same else "mismatch"
         except studio.WorkerUnavailable:
             raise
         except (ValueError, TypeError, IndexError, ArithmeticError, RuntimeError):
             result_metrics["prefix_audit"] = "error"
-    return (result_metrics, curve_metrics(baseline, plan["capital"], int(units > 0), baseline_turnover))
+    return result_metrics, control
+
+
+@dataclass(frozen=True)
+class Adapter:
+    isolated: bool
+    diagnostics: tuple
+    accounting: str
+    basis: str
+
+    @property
+    def scenarios(self):
+        return SCORED + self.diagnostics
+
+    def run(self, strategy, plan, tape, reference, prices, scenario, *, audit, execute):
+        if scenario not in self.scenarios:
+            raise EvaluationError("此执行器不支持该情景。")
+        if self.isolated:
+            return studio_case(strategy, plan, prices, tape, scenario, audit=audit, execute=execute)
+        return native_case(strategy, plan, tape, reference, scenario, audit=audit)
+
+
+ADAPTERS = {
+    "native": Adapter(False, ("lag",), "含现金股息，按分记账，受规则仓位和资金约束。", "实际股数含股息"),
+    "studio": Adapter(True, (), "仅价格收益，区间内拆股折算，按实际委托成交，可能拒单。", "折算股数仅价格"),
+}
+
+
+def adapter(strategy):
+    return ADAPTERS[strategy["engine"]]
 
 
 def clip(x):
@@ -320,13 +392,13 @@ def median(rows, key):
     return statistics.median(values) if values else None
 
 
-def summarize(rows, strategy, expected=None):
+def summarize(rows, strategy, expected=None, *, required=None):
     """Absolute benchmark-relative rubric; never rank an incomplete or no-fill batch."""
     expected = len(rows) if expected is None else expected
-    # A cash-only or nonpositive benchmark is not a valid comparator, even
-    # in a high-fee or delayed scenario. Never count it as a stress result.
+    # Only required scenarios determine eligibility. Keep diagnostic errors visible.
+    scored = [r for r in rows if r["scenario"] in SCORED]
     invalid_baselines = sum(
-        "baseline" in r and not baseline_valid(r["baseline"]) for r in rows
+        "baseline" in r and not baseline_valid(r["baseline"]) for r in scored
     )
     valid = [r for r in rows if r["status"] == "ok" and baseline_valid(r["baseline"])]
     base = [r for r in valid if r["scenario"] == "base"]
@@ -358,18 +430,22 @@ def summarize(rows, strategy, expected=None):
                 output.append(peer["excess"] - r["excess"])
     no_fills = sum(r["metrics"]["fills"] == 0 for r in base)
     errors = len(rows) - len(valid)
+    diagnostic_errors = sum(r["scenario"] not in SCORED for r in rows) - sum(
+        r["scenario"] not in SCORED for r in valid)
     not_run = expected - len(rows)
-    rejected = sum(r["metrics"]["rejected"] for r in valid)
-    insolvent = any(r["metrics"]["insolvent"] for r in valid)
-    prefix_checks = [r["metrics"].get("prefix_audit") for r in full if strategy["engine"] == "studio"]
+    scoring_rows = [r for r in valid if r["scenario"] in SCORED]
+    rejected = sum(r["metrics"]["rejected"] for r in scoring_rows)
+    insolvent = any(r["metrics"]["insolvent"] for r in scoring_rows)
+    prefix_checks = [r["metrics"].get("prefix_audit") for r in full]
     prefix_failures = sum(status != "consistent" for status in prefix_checks)
-    eligible = (expected > 0 and not errors and not not_run and full and holdout and robustness and
+    missing = not_run if required is None else required - len(scored)
+    eligible = (expected > 0 and errors == diagnostic_errors and not missing and full and holdout and robustness and
                 len(cost_delta) == len(full) and
-                (strategy["engine"] == "studio" or len(delay_delta) == len(full)) and
                 not insolvent and not prefix_failures and any(r["metrics"]["fills"] for r in full) and
                 any(r["metrics"]["fills"] for r in holdout))
     out = dict(engine=strategy["engine"], id=strategy["id"], title=strategy["title"],
-               expected=expected, completed=len(valid), errors=errors, not_run=not_run,
+               basis=adapter(strategy).basis,
+               diagnostic_errors=diagnostic_errors, expected=expected, completed=len(valid), errors=errors, not_run=not_run,
                base_completed=len(base), no_fill=no_fills, rejected=rejected,
                reliability_sample=sample, invalid_baselines=invalid_baselines,
                insolvent=insolvent, prefix_checks=len(prefix_checks), prefix_failures=prefix_failures,
@@ -384,14 +460,13 @@ def summarize(rows, strategy, expected=None):
                delay_delta=statistics.median(delay_delta) if delay_delta else None)
     if eligible:
         dd_gain = median(full, "dd_gain")
-        # Transparent fixed anchors, in percentage-point units. Cost and delay
-        # stress compare excess over the *same stressed baseline*.
+        # Lag is diagnostic only. Cost compares excess over the stressed benchmark.
         scores = {
             "return": clip(50 + 100 * out["median_excess"]),
             "risk": clip(50 + 100 * dd_gain + 10 * (out["median_sharpe"] or 0)),
             "robustness": clip(65 * out["win_rate"] + 0.35 * clip(50 + 100 * min(r["excess"] for r in robustness))),
             "holdout": clip(0.5 * clip(50 + 100 * out["holdout_excess"]) + 50 * out["holdout_win_rate"]),
-            "stress": clip(100 + 200 * min(0, out["cost_delta"], out["delay_delta"] or 0)),
+            "stress": clip(100 + 200 * min(0, out["cost_delta"])),
             "reliability": clip(
                 100 * (1 - sample["no_fill"] / sample["completed"]) - min(30, sample["rejected"])
             ),
@@ -442,7 +517,7 @@ def requires_reference(plan):
 
 def compute(plan, cancel, progress, *, execute=None, frozen=None):
     rows, provenance = [], {}
-    total = sum(len(plan["symbols"]) * len(plan["periods"]) * (3 if s["engine"] == "native" else 2)
+    total = sum(len(plan["symbols"]) * len(plan["periods"]) * len(adapter(s).scenarios)
                 for s in plan["strategies"])
     needs_reference = requires_reference(plan)
     for symbol in plan["symbols"]:
@@ -468,7 +543,7 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                 except CoverageError as exc:
                     window_error = str(exc)
             for strategy in plan["strategies"]:
-                scenarios = ("base", "cost", "lag") if strategy["engine"] == "native" else ("base", "cost")
+                scenarios = adapter(strategy).scenarios
                 for scenario in scenarios:
                     if cancel.is_set():
                         break
@@ -478,8 +553,9 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                         if window_error:
                             raise EvaluationError(window_error)
                         row.update(actual_start=tape[0].day, actual_end=tape[-1].day, sessions=len(tape))
-                        m, b = (native_case(strategy, plan, tape, ref, scenario) if strategy["engine"] == "native"
-                                else studio_case(strategy, plan, prices, tape, scenario, execute=execute, audit=window == "full" and scenario == "base"))
+                        m, b = adapter(strategy).run(
+                            strategy, plan, tape, ref, prices, scenario, execute=execute,
+                            audit=window == "full" and scenario == "base")
                         if not baseline_valid(b):
                             row["baseline"] = b
                             raise EvaluationError("买入持有基准未成交或权益非正，请检查初始资金、价格和交易成本。")
@@ -495,12 +571,13 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                     rows.append(row)
                     progress(len(rows), total, symbol, strategy["title"], title, scenario)
     summaries = [summarize([r for r in rows if r["id"] == s["id"] and r["engine"] == s["engine"]], s,
-                           expected=len(plan["symbols"])*len(plan["periods"])*(3 if s["engine"]=="native" else 2))
+                           expected=len(plan["symbols"])*len(plan["periods"])*len(adapter(s).scenarios),
+                           required=len(plan["symbols"])*len(plan["periods"])*len(SCORED))
                  for s in plan["strategies"]]
     if cancel.is_set():
         for s in summaries:
             s.update(eligible=False, score=None, dimensions=None)
-    summaries.sort(key=lambda s: (s["engine"], s["score"] is None, -(s["score"] or 0), s["title"]))
+    summaries.sort(key=evaluation_v2.rank_key)
     return dict(schema=VERSION, plan={**plan, "strategies": [{k: v for k, v in s.items() if k not in ("code", "modules")}
                                                           for s in plan["strategies"]]},
                 provenance=provenance, rows=rows, summaries=summaries, weights=WEIGHTS,
@@ -513,14 +590,16 @@ def compute(plan, cancel, progress, *, execute=None, frozen=None):
                              "min_sessions": MIN_SESSIONS, "max_endpoint_gap_days": MAX_GAP_DAYS,
                              "fee_bp": {"base": 5, "cost": 25, "lag": 5},
                              "delay_sessions": {"base": 0, "cost": 0, "lag": 1},
-                             "engine_comparison": "within engine only",
+                             "benchmark": BENCHMARK, "scored_scenarios": list(SCORED),
+                             "accounting": {k: v.accounting for k, v in ADAPTERS.items()},
+                             "engine_comparison": "common rubric only; different accounting bases are not directly comparable",
                              "score_anchors": {"return": "clip(50 + 100 * median_full_excess)",
                                                "risk": "clip(50 + 100 * median_dd_gain + 10 * median_sharpe)",
                                                "robustness": "clip(65 * win_rate + .35 * clip(50 + 100 * worst_excess)); research and holdout only",
                                                "holdout": "clip(.5 * clip(50 + 100 * median_holdout_excess) + 50 * holdout_win_rate)",
-                                               "stress": "clip(100 + 200 * min(0, median_cost_delta, median_lag_delta))",
+                                               "stress": "clip(100 + 200 * min(0, median_cost_delta))",
                                                "reliability": "clip(100 * (1 - no_fill_rate) - min(30, rejected)), research and holdout base only"},
-                             "limits": ["No evidence of future profitability", "Studio prefix consistency is diagnostic, not proof of absence of lookahead",
+                             "limits": ["No evidence of future profitability", "Prefix consistency is diagnostic, not proof of absence of lookahead",
                                         "Rolling windows overlap and are diagnostic", "Native and Studio differ in accounting and sizing",
                                         "Holdout is chronological, not guaranteed unseen"]})
 

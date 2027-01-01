@@ -62,8 +62,9 @@ def metrics(n, start, scenario):
     return m, ev.curve_metrics(base, 100000, 1, 1)
 
 
-def case(strategy, plan, bars, reference, scenario):
-    return metrics(len(bars), bars[0].day, scenario)
+def case(strategy, plan, bars, reference, scenario, *, audit=False):
+    m, b = metrics(len(bars), bars[0].day, scenario)
+    return ({**m, "prefix_audit": "consistent"} if audit else m), b
 
 
 def studio_case(strategy, plan, prices, bars, scenario, *, audit, execute):

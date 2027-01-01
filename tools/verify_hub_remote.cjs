@@ -44,23 +44,23 @@ assert.match(origin, /^https:\/\/127\.0\.0\.1:\d+$/);
       await p.waitForSelector("#editor[open]");
     }
     await open(oss);
-    const replay = p.getByText("Studio 回放已保存版本");
+    const replay = p.getByText("回放已保存版本");
     await replay.click();
-    await p.waitForSelector("text=Studio 完成");
-    assert.equal(requests.filter((r) => r.action === "studio").length, 1);
+    await p.waitForSelector("text=演示完成");
+    assert.equal(requests.filter((r) => r.action === "replay").length, 1);
     await p.click("#dismiss");
     await open(uid);
     p.once("dialog", (d) => d.dismiss());
     await replay.click();
     await p.waitForSelector("text=已取消发送");
-    assert.equal(requests.filter((r) => r.action === "studio").length, 1);
+    assert.equal(requests.filter((r) => r.action === "replay").length, 1);
     p.once("dialog", (d) => d.accept());
     await replay.click();
-    await p.waitForSelector("text=Studio 完成");
-    const sent = requests.filter((r) => r.action === "studio");
+    await p.waitForSelector("text=演示完成");
+    const sent = requests.filter((r) => r.action === "replay");
     assert.equal(sent.length, 2);
     assert.deepEqual(sent[1].remoteConsent, {
-      action: "studio",
+      action: "replay",
       target: "Devsky warm-120",
     });
     assert(!("code" in sent[1]));

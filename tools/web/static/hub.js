@@ -24,11 +24,11 @@ const chosen = new Map(),
     reliability: "可靠性",
   };
 const status = {
-  builtin: "内置",
-  configured: "参数已核验",
+  builtin: "待本批核验",
+  configured: "待本批核验",
   validated: "演示已成交",
   no_trades: "演示无成交",
-  unverified: "未验证",
+  unverified: "待本批核验",
 };
 const fmt = (n) => (n == null ? "—" : n.toFixed(2)),
   pct = (n) => (n == null ? "—" : fmt(100 * n) + "%");
@@ -73,10 +73,10 @@ function authorize(action, args) {
         args.code?.includes("stocklab")));
   const needsConsent =
     inspect ||
-    (action === "studio" && args.uid.startsWith("private:")) ||
+    (action === "replay" && owned.some(r => r.uid === args.uid && r.capabilities.isolated)) ||
     (action === "start" &&
       args.selection.some((x) =>
-        owned.some((r) => r.uid === x.uid && r.engine === "studio"),
+        owned.some((r) => r.uid === x.uid && r.capabilities.isolated),
       )) ||
     (action === "resume" && job.config.privateRemote);
   if (!needsConsent) return;
@@ -118,12 +118,17 @@ function visible() {
         .join(" ")
         .toLowerCase()
         .includes(q),
-  );
+  ).sort((a,b) => a.title.localeCompare(b.title, "zh-CN"));
 }
-const runnable = (r) =>
-  r.engine === "native" ||
-  (available &&
-    (r.origin === "oss" || !remote.target || remote.privateEnabled));
+function blocked(r) {
+  const c = r.capabilities;
+  if (c.stale) return "旧执行器版本，请核对后另存";
+  if (c.isolated && !available) return "隔离环境不可用";
+  if (c.isolated && c.editable && remote.target && !remote.privateEnabled)
+    return "私有远端执行未开启";
+  return "";
+}
+const runnable = r => !blocked(r);
 function selectionCount() {
   const suffix = selectionLimit ? " / " + selectionLimit : "";
   $("selected").textContent = "已选 " + chosen.size + suffix;
@@ -165,7 +170,7 @@ function draw() {
                 r.lastRun.errors +
                 " 错误"
               : status[r.status]
-            : "隔离环境不可用",
+            : blocked(r),
           ...r.tags,
         ].join(" · "),
       ),
@@ -195,28 +200,9 @@ function field(parent, text, value, rows = 0) {
   parent.append(l);
   return input;
 }
-// Keep display-only notices outside the versioned execution snapshot.
-const researchNotes = new Set(["SysStrat", "QuantApp", "StratPy", "Falsify", "TGTBT", "WRG", "Monagan", "HuyQuant", "Voleti", "Xiao", "XiaoResearch", "XiaoDaily", "Ozsoy", "QSP", "QuantiHack", "Saraid", "HackDaily", "Rohith", "Gowda", "Finlib", "OrchDaily", "FinlibDaily", "StocksX", "StocksXDaily", "StocksXRules", "QuantSim", "StocksXSignal", "MingCe", "LiangDaily", "LabTargets", "Ludoon", "LabGuards", "LudoonCalendar", "LabFlow", "GordeWeights","BLLResearch","TrendLab","CrazyAlgo","WCClassic","WCSignals","BTWeb","TradeBotDaily","Duckling","TradeBotResearch", "NexusDaily", "AcademyDaily", "HimDaily","Dolinska", "Emmadi", "RavenDaily", "LiuDaily","TradeLab","QuantVol", "NiftyCash","QRDaily","StockDaily","SwingOffline","StocksXRecords", "LiangDailyRecords", "LudoonRecords","LiangTargets", "LudoonSignals","StocksXClasses","StocksXMore", "ViprasolTargets","XiaoSignals", "MingCeFinal", "OzsoyFinal", "QSPFinal", "ViprasolTargetsFinal"]);
-let riskNotes;
-async function riskFor(row) {
-  if (row.origin !== "oss" || !row.tags.some(tag => researchNotes.has(tag))) return "";
-  if (!riskNotes) {
-    const response = await fetch("/opensource-strategies.json?v=oss-shards-1", {
-      redirect: "error", cache: "no-store",
-    });
-    if (!response.ok) throw Error("无法读取研究回放风险说明");
-    const data = await response.json();
-    riskNotes = new Map(data.entries.filter(x => researchNotes.has(x.framework))
-      .map(x => ["oss:" + x.id, {entry: x.entry, note: window.stockLabLedgerNote(x)}]));
-  }
-  const item = riskNotes.get(row.uid);
-  if (!item?.note || item.entry !== row.entry) throw Error("研究回放风险说明与策略不匹配");
-  return item.note;
-}
-
 async function openRow(uid, revision) {
   const { row: r, records } = await api("get", { uid, revision });
-  const risk = await riskFor(r);
+  const risk = r.notice && window.stockLabLedgerNote(r.notice);
   const area = dialog(
     r.title,
     [
@@ -231,6 +217,10 @@ async function openRow(uid, revision) {
       .filter(Boolean)
       .join(" · "),
   );
+  const caps = r.capabilities;
+  area.append(node("p", [caps.accounting, caps.requiresIndex ? "需要大盘行情。" : "",
+    caps.diagnostics.includes("lag") ? "延迟仅作诊断。" : "不支持延迟诊断。",
+    "评分前核验基础场景的权益和成交前缀。", blocked(r)].join(" ")));
   if (risk) {
     const notice = node("p", risk);
     notice.className = "oss-risk";
@@ -238,50 +228,44 @@ async function openRow(uid, revision) {
     area.append(notice);
   }
   $("editor").scrollTop = 0;
-  const editable = r.origin === "private" && revision === undefined;
+  const editable = caps.editable && revision === undefined;
   if (r.revision > 1)
     area.append(button("查看上一版本", () => openRow(uid, r.revision - 1)));
   const title = field(area, "名称", r.title),
     tags = field(area, "标签（逗号分隔）", r.tags.join(", ")),
     params = field(area, "参数 JSON", JSON.stringify(r.params, null, 2), 4);
   let entry, code;
-  if (r.engine === "studio") {
+  if (caps.sourceEditor) {
     entry = field(area, "入口类", r.entry);
     code = field(area, "源代码", r.code, 10);
   }
   const controls = [title, tags, params, entry, code].filter(Boolean);
   controls.forEach((e) => (e.readOnly = !editable));
-  if (r.engine === "studio") {
+  if (caps.sourceEditor) {
     if (r.legacyDependencies === "unknown")
       area.append(
         node("p", "原历史依赖未知 · 本次快照来源 " + r.snapshotOrigin),
       );
     area.append(node("pre", JSON.stringify(r.dependencies || {}, null, 2)));
-    const output = node("p");
-    area.append(
-      button("Studio 回放已保存版本", async () => {
-        const result = await api("studio", {
-          uid,
-          revision: r.revision,
-          hash: r.hash,
-        });
-        output.textContent =
-          "Studio 完成 · " +
-          result.bars +
-          " 根 · " +
-          result.fills +
-          " 笔成交 · 期末权益 " +
-          fmt(result.endEquity) +
-          " · " +
-          result.hash;
-      }),
-      output,
-    );
     if (editable)
       area.append(
         button("从浏览器更新依赖并另存新版本", () => save(false, true)),
       );
   }
+  const output = node("p");
+  const replay = button("回放已保存版本", async () => {
+    output.textContent = "";
+    const result = await api("replay", {
+      uid, revision: r.revision, hash: r.hash,
+      capital: +$("capital").value, stake: +$("stake").value,
+    });
+    output.textContent = "演示完成 · " + result.capital + " 初资 · " +
+      result.bars + " 根 · " + result.fills + " 笔成交 · " +
+      result.rejected + " 次拒单 · 期末权益 " + fmt(result.endEquity) +
+      " · " + result.hash;
+  });
+  replay.disabled = !runnable(r);
+  area.append(replay, node("small", "合成日线 · 使用评判面板资金和默认股数 · 单边费率 0.05%"), output);
   async function save(fork, refresh = false) {
     const body = code?.value;
     if (body) noSecrets(body + params.value);
@@ -305,11 +289,11 @@ async function openRow(uid, revision) {
       },
       !refresh && body === r.code,
     );
-    chosen.delete(uid);
+    if (!fork) chosen.delete(uid);
     await sync();
     await openRow(data.uid);
   }
-  if (r.origin === "native") {
+  if (r.rule && !caps.editable) {
     const stored = JSON.parse(
       localStorage.getItem("single-stock-lab:params:v1:1Day:" + r.rule) ||
         "null",
@@ -562,6 +546,7 @@ async function sync() {
   const data = await api("library");
   updateWorker(data);
   owned = data.rows;
+  for (const row of base) row.lastRun = data.publicRuns?.[row.uid];
   for (const row of owned)
     if (chosen.has(row.uid) && chosen.get(row.uid) !== row.hash)
       chosen.delete(row.uid);
@@ -576,7 +561,7 @@ function display() {
   body.replaceChildren();
   const rows = job.summaries.filter(
     (s) =>
-      s.engine === $("ranking").value &&
+      (!$("ranking").value || s.engine === $("ranking").value) &&
       s.fills >= +$("minTrades").value &&
       (!$("eligible").checked || s.eligible) &&
       ($("floor").value === "" ||
@@ -590,6 +575,7 @@ function display() {
       td = node("td");
     td.append(
       button(s.title + " · v" + s.revision, () => detail(job.id, s.uid)),
+      node("small", " " + (s.basis || s.engine) + (s.prefix_failures ? " · 前缀异常" : "")),
     );
     tr.append(td);
     for (const x of [
@@ -636,6 +622,12 @@ async function detail(id, uid) {
           : "不满足评分条件"),
     ),
   );
+  if (report.methodology.accounting) {
+    area.append(node("p", report.methodology.accounting[s.engine] +
+      " 共同基准为次开整股买入持有，仅价格收益。前缀一致 " +
+      (s.prefix_checks - s.prefix_failures) + "/" + s.prefix_checks +
+      "。延迟诊断不参与评分，诊断错误 " + s.diagnostic_errors + " 项。"));
+  }
   if (s.invalid_baselines)
     area.append(node("p", s.invalid_baselines + " 个情景缺少有效买入持有基准，不参与排名。"));
   if (s.reliability_sample) {
@@ -707,10 +699,10 @@ async function poll(id) {
   const seq = ++generation;
   const next = await api("status", { id });
   if (seq !== generation) return;
-  if (job?.id !== id && next.summaries.length)
-    $("ranking").value = next.summaries[0].engine;
-  if (!job?.summaries.length && next.summaries.length)
-    $("ranking").value = next.summaries[0].engine;
+  const legacy = !next.unifiedRanking;
+  $("ranking").options[0].disabled = legacy;
+  if (job?.id !== id)
+    $("ranking").value = legacy ? (next.summaries[0]?.engine || "native") : "";
   job = next;
   const active = job.state === "running",
     cfg = job.config;
@@ -731,7 +723,7 @@ async function poll(id) {
   $("bar").max = job.total;
   $("bar").value = job.summaries.length;
   $("cancel").disabled = !active;
-  $("resume").disabled = active || job.state === "complete" || !cfg.inputVersion;
+  $("resume").disabled = active || job.state === "complete" || !next.compatible;
   $("run").disabled = active;
   $("results").hidden = false;
   $("meta").textContent =
@@ -753,6 +745,9 @@ async function poll(id) {
     : cfg.inputVersion
       ? " · 行情尚未冻结"
       : " · 旧任务无完整行情快照，仅可查看原结果";
+  if (legacy) $("meta").textContent += " · 历史口径，按原引擎分开查看";
+  if (!next.compatible && job.state !== "complete")
+    $("meta").textContent += " · 版本不兼容，结果只读，请新建任务";
   display();
   if (active)
     timer = setTimeout(
@@ -817,6 +812,7 @@ $("load").onclick = safe(() => poll($("history").value));
 safe(async () => {
   const data = await api("public");
   selectionLimit = data.selectionLimit;
+  $("limit").textContent = selectionLimit;
   base = data.rows;
   updateWorker(data);
   $("login").hidden = !data.localLogin;
