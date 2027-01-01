@@ -52,7 +52,7 @@ def selection_risk(blocks):
     return dict(result, value=sum(losses) / 70)
 
 
-def compare(symbols, summaries, read, dates):
+def compare(symbols, summaries, read, dates, *, writer=None):
     """Bound RAM to one symbol plus pair accumulators. read(uid,symbol) never replays."""
     import numpy as np
 
@@ -70,7 +70,14 @@ def compare(symbols, summaries, read, dates):
         "thresholds": THRESHOLDS,
     }
     if n < 2:
+        if writer:
+            writer.write(result, ids)
         return result
+    if writer:
+        from pair_export import SCALES
+
+        extra_dist = np.zeros((n, n))
+        complete = np.ones(n, dtype=bool)
     basis = np.array([summaries[k]["basis"] for k in ids])
     valid = np.triu(basis[:, None] == basis[None, :], 1)
     active = np.zeros((n, n), dtype=np.uint8)
@@ -93,6 +100,8 @@ def compare(symbols, summaries, read, dates):
         returns = np.zeros((n, len(labels) - 1))
         flags = np.zeros((n, 2 * len(labels)), dtype=np.float32)
         stats = np.zeros((n, 4))
+        if writer:
+            extra = np.zeros((n, len(SCALES)))
         for i, uid in enumerate(ids):
             item = read(uid, symbol)
             if not item:
@@ -116,6 +125,17 @@ def compare(symbols, summaries, read, dates):
                     raise ValueError("成交无效")
                 flags[i, day * 2 + int(q > 0)] = 1
             stats[i] = item["metrics"]
+            if writer:
+                vector = item.get("multi") or []
+                if len(vector) != len(SCALES) or not all(
+                    type(x) in (int, float) and math.isfinite(x) for x in vector
+                ):
+                    complete[i] = False
+                else:
+                    extra[i] = vector
+        if writer:
+            for x, scale in zip(extra.T, SCALES, strict=True):
+                extra_dist += abs(x[:, None] - x) / scale
         if not np.isfinite(stats).all():
             raise ValueError("指标缺失")
         returns -= returns.mean(axis=1, keepdims=True)
@@ -169,4 +189,12 @@ def compare(symbols, summaries, read, dates):
             )
         )
     result["groups"] = complete_links(ids, edges)
+    if writer:
+
+        def multi(i, j):
+            if not complete[i] or not complete[j]:
+                return None
+            return float(1 / (1 + extra_dist[i, j] / (len(SCALES) * len(symbols))))
+
+        writer.write(result, ids, active, covered, values, valid, multi)
     return result

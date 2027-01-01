@@ -277,7 +277,9 @@ class Offline(unittest.TestCase):
                 "native:w50",
                 "--uid",
                 "native:w90",
-                "--behavior",
+                "--all-pairs",
+                "--cpu-limit",
+                "1",
             ]
 
             def call(*extra, ok=True):
@@ -287,7 +289,38 @@ class Offline(unittest.TestCase):
                 self.assertEqual(p.returncode == 0, ok, p.stderr[-700:])
                 return json.loads((root / "board.json").read_text())
 
+            import time
+            import gzip
+            import csv
+
+            def progress():
+                return json.loads((root / "progress.json").read_text())
+
+            with subprocess.Popen(
+                cmd + ["--reserve-mib", "999999999"], stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            ) as process:
+                try:
+                    for _ in range(400):
+                        if (root / "progress.json").exists() and progress()[
+                            "state"
+                        ] == "memory_wait":
+                            break
+                        if process.poll() is not None:
+                            self.fail(process.stderr.read())
+                        time.sleep(0.1)
+                    self.assertEqual(progress()["active"], [])
+                    self.assertEqual(progress()["state"], "memory_wait")
+                finally:
+                    (root / "STOP").touch()
+                    process.wait(timeout=30)
+            self.assertEqual(progress()["state"], "paused")
+            self.assertEqual(progress()["completed"], 0)
+            self.assertFalse((root / "board.json").exists())
+            (root / "STOP").unlink()
+            (root / "runner.log").touch()
             first = call("--limit", "1")
+            self.assertEqual(progress()["state"], "paused")
+            self.assertEqual(len(progress()["affinity"]), 1)
             self.assertEqual(first["complete"], 1)
             self.assertNotIn("behavior", first)
             with closing(sqlite3.connect(root / "board.db")) as db:
@@ -297,6 +330,12 @@ class Offline(unittest.TestCase):
                 self.assertEqual(board["behavior"]["possible"], 3)
                 self.assertEqual(board["behavior"]["comparable"], 3)
                 self.assertEqual(board["complete"], 3)
+                self.assertEqual(progress()["completed"], 3)
+                self.assertEqual(progress()["state"], "complete")
+                with gzip.open(root / "all-pairs.csv.gz", "rt", encoding="utf-8-sig") as f:
+                    rows = list(csv.DictReader(f))
+                    self.assertEqual(len(rows), 3)
+                    self.assertTrue(all(r["multi_12"] for r in rows))
                 self.assertEqual(db.execute("SELECT count(*) FROM traces").fetchone()[0], 30)
                 self.assertEqual(db.execute(query).fetchone()[0], saved)
                 self.assertNotIn("equity", json.dumps(board))
@@ -305,3 +344,112 @@ class Offline(unittest.TestCase):
                 path.write_bytes(raw + b" ")
                 call(ok=False)
                 self.assertEqual(db.execute(query).fetchone()[0], saved)
+
+
+class OfflineArtifacts(unittest.TestCase):
+    def test_export_semantics(self):
+        import csv, gzip, tempfile
+
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("optional numpy")
+        from pair_export import Writer
+
+        dates = {s: [f"{i:03}" for i in range(100)] for s in range(10)}
+        data = {
+            uid: dict(eligible=uid != "N", basis="other" if uid == "X" else "same", title=" =1")
+            for uid in "ABCEMNX"
+        }
+
+        def read(uid, s):
+            if uid == "E" and s == 1:
+                return None
+            return dict(
+                dates=dates[s],
+                equity=[100 + math.sin(i) for i in range(100)],
+                fills=[] if uid == "C" else [[1, 1]],
+                metrics=[0.2] * 4,
+                multi=None if uid == "M" else [0 if uid == "A" else 0.05] * 12,
+            )
+
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            result = behavior.compare(list(dates), data, read, dates, writer=Writer(root, data))
+            self.assertEqual(result, behavior.compare(list(dates), data, read, dates))
+            with gzip.open(root / "all-pairs.csv.gz", "rt", encoding="utf-8-sig") as f:
+                pairs = {(r["uid"], r["other_uid"]): r for r in csv.DictReader(f)}
+            self.assertEqual(len(pairs), 21)
+            first = pairs["A", "B"]
+            self.assertTrue(first["title"].startswith("'"))
+            self.assertEqual(first["candidate_v3"], "1")
+            self.assertEqual(first["passes_with_multi_12"], "0")
+            self.assertAlmostEqual(float(first["multi_12"]), 1 / (1 + 2.8 / 6))
+            self.assertEqual(pairs["A", "M"]["multi_12"], "")
+            for uid in "CENX":
+                self.assertTrue(pairs["A", uid]["reason"])
+            self.assertEqual(result["groups"], [["A", "B", "M"]])
+            with (root / "strategy-nearest-neighbor.csv").open(encoding="utf-8-sig") as f:
+                neighbors = {r["uid"]: r["other_uid"] for r in csv.DictReader(f)}
+            self.assertEqual(neighbors["A"], "B")
+            self.assertFalse(neighbors["X"])
+
+    def test_ready(self):
+        import tempfile
+        import freeze_market as fm
+
+        try:
+            import pandas_market_calendars  # noqa: F401
+        except ImportError:
+            self.skipTest("optional calendar")
+        start, end = "2024-06-03", "2025-06-02"
+        days = sorted(fm.exchange_days("NYSE", start, end))
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            (root / "market").mkdir()
+
+            def write(sym, name, labels):
+                data = (
+                    ",".join(FIELDS)
+                    + "\n"
+                    + "".join(f"{sym},{d},100,101,99,100,1000,1,0,\n" for d in labels)
+                ).encode()
+                (root / "market" / name).write_bytes(data)
+                return fm.inputs.sha(data)
+
+            rows = {
+                s: dict(
+                    provider="fixture",
+                    currency="USD",
+                    benchmark_provider="index-fixture",
+                    prices_sha256=write(s, s + ".csv", days),
+                    reference_sha256=write("SPX", s + "-benchmark.csv", days),
+                )
+                for s in fm.STOCKS
+            }
+
+            def run():
+                (root / "market-ready.json").write_text(
+                    json.dumps(dict(records=rows, start=start, end=end, split=fm.SPLIT))
+                )
+                return fm.convert(root, start, end, "fixture", "index-fixture")
+
+            self.assertEqual(json.loads(run())["scope"]["symbols"], fm.STOCKS)
+            s = fm.STOCKS[0]
+            for key, value in (
+                ("currency", "EUR"),
+                ("provider", "wrong"),
+                ("prices_sha256", "bad"),
+                ("reference_sha256", "bad"),
+            ):
+                old = rows[s][key]
+                rows[s][key] = value
+                with self.assertRaises(ValueError):
+                    run()
+                rows[s][key] = old
+            rows[s]["reference_sha256"] = write("QQQ", s + "-benchmark.csv", days)
+            with self.assertRaises(ValueError):
+                run()
+            rows[s]["reference_sha256"] = write("SPX", s + "-benchmark.csv", days[:24] + days[25:])
+            with self.assertRaises(ValueError):
+                run()

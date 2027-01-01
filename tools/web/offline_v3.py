@@ -1,6 +1,8 @@
 """Public catalog only. Linux/WSL2 CLI, no fallback to an unsandboxed worker."""
 
 import argparse
+import time
+import math
 import csv
 import json
 import multiprocessing
@@ -16,6 +18,8 @@ from threading import Event
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import behavior
+import offline_control as control
+import pair_export
 import diagnostics
 import evaluation as ev
 import evaluation_v2 as scoring
@@ -67,6 +71,7 @@ def load(raw, manifest):
 
 def init(raw, manifest):
     global STATE
+    control.configure_bwrap(*manifest["bwrap"])
     STATE = (*load(raw, manifest), manifest)
 
 
@@ -102,6 +107,20 @@ def evaluate(uid):
             traces[symbol]["metrics"] = [
                 windows[w][m] for w in ("full", "holdout") for m in ("ret", "dd")
             ]
+            stats = []
+            for window in ("full", "holdout"):
+                m = windows[window]["metrics"]
+                stats.extend(
+                    [
+                        m.get("annual_excess"),
+                        m["dd"],
+                        m.get("sharpe"),
+                        m.get("volatility"),
+                        math.log1p(m["turnover"]),
+                        math.log1p(m["fills"]),
+                    ]
+                )
+            traces[symbol]["multi"] = stats
     if uid in manifest["probes"]:
         stress.apply(result, plan, frozen, manifest["probes"][uid], Event())
     return encode(result), {k: encode(v) for k, v in traces.items()}
@@ -117,8 +136,8 @@ def decode(row):
     return json.loads(zlib.decompress(row[0]))
 
 
-def run_pool(db, raw, manifest, pending, workers):
-    todo = iter(pending)
+def run_pool(db, raw, manifest, pending, workers, progress):
+    remaining = list(reversed(pending))
     with ProcessPoolExecutor(
         max_workers=workers,
         mp_context=multiprocessing.get_context("spawn"),
@@ -126,15 +145,19 @@ def run_pool(db, raw, manifest, pending, workers):
         initargs=(raw, manifest),
     ) as pool:
         jobs = {}
-        while True:
-            while len(jobs) < workers:
-                uid = next(todo, None)
-                if uid is None:
+        while remaining or jobs:
+            while remaining and len(jobs) < workers and progress.admit(jobs):
+                if progress.paused():
                     break
+                uid = remaining.pop()
                 jobs[pool.submit(evaluate, uid)] = uid
+            progress.update(active=list(jobs.values()))
             if not jobs:
-                break
-            for task in wait(jobs, return_when=FIRST_COMPLETED).done:
+                if progress.paused():
+                    break
+                time.sleep(2)
+                continue
+            for task in wait(jobs, timeout=2, return_when=FIRST_COMPLETED).done:
                 uid = jobs.pop(task)
                 report, traces = task.result()
                 with db:
@@ -143,10 +166,11 @@ def run_pool(db, raw, manifest, pending, workers):
                         "INSERT INTO traces VALUES(?,?,?,?)",
                         ((uid, s, *v) for s, v in traces.items()),
                     )
+                progress.record(decode(report)["summaries"][0])
                 print("saved", uid, flush=True)
 
 
-def export(db, root, manifest, dates):
+def export(db, root, manifest, dates, all_pairs=False):
     summaries = {}
     readings = {}
     with (root / "metrics.tmp").open("w", encoding="utf-8-sig", newline="") as file:
@@ -175,8 +199,8 @@ def export(db, root, manifest, dates):
                     reason = x.get("reason") or r.get("error", "")
                     out.writerow(
                         [
-                            uid,
-                            r["symbol"],
+                            pair_export.safe(uid),
+                            pair_export.safe(r["symbol"]),
                             key,
                             x.get("value"),
                             x.get("n"),
@@ -198,13 +222,13 @@ def export(db, root, manifest, dates):
     if manifest["behavior"] and len(summaries) == len(manifest["selection"]):
 
         def read(uid, symbol):
-            return decode(
-                db.execute(
-                    "SELECT body,digest FROM traces WHERE uid=? AND symbol=?", (uid, symbol)
-                ).fetchone()
-            )
+            row = db.execute(
+                "SELECT body,digest FROM traces WHERE uid=? AND symbol=?", (uid, symbol)
+            ).fetchone()
+            return decode(row) if row else None
 
-        board["behavior"] = behavior.compare(list(dates), summaries, read, dates)
+        writer = pair_export.Writer(root, summaries) if all_pairs else None
+        board["behavior"] = behavior.compare(list(dates), summaries, read, dates, writer=writer)
     (root / "board.tmp").write_text(hub.pack(board), encoding="utf8")
     (root / "board.tmp").replace(root / "board.json")
     print(
@@ -231,12 +255,23 @@ def main():
     parser.add_argument("--budget", type=int, default=0)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--behavior", action="store_true")
+    parser.add_argument("--all-pairs", "--export-pairs", action="store_true")
+    parser.add_argument("--cpu-limit", type=int)
+    parser.add_argument("--nice", type=int, default=10)
+    parser.add_argument("--reserve-mib", type=int, default=512)
+    parser.add_argument("--worker-mib", type=int, default=384)
+    parser.add_argument("--bwrap")
+    parser.add_argument("--bwrap-sha256")
     args = parser.parse_args()
+    args.behavior |= args.all_pairs
     hub.require(
         sys.platform == "linux"
         and 1 <= args.workers <= 20
         and (args.limit is None or args.limit > 0)
     )
+    hub.require(args.reserve_mib >= 0 and args.worker_mib >= 1)
+    control.restrict(args.cpu_limit, args.nice)
+    control.configure_bwrap(args.bwrap, args.bwrap_sha256)
     for key in (
         "OMP_NUM_THREADS",
         "OPENBLAS_NUM_THREADS",
@@ -260,6 +295,12 @@ def main():
             and p.stat().st_nlink == 1
             and p.name
             in (
+                "progress.json",
+                "progress.tmp",
+                "STOP",
+                "runner.log",
+                *pair_export.NAMES,
+                *(name + ".tmp" for name in pair_export.NAMES),
                 "board.db",
                 "board.db-journal",
                 "board.tmp",
@@ -271,7 +312,9 @@ def main():
         )
     )
     hub.require(
-        not any(root.iterdir()) or (root / "board.db").exists(), "请使用空目录或已有的 V3 目录"
+        not any(p.name not in ("STOP", "runner.log") for p in root.iterdir())
+        or (root / "board.db").exists(),
+        "请使用空目录或已有的 V3 目录",
     )
     if args.snapshot:
         hub.require(args.snapshot.stat().st_size <= inputs.MAX_JOB)
@@ -293,6 +336,7 @@ def main():
         stress.validate(item)
     manifest = {
         "runtime": hub.native_hash_cached(),
+        "bwrap": [args.bwrap, args.bwrap_sha256],
         "version": scoring.VERSION,
         "snapshot": inputs.sha(raw),
         "selection": selection,
@@ -336,19 +380,28 @@ def main():
                 == hub.pack(manifest),
                 "版本、行情或方案已变更，请另建目录",
             )
-        done = {r[0] for r in db.execute("SELECT uid FROM results")}
-        todo = [u for u in selected if u not in done][: args.limit]
-        if todo:
-            run_pool(db, raw, manifest, todo, args.workers)
-        export(
-            db,
-            root,
-            manifest,
-            {
-                s: [b.day for b in data[0] if cfg["start"] <= b.day <= cfg["end"]]
-                for s, data in frozen.items()
-            },
-        )
+        with control.Progress(root, args, len(selected)) as progress:
+            done = set()
+            for uid, body, digest in db.execute("SELECT * FROM results"):
+                done.add(uid)
+                progress.record(decode((body, digest))["summaries"][0])
+            todo = [u for u in selected if u not in done][: args.limit]
+            if todo and not progress.paused():
+                run_pool(db, raw, manifest, todo, args.workers, progress)
+            if progress.paused():
+                print("paused: remove STOP explicitly before resuming", flush=True)
+                return
+            progress.update(state="exporting", active=[])
+            export(
+                db,
+                root,
+                manifest,
+                {
+                    s: [b.day for b in data[0] if cfg["start"] <= b.day <= cfg["end"]]
+                    for s, data in frozen.items()
+                },
+                args.all_pairs,
+            )
 
 
 if __name__ == "__main__":

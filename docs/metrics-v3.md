@@ -69,3 +69,34 @@ python -m tools.web.offline_v3 "$HOME/v3-board" --snapshot "$SNAPSHOT" --sha256 
 - 两个进程单股三条合成任务实测约 19 秒，包含附加回放。初资 100,000，w75 的 10 bp 压力收益差为 −0.21087 个百分点，权重 75 改为 70 的单次扰动为 −0.09615 个百分点。b64ec597530c8ecb 的 10 bp 回放 145 笔，收益差约 −0.00905 个百分点，周期 15 改为 18 时 109 笔，收益差约 +0.05404 个百分点。1b3e121a4eadf220 的保护单不支持该压力模型，返回缺失。以上都是合成样本。
 - `test_metrics_v3.Offline` 构建 10 只合成股票各 140 日。先运行一条，重启后另两条并行，核对 30 条轨迹、3 个配对、首条结果字节不变，资金或快照变更拒绝。另用 1,031 条人工正弦轨迹、10 标的各 140 日测试配对模块，530,965 个可能对，499,965 个同口径可比对，约 2.4 秒，进程峰值约 133 MiB。仅为内存配对探针，不含策略回测及 SQLite 解压，不代表真实十股数据的耗时、重复率或盈利。
 - 默认诊断不增加任何行情请求和隔离回放次数，仅增加全期序列统计与交易对账。旧任务没有完整 V3 所需证据，重新取得全量读数需另跑原场景和前缀。未在 Windows、20 进程负载、生产或真实账户上测试。
+
+## WSL2 离线批处理补充
+
+以下命令从固定提交仓库根目录、已安装研究与 Web 依赖的 Linux 虚拟环境执行。准备 Linux 私有目录，先设置环境变量 READY（已有清单所在目录）、START、END（原评测 ISO 起止日期）、PROVIDER、INDEX_PROVIDER（与可信来源记录逐字一致）。BWRAP 是可信 Linux 可执行文件的绝对路径，BWRAP_SHA256 来自独立核准的包清单。使用默认系统隔离器时可省略两个 bwrap 参数。无需 root，未改变宿主配置。不要把密钥写入参数。
+
+```bash
+set -eu
+umask 077
+SNAPSHOT="$HOME/v3-market.json"
+BOARD="$HOME/v3-public"
+SHA256=$(python -m tools.web.freeze_market "${READY:?}" "$SNAPSHOT" \
+  --start "${START:?}" --end "${END:?}" --provider "${PROVIDER:?}" \
+  --benchmark-provider "${INDEX_PROVIDER:?}")
+printf '%s\n' "$SHA256"
+mkdir -p "$BOARD"
+python -m tools.web.offline_v3 "$BOARD" --snapshot "$SNAPSHOT" --sha256 "$SHA256" \
+  --all --all-pairs --capital 100000 --stake 1 --cpu-limit 8 --workers 20 --nice 10 \
+  --reserve-mib 2048 --worker-mib 512 --bwrap "${BWRAP:?}" \
+  --bwrap-sha256 "${BWRAP_SHA256:?}" >>"$BOARD/runner.log" 2>&1
+```
+
+转换只执行一次，保存打印的摘要。资金和每笔默认股数是示例，开跑前核对原计划。清单按 UTF-8 读取，可带 BOM。支持以代码为键的对象，或 records/stocks/quotes/symbols 下的对象或含 symbol 的行数组。每行必须有 provider、currency（USD）、benchmark_provider、prices_sha256（也接受 price_sha256 或 sha256）和 reference_sha256（也接受 benchmark_sha256）。两个哈希分别对应 market/代码.csv 和 market/代码-benchmark.csv 的原始字节，不自动修复编码、换行或数据。若原清单字段不同，先人工核实映射，不能用待检文件自行补签。没有取用用户的实际文件来推断格式。
+
+仅接受典型股票库十只，使用项目 CSV 字段及原始公司行动，基准代码 SPX。两份序列在区间内逐日等于 NYSE 日历，保留起点前预热，拒绝终点后数据。切分固定 2025-01-01。默认有滚动窗，原任务关闭时加 `--no-rolling`。若声明起止、切分、交易日数 sessions、first/last，须与上述配置及窗口一致。保存清单摘要及各 CSV 摘要，写新文件，转换过程不联网。校验不能独立证明清单本身可信。
+
+- affinity 从当前可用集合取前 N 核，超出即拒绝。nice 只降优先级。限制单进程 BLAS 线程。上限 20，读取 MemAvailable 和可见 cgroup v2 祖先剩余额度取小，以 MiB 计算允许在途数为 min(上限, max(0, floor((可用量 − 保留量)/单任务预算)))。已占用内存也会压低实时准入，保守重复预留。预算是准入估算，不能硬性保证不发生 OOM。内存不足时进入 memory_wait，每两秒检查，不杀已运行作业。隔离器显式路径要求非链接、非 setid、组和其他人不可写，父进程及 spawn 子进程都检查摘要。仅从可信不可被替换的目录加载。
+- 另一终端只读 `watch -n 5 cat "$HOME/v3-public/progress.json"`。通过预检并锁定后原子发布，心跳 15 秒。completed 为事务已提交条数，eligible 为合格条数，errors 为失败场景数，error_records 为有失败场景的条数，active 为已发未收的 UID。时间为 UTC，耗时按本次启动。发生强制中断时检查时间戳，SQLite 为准。
+- `touch "$HOME/v3-public/STOP"` 停止继续派发。已提交给进程池的策略完整结束并保存，退出后显示 paused。待退出后明确移走 STOP，再用相同摘要重跑离线命令，不重新转换。已开始的导出不强制中断。新旧版本不可混入同一数据库，旧报告仍可读。进度目录只允许专用产物和 runner.log，其他日志放到外部。
+- `--all-pairs`（或 `--export-pairs`）包含行为采集，可对同版本已采集行为的完整板直接导出。全部 CSV 带 UTF-8 BOM。all-pairs.csv.gz 流式写出全部无序对，common_active 为空表示未计算，reason 给出不可比原因。duplicate-candidates.csv 和 duplicate-groups.csv 使用原判定与完全连接分组。strategy-nearest-neighbor.csv 仅从可比对按五项 V3 相似度等权平均最高选邻居，同分选 UID 字典序最小，无证据留空，不推断唯一性。仅在进度 complete 后消费整套文件。
+- candidate_v3 仍要求两边合格、同口径、十股完整、至少八只有共同有效交易，五项分别 ≥ 0.98、0.90、0.95、0.90、0.90。metric 为原四维。新增 multi_12 对每股全期、留出各取年化超额、最大回撤、Sharpe、波动率、log1p(换手)、log1p(成交数)，绝对差分别除以 0.05、0.05、0.5、0.10、0.5、0.5。两侧 120 项全部有限时取 1/(1+平均标准化绝对差)，否则留空。passes_with_multi_12 仅演示把最后一项替换为 multi_12 后的同门槛结果，既不替换原候选也不计入分数。
+- 云端合成 1,031 条、各十股 140 日的导出和逐行读回得到 530,965 对，其中同口径可比 499,965，对应 1,013 行候选、1,031 行最近邻。含配对计算和写出约 10.76 秒，峰值约 139.5 MiB，不含真实回放。Linux 另用 2 核、nice 10 和显式隔离器跑演示，原生 w75 与开源 b64ec597530c8ecb 均合格，零场景错误。没有在真实 Windows WSL 或用户行情上执行。
