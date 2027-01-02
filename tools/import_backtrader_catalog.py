@@ -148,6 +148,30 @@ def strategy_classes(tree):
     return found
 
 
+def seed_baseline(row):
+    pins = {
+        "65994c8ec9858be3": "fcbaa45805491dcb0c8942f0e2147791404caaa8a2bdc311840475371e33af87",
+        "f1ffbb68272528fb": "68345aa96f80e3d2bd9e0aaa1760011640dd001366082ce80e0faf9be4d90f55",
+    }
+    uid = row["id"]
+    if uid not in pins:
+        return
+    code = row["code"]
+    if hashlib.sha256(code.encode()).hexdigest() != pins[uid]:
+        raise ValueError("random sample changed, review RNG binding")
+    prefix = f"baseline-v1:{uid}:"
+    row["code"] = code.replace("random.randint(", "self._rng.randint(").replace(
+        "    def next(self):\n",
+        "    def next(self):\n"
+        "        if len(self) == 1:\n"
+        f"            seed = '{prefix}' + self.data._name + ':' + self.data.datetime.date(0).isoformat()\n"
+        "            self._rng = random.Random(seed)\n")
+    row["note"] += f" 随机基线，仅展示订单行为，不代表投资信号。固定种子 {prefix}标的:窗口首个交易日，历史无种子结果不可复现。"
+    row["title"] += " · 随机基线"
+    row["baselineSeedPrefix"] = prefix
+    row["previousAdapterSha256"] = pins[uid]
+
+
 def selected_source(tree, entry, source, relative, commit):
     # Preserve definitions used by the selected class (including inheritance and helper indicators).
     # Strip the launcher, command line, data downloads and arbitrary top-level expressions.
@@ -214,6 +238,7 @@ def inventory(upstream, commit):
                        reason=reason or "")
             if not reason:
                 row["code"] = selected_source(tree, entry, source, relative, commit)
+                seed_baseline(row)
                 if relative == "samples/observers/observers-default-drawdown.py":
                     # The two drawdown lines only log an external observer; remove
                     # diagnostics, not the original entry/exit decisions.

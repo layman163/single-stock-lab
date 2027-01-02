@@ -100,3 +100,57 @@ python -m tools.web.offline_v3 "$BOARD" --snapshot "$SNAPSHOT" --sha256 "$SHA256
 - `--all-pairs`（或 `--export-pairs`）包含行为采集，可对同版本已采集行为的完整板直接导出。全部 CSV 带 UTF-8 BOM。all-pairs.csv.gz 流式写出全部无序对，common_active 为空表示未计算，reason 给出不可比原因。duplicate-candidates.csv 和 duplicate-groups.csv 使用原判定与完全连接分组。strategy-nearest-neighbor.csv 仅从可比对按五项 V3 相似度等权平均最高选邻居，同分选 UID 字典序最小，无证据留空，不推断唯一性。仅在进度 complete 后消费整套文件。
 - candidate_v3 仍要求两边合格、同口径、十股完整、至少八只有共同有效交易，五项分别 ≥ 0.98、0.90、0.95、0.90、0.90。metric 为原四维。新增 multi_12 对每股全期、留出各取年化超额、最大回撤、Sharpe、波动率、log1p(换手)、log1p(成交数)，绝对差分别除以 0.05、0.05、0.5、0.10、0.5、0.5。两侧 120 项全部有限时取 1/(1+平均标准化绝对差)，否则留空。passes_with_multi_12 仅演示把最后一项替换为 multi_12 后的同门槛结果，既不替换原候选也不计入分数。
 - 云端合成 1,031 条、各十股 140 日的导出和逐行读回得到 530,965 对，其中同口径可比 499,965，对应 1,013 行候选、1,031 行最近邻。含配对计算和写出约 10.76 秒，峰值约 139.5 MiB，不含真实回放。Linux 另用 2 核、nice 10 和显式隔离器跑演示，原生 w75 与开源 b64ec597530c8ecb 均合格，零场景错误。没有在真实 Windows WSL 或用户行情上执行。
+
+## V3 定向复测 14 条
+
+原运行时为 232b13750221f01d7069ca66536f39bc163c5c55。新代码仅用于新板。不要在旧任务目录中启动，也不要把诊断结果回填旧排行。已完成的失败情景不会在原目录内被覆盖。六维评分、资格、资金、手续费、撮合和沙盒限制不变。旧报告仍按生成时版本读取。
+
+### 运行和验收
+
+在新的 WSL Linux 工作树中使用核验过的提交和依赖。SNAPSHOT 指向已有的私有冻结 JSON，保留原始字节。复核原参数为资金 100000、默认股数 1。若不一致，先按原板参数核准新的清单，勿直接比较。BWRAP 和 BWRAP_SHA256 沿用已核准的隔离器绝对路径和摘要。以下只给这次复测创建新目录，首次运行时执行一次。
+
+```bash
+set -eu
+umask 077
+BOARD=$(mktemp -d "$HOME/v3-recheck14.XXXXXXXX")
+printf '%s\n' "$BOARD"
+SHA256=0380b2e5fe32355dd6a51f6e43c2c4f6c76f41b0574d47061253addf085bd13e
+python -m tools.web.offline_v3 "$BOARD" \
+  --snapshot "${SNAPSHOT:?}" --sha256 "$SHA256" \
+  --selection docs/replay-v3-14.json --capital 100000 --stake 1 \
+  --cpu-limit 8 --workers 4 --freqtrade-workers 2 --nice 10 \
+  --reserve-mib 2048 --worker-mib 512 --behavior \
+  --bwrap "${BWRAP:?}" --bwrap-sha256 "${BWRAP_SHA256:?}" \
+  >>"$BOARD/runner.log" 2>&1
+```
+
+清单按 `oss:16位原ID` 和策略版本 hash 一一匹配，检查总数、重复、快照、初资、默认股数和评分版本。与 --all 或 --uid 互斥。快照本身绑定十股、起止、切分、滚动窗口与所有实际输入。--behavior 保留同板轨迹，局部配对范围仅限这 14 条。--freqtrade-workers 约束在途 Freqtrade 和 Freqtrade 社区策略总数，其他策略可使用空余槽位。省略时等于总进程数。总并发仍受动态内存准入约束。CPU 23 秒、墙钟 32 秒不变。暂停、查看和恢复使用上节流程，路径替换为实际 BOARD，续跑不再执行 mktemp。只对相同运行时、输入与清单续跑。
+
+```bash
+python - "$BOARD" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+spec = json.loads(Path("docs/replay-v3-14.json").read_text())
+progress = json.loads((root/"progress.json").read_text(encoding="utf8"))
+board = json.loads((root/"board.json").read_text(encoding="utf8"))
+rows = board["summaries"]
+assert progress["state"] == "complete" and board["snapshot"] == spec["snapshot"]
+assert board["version"] == spec["version"] and board["complete"] == board["planned"] == 14
+assert {u:r["hash"] for u,r in rows.items()} == {r["uid"]:r["hash"] for r in spec["records"]}
+for uid,r in rows.items():
+    print(uid, r["completed"], r["failureCounts"], r["prefixCounts"], r["eligible"])
+assert all(r["expected"] == r["completed"] == 160 and not r["errors"]
+           and r["prefixCounts"] == {"consistent":10} for r in rows.values())
+PY
+```
+
+应检查 14 × 10 × 8 × 2 = 2240 个情景，另有 140 次全期基础前缀。合格条数另列。failureCounts 按运行器错误文本区分 wall_timeout、abnormal_exit_unknown 和 other_error。异常退出不能据持续秒数推断是哪个信号或 OOM。prefixCounts 分别展示 consistent、mismatch、error。若缺测试或失败，保留新板与日志调查，不把失败当零收益。
+
+### 实现与云端合成证据
+
+- TD 仅针对固定源码启用标量递推。比较收盘与四根前收盘，分别连续计数，相等时归零。第八根保存低点标志，第九根按原混合类型行的写前快照仅继承第八根，之后相对索引为 6−n、7−n。卖出计数超过八即退出。每根更新计数，前 29 根或挂单中仍不下单。订单代码保持原样。无全期预计算。测试夹具为旧版适配器原字节分行保存，含作者与许可。
+- Linux 现有隔离器在趋势、周期、急跌、跳空、相等及第九根单独突破六类 160 根窗口中，对照旧版实际逐根信号、订单逻辑、持股、现金、成交、手续费、拒单、每日权益和 103 根截断。另在 1505 根全部执行结束后，才用旧向量函数复核已记录的每根信号。测试代码见 tools/web/tests/test_replay_repair.py。
+- 单次 400 根合成周期旧版 10.050 秒、新版 0.772 秒，25 笔，输出相同。1505 根旧版 24.93 秒异常退出，原因未确认，新版 1.104 秒、98 笔。长窗未取得旧版完整成交，不能声称长窗旧版实跑结果一致。
+- 两条随机示例使用各实例独立的 random.Random，种子字符串为 baseline-v1:原16位ID:标的:窗口首交易日。相同起点的前缀和成本情景共用随机序列起点。目录保留原始归属和之前的适配哈希，离线结果记录实际种子。未设种子的旧轨迹不可追溯，随机基线无投资含义。
+- 14 条两路隔离跑合成周期 1505 根和 1003 根，全部前缀一致。其他 11 条 Freqtrade 代码未改，长窗单次 7.94–18.71 秒。另用同一组 UID 与版本、合成快照摘要，从离线 CLI 先存 1 条再续完 13 条，首条摘要不变。单标的 160 根、三个窗口、两费率共 84 情景，错误 0，14 个前缀一致，7 条合格，约 97 秒。未使用真实 Windows 输入，不能据此断言原全量超时已消除。

@@ -233,6 +233,48 @@ BINHV27_SIGNALS = """
 """
 
 
+TD_STEP = """    def __init__(self):
+        self._order = None
+        self._buy = self._sell = 0
+        self._eighth_low = False
+
+    def notify_order(self, order):
+        if not order.alive(): self._order = None
+
+    def signals(self):
+        if len(self) < 5:
+            return False, False
+        close, low, high = self.data.close, self.data.low, self.data.high
+        self._buy = self._buy + 1 if close[0] < close[-4] else 0
+        self._sell = self._sell + 1 if close[0] > close[-4] else 0
+        n = self._buy
+        if n == 8:
+            self._eighth_low = low[0] < low[-2] or low[0] < low[-1]
+        # At nine the original mixed-type .loc row is a pre-write snapshot.
+        # Its False flag OR the previous row therefore selects only bar eight.
+        enter = n == 9 and self._eighth_low
+        if n > 9:
+            enter = low[0] < low[6-n] or low[0] < low[7-n]
+        exit_ = self._sell > 8 or (self._sell == 8 and
+                (high[0] > high[-2] or high[0] > high[-1]))
+        return enter, exit_
+
+    def next(self):
+        enter, exit_ = self.signals()
+        if len(self)<30 or self._order: return
+"""
+
+
+def incremental_td(code):
+    # Guard the reference signals, parameters and order code as one reviewed unit.
+    original = code.split("class _SourceSignals:")[1]
+    if hashlib.sha256(original.encode()).hexdigest() != "1a5e5d6f7d5cabf217027dee809564c107fd13ad2f72508cd21a719fd74254c7":
+        raise ValueError("TD source changed, review incremental adapter")
+    return (code[:code.index("class _Parameter:")]
+            + code[code.index("class FT_TDSequentialStrategy("):code.index("    def __init__(self):",code.index("class FT_TDSequentialStrategy("))]
+            + TD_STEP + code[code.index("        if self.position and (exit_"):])
+
+
 def optimize_port(name, code):
     """Reduce redundant calculations without using any future candles."""
     if name == "FT_BinHV27":
@@ -252,7 +294,7 @@ def optimize_port(name, code):
                "            row = dataframe.loc[index]")
         if old not in code:
             raise ValueError("TD port changed; review sparse iteration optimization")
-        code = code.replace(old, new, 1)
+        return incremental_td(code.replace(old, new, 1))
     if name == "FT_StochRSITEMA":
         old = "for rsip in range(self.rsiStart, self.rsiEnd + 1):"
         new = "for rsip in (self.buy_params['rsi-period'],):"

@@ -1,0 +1,65 @@
+{
+  "snapshot": "0380b2e5fe32355dd6a51f6e43c2c4f6c76f41b0574d47061253addf085bd13e",
+  "capital": 100000,
+  "stake": 1,
+  "version": "3.0",
+  "count": 14,
+  "records": [
+    {
+      "uid": "oss:14aa38bc408e701c",
+      "hash": "b59bff086d871e4f011ec7df3d136a051d05f8dd85e33e6fca1a9333996ba20d"
+    },
+    {
+      "uid": "oss:38be8b36c5009268",
+      "hash": "ec183a4c8faa8d4ef1d8bdd13a730fa09d301f9e6c8cb5af5ef5c4dda7f5ebaf"
+    },
+    {
+      "uid": "oss:70412c358d19c84b",
+      "hash": "76e7f7d7b1fd5dfd6aea36cc3f299fefb85e9cbefa004ad8d0666c44bc268f49"
+    },
+    {
+      "uid": "oss:762b12d38ebd88de",
+      "hash": "e489de9e1e3e406e4b77d3ffbb9c0790bda4a4de524d5ca95b3c4829ef1052bf"
+    },
+    {
+      "uid": "oss:76e7ce98b018bec2",
+      "hash": "5149fa3a5393b2b53606dd32e71bf1fe108fca56aa275ea175ead14098df5c70"
+    },
+    {
+      "uid": "oss:a7498538c607c6d7",
+      "hash": "c277c45108b6513e0e8af66f387a1deadd778225497c6f5609fef4bb6fed0eb4"
+    },
+    {
+      "uid": "oss:ad69b61074389721",
+      "hash": "13a80900cbcf75d261e06511e0826b85c7090cafbf9298b5ebf752b9fbdafbdf"
+    },
+    {
+      "uid": "oss:c0ea1b2b8f2f45f8",
+      "hash": "41177a0b1a3d08e1ff76d983e25b657c1af6e3ca4104d6919fb1d64d356e0178"
+    },
+    {
+      "uid": "oss:c3c92354a2a32a70",
+      "hash": "da3e24fff6cb86feb64bdeba82e7f45bb30f4ccea7c5b5168e2b81f575c299a2"
+    },
+    {
+      "uid": "oss:d328416514448fd0",
+      "hash": "d883b8773762d12c81758d62f713b4945e4236b7d9758d5e9ea480d731c6523e"
+    },
+    {
+      "uid": "oss:d9fb255640ce4729",
+      "hash": "d00cbf1339b364f6a8fb32a16050b507a6179a7dda1c431c03726311b38833b4"
+    },
+    {
+      "uid": "oss:f551c7616719cc45",
+      "hash": "1bd354535e3c6f7296fa44d8f7e00d8b89ffa250ae993b3230d485ef35892f64"
+    },
+    {
+      "uid": "oss:65994c8ec9858be3",
+      "hash": "1819a0cf3b2e4673922c9bf353e597c9b01e3aea3df4dc9d37d4c80f7a169d2b"
+    },
+    {
+      "uid": "oss:f1ffbb68272528fb",
+      "hash": "65e5cf51f881bf4e7c918f6cd99bcdc326f9ddf72d58626de13a21b70e4161bd"
+    }
+  ]
+}

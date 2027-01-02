@@ -1,6 +1,7 @@
 """Public catalog only. Linux/WSL2 CLI, no fallback to an unsandboxed worker."""
 
 import argparse
+from collections import Counter
 import time
 import math
 import csv
@@ -97,6 +98,12 @@ def evaluate(uid):
     summary = result["summaries"][0]
     summary.update(uid=uid, hash=row["hash"], revision=row["revision"])
     result["inputSha256"] = manifest["snapshot"]
+    source = hub.originals()[1][1].get(uid.removeprefix("oss:"), {})
+    if seed := source.get("baselineSeedPrefix"):
+        summary["baselineSeedPrefix"] = seed
+        for event in result["rows"]:
+            if "actual_start" in event:
+                event["baselineSeed"] = seed + event["symbol"] + ":" + event["actual_start"]
     for symbol in frozen:
         windows = {
             r["window"]: r
@@ -136,7 +143,57 @@ def decode(row):
     return json.loads(zlib.decompress(row[0]))
 
 
-def run_pool(db, raw, manifest, pending, workers, progress):
+def pinned_selection(path, catalog, snapshot, capital, stake, version):
+    spec = json.loads(path.read_text(encoding="utf-8-sig"))
+    hub.require(
+        spec["snapshot"] == snapshot
+        and spec["capital"] == capital
+        and spec["stake"] == stake
+        and spec["version"] == version,
+        "清单的快照、资金、股数或评分版本不符",
+    )
+    selected = []
+    for rec in spec["records"]:
+        uid = rec["uid"]
+        hub.require(
+            uid in catalog and uid not in selected and rec["hash"] == catalog[uid]["hash"],
+            "清单 UID 重复、缺失或版本不符",
+        )
+        selected.append(uid)
+    hub.require(selected and len(selected) == spec["count"], "清单数量不符")
+    return selected
+
+
+def next_slot(remaining, active, heavy, cap):
+    if sum(u in heavy for u in active) < cap:
+        return remaining.pop()
+    for i in reversed(range(len(remaining))):
+        if remaining[i] not in heavy:
+            return remaining.pop(i)
+    return None
+
+
+def failure_counts(rows):
+    counts = Counter()
+    for r in rows:
+        if r["status"] == "error":
+            message = r["error"]
+            if message.startswith("运行超时。"):
+                counts["wall_timeout"] += 1
+            elif message.startswith("隔离进程未正常结束"):
+                counts["abnormal_exit_unknown"] += 1
+            else:
+                counts["other_error"] += 1
+    return dict(counts)
+
+
+def run_pool(db, raw, manifest, pending, workers, progress, cap):
+    heavy = {
+        uid
+        for uid in pending
+        if any(tag.startswith("Freqtrade") for tag in hub.originals()[0][uid]["tags"])
+    }
+    progress.update(freqtrade_limit=cap)
     remaining = list(reversed(pending))
     with ProcessPoolExecutor(
         max_workers=workers,
@@ -149,7 +206,9 @@ def run_pool(db, raw, manifest, pending, workers, progress):
             while remaining and len(jobs) < workers and progress.admit(jobs):
                 if progress.paused():
                     break
-                uid = remaining.pop()
+                uid = next_slot(remaining, jobs.values(), heavy, cap)
+                if uid is None:
+                    break
                 jobs[pool.submit(evaluate, uid)] = uid
             progress.update(active=list(jobs.values()))
             if not jobs:
@@ -185,6 +244,14 @@ def export(db, root, manifest, dates, all_pairs=False):
                 summary["uid"] == uid
                 and summary["hash"] == manifest["selection"][uid]
                 and report["inputSha256"] == manifest["snapshot"]
+            )
+            summary["failureCounts"] = failure_counts(report["rows"])
+            summary["prefixCounts"] = dict(
+                Counter(
+                    r["metrics"]["prefix_audit"]
+                    for r in report["rows"]
+                    if "prefix_audit" in r.get("metrics", {})
+                )
             )
             summaries[uid] = summary
             readings[uid] = {}
@@ -248,6 +315,8 @@ def main():
     parser.add_argument("--sha256")
     parser.add_argument("--uid", action="append")
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--selection", type=Path)
+    parser.add_argument("--freqtrade-workers", type=int)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--capital", type=int, default=100000)
     parser.add_argument("--stake", type=int, default=1)
@@ -324,8 +393,20 @@ def main():
         hub.require(not args.sha256)
         raw = demo()
     catalog = hub.originals()[0]
-    hub.require(bool(args.uid) != args.all, "请选择 --all 或显式 --uid")
-    selected = args.uid or sorted(catalog)
+    hub.require(
+        sum([bool(args.uid), args.all, bool(args.selection)]) == 1,
+        "请选择 --all、--selection 或显式 --uid",
+    )
+    if args.freqtrade_workers is None:
+        args.freqtrade_workers = args.workers
+    hub.require(1 <= args.freqtrade_workers <= args.workers, "Freqtrade 并发须在总并发范围内")
+    selected = (
+        pinned_selection(
+            args.selection, catalog, inputs.sha(raw), args.capital, args.stake, scoring.VERSION
+        )
+        if args.selection
+        else args.uid or sorted(catalog)
+    )
     hub.require(len(selected) == len(set(selected)) and set(selected) <= catalog.keys())
     selection = {u: catalog[u]["hash"] for u in selected}
     if any(catalog[u]["engine"] == "studio" for u in selected):
@@ -387,7 +468,7 @@ def main():
                 progress.record(decode((body, digest))["summaries"][0])
             todo = [u for u in selected if u not in done][: args.limit]
             if todo and not progress.paused():
-                run_pool(db, raw, manifest, todo, args.workers, progress)
+                run_pool(db, raw, manifest, todo, args.workers, progress, args.freqtrade_workers)
             if progress.paused():
                 print("paused: remove STOP explicitly before resuming", flush=True)
                 return
